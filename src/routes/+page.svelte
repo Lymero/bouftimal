@@ -379,7 +379,7 @@
 
 <header>
 	<div class="brand">
-		<RuneMark size={30} />
+		<RuneMark size={40} />
 		<div>
 			<h1>Dracorune <span>Solver</span></h1>
 			<p>{t.appSubtitle}</p>
