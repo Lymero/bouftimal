@@ -10,7 +10,10 @@ import {
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
 import { comboDamage, type Combo, type ComboDamage, type RangeKind } from './damage';
 import { setBonus } from './items';
-import { expandTargets, type Target } from './query';
+import { expandTargets, type CritMode, type Target } from './query';
+
+/** Crit chance a crit mode assumes: none for "expected" (each spell's real chance). */
+export const fixedCritOf = (mode: CritMode | undefined) => (mode === 'normal' ? 0 : mode === 'critical' ? 1 : undefined);
 import { CHARACTERISTICS, addInto, type Characteristic, type StatKey, type StatVec } from './stats';
 import type { ItemSet, ItemVariant } from './types';
 
@@ -41,7 +44,9 @@ export function evaluateBuild(
 	allocation: Partial<Record<Characteristic, number>>,
 	targets: Target[],
 	combo: Combo | undefined,
-	range: RangeKind
+	range: RangeKind,
+	/** "normal" / "critical": damage as if no spell / every spell crits (as the solver models it). */
+	critMode: CritMode = 'expected'
 ): BuildEvaluation {
 	const total: StatVec = {};
 	const baseChars: StatVec = {};
@@ -96,6 +101,6 @@ export function evaluateBuild(
 		pointsAvailable: statPoints(character.level),
 		unmetConditions: unmet,
 		targets: reports,
-		damage: combo ? comboDamage(combo, total, { range, level: character.level }) : undefined
+		damage: combo ? comboDamage(combo, total, { range, level: character.level, fixedCrit: fixedCritOf(critMode) }) : undefined
 	};
 }

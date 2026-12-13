@@ -16,6 +16,7 @@ import { COST_TIERS } from './character';
 import { checkDnf } from './conditions';
 import { comboPreMultiplier } from './damage';
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
+import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
 import { buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
@@ -52,6 +53,8 @@ export interface SolveResult {
 export type ProgressFn = (msg: string) => void;
 /** Receives the best result found so far, each time it improves. */
 export type SnapshotFn = (r: SolveResult) => void;
+
+export { exactScore };
 
 interface Picked {
 	variants: ItemVariant[];
@@ -93,12 +96,6 @@ const setsOf = (...builds: Array<{ variants: ItemVariant[] } | undefined>) => {
 	return ids;
 };
 
-export function exactScore(query: SolveQuery, ev: BuildEvaluation): number {
-	let s = 0;
-	for (const [k, w] of Object.entries(query.weights)) s += (w ?? 0) * (ev.total[k as StatKey] ?? 0);
-	if (ev.damage) s += (query.damageWeight ?? 1) * ev.damage.expected;
-	return s;
-}
 
 /** Integer values of a model's columns that reproduce a known build (partial MIP start). */
 function startFor(
@@ -238,7 +235,8 @@ export async function solveQuery(
 			query.character.autoAllocate ? p.allocation : query.character.allocation,
 			query.targets,
 			prep.combo,
-			query.range
+			query.range,
+			query.critMode
 		);
 		return { ...p, evaluation, score: exactScore(query, evaluation) };
 	};
@@ -442,6 +440,37 @@ export async function solveQuery(
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
 		const opts: ModelOptions = { levels: first, taylor: zeroTaylor, mode, penaltyCap };
 		best = { build: seed, opts, model: buildModel(prep, query, opts) };
+	}
+	// Phase 2c: exact single swaps. The models above rank items with a linearised objective, so a
+	// swap they did not take can still be better once set bonuses, multipliers and floors are
+	// counted exactly. Take the best such swap until none is left: the result then never shows a
+	// better item in its "À la place" list.
+	if (best) {
+		const ctx: SwapContext = { data, query, sets: prep.sets, combo: prep.combo };
+		const locked = new Set(query.lockedItems);
+		const byKey = new Map(prep.candidates.map((c, i) => [c.variant.key, i]));
+		const polishEnd = Date.now() + 3000; // cheap (a few ms per round), but bounded
+		for (let round = 0; round < 30 && Date.now() < polishEnd; round++) {
+			const cur = (best as { build: Evaluated }).build;
+			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
+			let pick: Evaluated | undefined;
+			for (const v of cur.variants) {
+				if (locked.has(v.item.id)) continue;
+				for (const sw of slotSwaps(ctx, cur.variants, alloc, v, cur.evaluation)) {
+					if (sw.breaks || sw.evaluation.unmetConditions.length) continue;
+					const counts = new Map<number, number>();
+					for (const x of sw.variants) {
+						const i = byKey.get(x.key);
+						if (i !== undefined) counts.set(i, (counts.get(i) ?? 0) + 1);
+					}
+					const b: Evaluated = { variants: sw.variants, allocation: cur.allocation, counts, evaluation: sw.evaluation, score: sw.score };
+					if (better(b, pick ?? cur)) pick = b;
+				}
+			}
+			if (!pick) break;
+			offer(pick);
+			best = { ...(best as { build: Evaluated; opts: ModelOptions; model: BuiltModel }), build: pick };
+		}
 	}
 	if (!best) return { status: 'infeasible', builds: [], info: info(), message: 'Aucune solution trouvée.' };
 	const winner = best as { build: Evaluated; opts: ModelOptions; model: BuiltModel };

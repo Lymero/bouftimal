@@ -12,6 +12,7 @@ import { defaultQuery, type SolveQuery } from './query';
 import { solveQuery } from './solve';
 import { localRunner, type HighsInstance } from './highsRunner';
 import { fixtureData } from './test-fixtures';
+import { slotSwaps } from './swaps';
 import { resolveCombo } from './prepare';
 import { SLOT_CAPACITY, type ItemVariant, type SlotKind } from './types';
 import type { StatKey } from './stats';
@@ -194,6 +195,33 @@ describe('solver vs brute force', () => {
 		const res = await solveQuery(fixtureData, q, getHighs);
 		const bf = bruteForce(q);
 		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best * 0.97);
+	});
+
+	it('leaves no better single swap than the solver build (what "À la place" shows)', async () => {
+		for (const critMode of ['expected', 'normal'] as const) {
+			const q = baseQuery({
+				combo: [
+					{ spellId: 900, casts: 2 },
+					{ spellId: 901, casts: 1 }
+				],
+				critMode,
+				targets: [{ stat: 'ap', op: '>=', value: 8 }]
+			});
+			const res = await solveQuery(fixtureData, q, getHighs);
+			const b = res.builds[0];
+			const ctx = { data: fixtureData, query: q, sets: new Map(fixtureData.sets.map((x) => [x.id, x])), combo: resolveCombo(fixtureData, q) };
+			for (const v of b.variants)
+				for (const sw of slotSwaps(ctx, b.variants, b.allocation, v))
+					if (!sw.breaks) expect(sw.score).toBeLessThanOrEqual(b.score + 1e-9);
+		}
+	});
+
+	it('crit mode "no crit" counts damage without crits, like the model', async () => {
+		const q = baseQuery({ spellId: 900, critMode: 'normal' });
+		const res = await solveQuery(fixtureData, q, getHighs);
+		const sp = res.builds[0].evaluation.damage!.spells[0].result;
+		expect(sp.critChance).toBe(0);
+		expect(res.builds[0].score).toBeCloseTo(sp.normal.avg, 9);
 	});
 
 	it('falls back to the closest build when targets are impossible', async () => {

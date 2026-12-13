@@ -27,6 +27,11 @@ export interface DamageOptions {
 	range: RangeKind;
 	/** Character level, for spells based on the caster's life (default 200). */
 	level?: number;
+	/**
+	 * Crit chance assumed for every spell that can crit, instead of its real one: 0 for the crit
+	 * mode "no crit", 1 for "always crit" (see CritMode). Unset: the real chance.
+	 */
+	fixedCrit?: number;
 }
 
 /** Life of a character without Vitalité. */
@@ -121,7 +126,7 @@ export function spellDamage(spell: Spell, stats: StatVec, opts: DamageOptions): 
 	const critical = spell.critical.length
 		? linesRange(spell.critical, stats, true, opts, spell.weapon)
 		: { ...normal };
-	const c = critChance(spell, stats);
+	const c = opts.fixedCrit !== undefined && canCrit(spell) ? opts.fixedCrit : critChance(spell, stats);
 	return { normal, critical, critChance: c, expected: (1 - c) * normal.avg + c * critical.avg };
 }
 
@@ -224,6 +229,8 @@ export interface ComboDamage {
 	spells: Array<{ spell: Spell; casts: number; result: SpellDamageResult }>;
 	/** Sum over spells of casts × expected damage. */
 	expected: number;
+	/** The fixed crit chance used, if any (crit modes "no crit" / "always crit"). */
+	fixedCrit?: number;
 }
 
 export const canCrit = (spell: Spell) => spell.critChance > 0 && spell.critical.length > 0;
@@ -252,7 +259,9 @@ export function critAt(spell: Spell, level: CritLevel): number {
 
 export function comboDamage(combo: Combo, stats: StatVec, opts: DamageOptions): ComboDamage {
 	const spells = combo.map(({ spell, casts }) => ({ spell, casts, result: spellDamage(spell, stats, opts) }));
-	return { spells, expected: spells.reduce((s, x) => s + x.casts * x.result.expected, 0) };
+	const out: ComboDamage = { spells, expected: spells.reduce((s, x) => s + x.casts * x.result.expected, 0) };
+	if (opts.fixedCrit !== undefined) out.fixedCrit = opts.fixedCrit;
+	return out;
 }
 
 /** Linear expected combo damage (before % multipliers) at a crit level. */
