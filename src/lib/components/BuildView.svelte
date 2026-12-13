@@ -182,6 +182,19 @@
 	/** "12–14", or one value when the damage is fixed. */
 	const span = (r: { min: number; max: number }) => (fmt(r.min) === fmt(r.max) ? fmt(r.min) : `${fmt(r.min)}–${fmt(r.max)}`);
 
+	/** Long combos: the spells sorted by damage, the top few shown, ranges on hover. */
+	const SPELLS_MAX = 6;
+	const SPELLS_TOP = 5;
+	let showAllSpells = $state(false);
+	type SpellLine = NonNullable<typeof ev.damage>['spells'][number];
+	function detailText(d: SpellLine) {
+		const r = fixedCrit === 1 && canCrit(d.spell) ? d.result.critical : d.result.normal;
+		const parts = [`${fixedCrit === 1 && canCrit(d.spell) ? t.criticalHit : t.normalHit}${t.sep}${span(r)}`];
+		if (fixedCrit === undefined)
+			parts.push(canCrit(d.spell) ? `${t.criticalHit}${t.sep}${span(d.result.critical)} (${t.critPct(Math.round(d.result.critChance * 100))})` : t.noCrit);
+		return parts.join('\n');
+	}
+
 	function runeText(v: ItemVariant): string | null {
 		if (!v.rune) return null;
 		if (v.rune.rune === 'ebene') return t.ebeneDesc;
@@ -264,18 +277,20 @@
 				{#if ev.damage}
 					{@const dmg = ev.damage}
 					{@const single = dmg.spells.length === 1}
+					{@const many = dmg.spells.length > SPELLS_MAX}
+					{@const sorted = many ? [...dmg.spells].sort((a, b) => b.result.expected * b.casts - a.result.expected * a.casts) : dmg.spells}
 					<div class="hero">
 						<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
 						<strong class="big">{fmt(dmg.expected)}</strong>
 						<div class="spells">
-							{#each dmg.spells as d, i (i)}
+							{#each many && !showAllSpells ? sorted.slice(0, SPELLS_TOP) : sorted as d, i (i)}
 								{@const r = fixedCrit === 1 && canCrit(d.spell) ? d.result.critical : d.result.normal}
 								<!-- a fixed value equal to the spell's total is not repeated under it -->
 								{@const repeat = d.casts === 1 && span(r) === fmt(d.result.expected)}
-								<div class="srow">
+								<div class="srow" class:compact={many} title={many ? detailText(d) : undefined}>
 									<span class="sname"><SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
-									{#if !repeat || fixedCrit === undefined}
+									{#if !many && (!repeat || fixedCrit === undefined)}
 									<span class="sdetail">
 										{#if !repeat}
 											<span title={fixedCrit === 1 && canCrit(d.spell) ? t.criticalHit : t.normalHit}>{span(r)}</span>
@@ -292,6 +307,11 @@
 									{/if}
 								</div>
 							{/each}
+							{#if many}
+								<button type="button" class="more-spells" onclick={() => (showAllSpells = !showAllSpells)}>
+									{showAllSpells ? t.showLessSpells : t.showMoreSpells(dmg.spells.length - SPELLS_TOP)}
+								</button>
+							{/if}
 						</div>
 					</div>
 				{:else}
@@ -720,6 +740,21 @@
 	}
 	.srow:last-child {
 		border-bottom: none;
+	}
+	.srow.compact {
+		padding: 4px 2px;
+		cursor: help;
+	}
+	.more-spells {
+		margin-top: 6px;
+		align-self: center;
+		padding: 4px 12px;
+		font-size: 0.8rem;
+		color: var(--muted);
+		border-radius: 999px;
+	}
+	.more-spells:hover {
+		color: var(--text);
 	}
 	.sname {
 		display: flex;

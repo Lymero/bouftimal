@@ -59,11 +59,11 @@
 	);
 
 	/** Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile. */
-	let spellTip = $state<{ name: string; ap: string; info: string; x: number; y: number } | null>(null);
-	function showSpellTip(e: Event, name: string, ap: string, info: string) {
+	let spellTip = $state<{ id: number; name: string; ap: string; info: string; x: number; y: number } | null>(null);
+	function showSpellTip(e: Event, id: number, name: string, ap: string, info: string) {
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-		const x = Math.min(Math.max(r.left + r.width / 2, 110), window.innerWidth - 110);
-		spellTip = { name, ap, info, x, y: r.top };
+		const x = Math.min(Math.max(r.left + r.width / 2, 120), window.innerWidth - 120);
+		spellTip = { id, name, ap, info, x, y: r.top };
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
@@ -91,10 +91,20 @@
 		return out;
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
-	function toggleSpell(id: number) {
+	/** Spell tiles: a click adds one cast, a right-click or the small − removes one. */
+	function addCast(id: number) {
 		const list = query.combo ?? [];
-		query.combo = castsOf(id) > 0 ? list.filter((e) => e.spellId !== id) : [...list, { spellId: id, casts: 1 }];
+		const e = list.find((x) => x.spellId === id);
+		if (e) e.casts = Math.min(20, (Number(e.casts) || 0) + 1);
+		else query.combo = [...list, { spellId: id, casts: 1 }];
 	}
+	function removeCast(id: number) {
+		const list = query.combo ?? [];
+		const i = list.findLastIndex((x) => x.spellId === id);
+		if (i >= 0) setCasts(i, list[i].casts - 1);
+	}
+	/** Past this many spells, the rows under the grid give way to a one-line summary. */
+	const LIST_MAX = 4;
 	function setCasts(i: number, n: number) {
 		const list = query.combo ?? [];
 		if (n <= 0) query.combo = list.filter((_, j) => j !== i);
@@ -585,60 +595,84 @@
 						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
 					{/if}
 				</div>
-				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
+				<!-- Spell picker: a click adds a cast, a right-click or the small − removes one; the badge shows counts above 1. -->
 				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
 					{#each spells as s (s.id)}
 						{@const g = spellAtLevel(s, query.character.level)}
 						{@const n = castsOf(s.id)}
-						<button
-							type="button"
-							class="spell-tile"
-							class:on={n > 0}
-							aria-pressed={n > 0}
-							aria-label={tr(s.name)}
-							onclick={() => toggleSpell(s.id)}
-							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
-							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
-							onpointerleave={() => (spellTip = null)}
-							onblur={() => (spellTip = null)}
-						>
-							{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
-							{#if n > 0}<span class="badge">{n}</span>{/if}
-						</button>
+						{@const tip = (e: Event) => g && showSpellTip(e, s.id, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
+						<div class="spell-cell">
+							<button
+								type="button"
+								class="spell-tile"
+								class:on={n > 0}
+								aria-label="{tr(s.name)}{n > 0 ? ` × ${n}` : ''}"
+								onclick={() => addCast(s.id)}
+								oncontextmenu={(e) => {
+									e.preventDefault();
+									removeCast(s.id);
+								}}
+								onkeydown={(e) => {
+									if (e.key === '-' || e.key === 'Backspace' || e.key === 'Delete') {
+										e.preventDefault();
+										removeCast(s.id);
+									}
+								}}
+								onpointerenter={tip}
+								onfocus={tip}
+								onpointerleave={() => (spellTip = null)}
+								onblur={() => (spellTip = null)}
+							>
+								{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
+								{#if n > 1}<span class="badge">{n}</span>{/if}
+							</button>
+							{#if n > 0}
+								<button type="button" class="minus" aria-label="{t.removeCast}{t.sep}{tr(s.name)}" onclick={() => removeCast(s.id)}>−</button>
+							{/if}
+						</div>
 					{/each}
 				</div>
 				{#if spellTip}
+					{@const n = castsOf(spellTip.id)}
 					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
-						<b>{spellTip.name}</b>
+						<b>{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}</b>
 						<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
+						<small>{t.spellTileHelp}</small>
 					</div>
 				{/if}
-				{#each query.combo ?? [] as entry, i (i)}
-					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
-					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-					<div class="spell-row">
-						<SpellImg iconId={sd?.iconId} size={22} />
-						<div class="spell-text">
-							<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
-							{#if g}
-								{@const texts = groupedText(g.normal)}
-								<span class="spell-info">
-									<b>{g.apCost} {statLabels.ap}</b>
-									{#each texts.length > 5 ? texts.slice(0, 4) : texts as text, j (j)}
-										<span>{text}</span>
-									{/each}
-									{#if texts.length > 5}<span>{t.moreOutcomes(texts.length - 4)}</span>{/if}
-									{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
-								</span>
-							{/if}
-						</div>
-						<div class="stepper" role="group" aria-label={t.casts}>
-							<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
-							<span aria-live="polite">{entry.casts}</span>
-							<button type="button" aria-label={t.more} onclick={() => setCasts(i, entry.casts + 1)}>+</button>
-						</div>
+				{#if (query.combo ?? []).length > LIST_MAX}
+					<div class="combo-sum">
+						<span>{t.spellsPicked((query.combo ?? []).length)}</span>
+						<button type="button" class="link" onclick={() => (query.combo = [])}>{t.clearCombo}</button>
 					</div>
-				{/each}
+				{:else}
+					{#each query.combo ?? [] as entry, i (i)}
+						{@const sd = data.spells.find((s) => s.id === entry.spellId)}
+						{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
+						<div class="spell-row">
+							<SpellImg iconId={sd?.iconId} size={22} />
+							<div class="spell-text">
+								<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
+								{#if g}
+									{@const texts = groupedText(g.normal)}
+									<span class="spell-info">
+										<b>{g.apCost} {statLabels.ap}</b>
+										{#each texts.length > 5 ? texts.slice(0, 4) : texts as text, j (j)}
+											<span>{text}</span>
+										{/each}
+										{#if texts.length > 5}<span>{t.moreOutcomes(texts.length - 4)}</span>{/if}
+										{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
+									</span>
+								{/if}
+							</div>
+							<div class="stepper" role="group" aria-label={t.casts}>
+								<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
+								<span aria-live="polite">{entry.casts}</span>
+								<button type="button" aria-label={t.more} onclick={() => setCasts(i, entry.casts + 1)}>+</button>
+							</div>
+						</div>
+					{/each}
+				{/if}
 				{#if hasCombo}
 					<div class="spell-opts">
 						<div class="seg mini" role="radiogroup" aria-label={t.range}>
@@ -1230,8 +1264,12 @@
 		grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
 		gap: 5px;
 	}
+	.spell-cell {
+		position: relative;
+	}
 	.spell-tile {
 		position: relative;
+		width: 100%;
 		aspect-ratio: 1;
 		display: grid;
 		place-items: center;
@@ -1252,6 +1290,48 @@
 		filter: none;
 		border-color: var(--accent);
 		box-shadow: 0 0 0 1px var(--accent);
+	}
+	/* Remove one cast: shown on picked tiles, at the opposite corner from the count. */
+	.minus {
+		position: absolute;
+		top: -6px;
+		left: -6px;
+		width: 18px;
+		height: 18px;
+		padding: 0;
+		display: grid;
+		place-items: center;
+		border-radius: 999px;
+		background: #3a3936;
+		border: 1px solid #55544f;
+		color: var(--text);
+		font-size: 0.8rem;
+		font-weight: 800;
+		line-height: 1;
+		opacity: 0;
+		transition: opacity 0.12s;
+	}
+	.spell-cell:hover .minus,
+	.spell-cell:focus-within .minus {
+		opacity: 1;
+	}
+	.minus:hover {
+		background: #8f4740;
+		border-color: transparent;
+	}
+	/* Touch screens have no hover: keep it visible. */
+	@media (hover: none) {
+		.minus {
+			opacity: 1;
+		}
+	}
+	.combo-sum {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		font-size: 0.82rem;
+		color: var(--muted);
+		padding: 2px 0;
 	}
 	.spell-tile :global(img) {
 		width: 80%;
@@ -1362,7 +1442,21 @@
 		color: var(--text);
 		font-size: 0.82rem;
 	}
-		.changed {
+	.spell-tip .tip-n {
+		margin-left: 5px;
+		color: var(--muted);
+	}
+	.spell-tip small {
+		margin-top: 3px;
+		font-size: 0.68rem;
+		opacity: 0.8;
+	}
+	@media (hover: none) {
+		.spell-tip small {
+			display: none;
+		}
+	}
+	.changed {
 		color: var(--warn, #e0b25a);
 	}
 	.sub-line {
