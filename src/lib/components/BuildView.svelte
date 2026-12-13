@@ -20,7 +20,7 @@
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
-	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { elementLabels, fmtNum, groupLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
 	import RuneMark from './RuneMark.svelte';
 	import ItemImg from './ItemImg.svelte';
@@ -140,7 +140,7 @@
 	function impactText(k: StatKey): string | undefined {
 		const m = impacts.get(k);
 		if (!m) return undefined;
-		const pct = (m.share * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+		const pct = fmtNum(m.share * 100, { maximumFractionDigits: 1 });
 		return t.statImpact(m.step, statLabels[k], fmt(m.gain), pct);
 	}
 	const targetOf = (k: StatKey) => ev.targets.find((tg) => tg.stat === k);
@@ -161,9 +161,9 @@
 	const imposed = $derived(new Set(tools?.query.lockedItems ?? []));
 	const groups = $derived.by(() => {
 		const shown = new Set<StatKey>([...tileKeys, ...STAT_GROUPS.flatMap((g) => g.keys)]);
-		const all = [...STAT_GROUPS, { label: 'Divers', keys: STAT_KEYS.filter((k) => !shown.has(k)) }];
+		const all = [...STAT_GROUPS, { group: 'misc' as const, keys: STAT_KEYS.filter((k) => !shown.has(k)) }];
 		return all
-			.map((g) => ({ label: g.label, rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const) }))
+			.map((g) => ({ label: groupLabels[g.group], rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const) }))
 			.filter((g) => g.rows.length);
 	});
 
@@ -180,10 +180,10 @@
 		return STAT_KEYS.filter((k) => (s[k] ?? 0) !== 0).map((k) => [k, s[k]!]);
 	}
 
-	const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR');
+	const fmt = (n: number) => fmtNum(Math.round(n));
 	const fmtSigned = (n: number) => (n > 0 ? '+' : '') + fmt(n);
 	const unmet = $derived(new Set(ev.unmetConditions));
-	const slotName = (s: SlotKind | 'companion') => (s === 'companion' ? 'Compagnon' : slotLabels[s]);
+	const slotName = (s: SlotKind | 'companion') => (s === 'companion' ? t.companion : slotLabels[s]);
 </script>
 
 {#snippet check(ok: boolean)}
@@ -214,7 +214,7 @@
 				class="slot"
 				class:on={tip?.v.key === v.key}
 				class:unmet={unmet.has(v.item.id)}
-				aria-label="{slotName(c.slot)} : {tr(v.item.name)}"
+				aria-label="{slotName(c.slot)}{t.sep}{tr(v.item.name)}"
 				aria-describedby={tip?.v.key === v.key ? 'item-tip' : undefined}
 				onpointerdown={(e) => (lastPointer = e.pointerType)}
 				onpointerenter={(e) => e.pointerType === 'mouse' && show(v, e.currentTarget, side)}
@@ -224,7 +224,7 @@
 				onclick={(e) => onSlotClick(v, e, side)}
 			>
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
-				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
+				{#if v.rune || v.exo}<span class="mark" title={v.rune ? t.dracorune : t.exoTag}></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
 			<span class="cap">
@@ -267,7 +267,7 @@
 											<!-- crit mode fixed: one range, no crit chance -->
 										{:else if canCrit(d.spell)}
 											<span title={t.criticalHit} class="crit">{span(d.result.critical)}</span>
-											<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
+											<span title={t.critChance}>{t.critPct(Math.round(d.result.critChance * 100))}</span>
 										{:else}
 											<span>{t.noCrit}</span>
 										{/if}
@@ -400,11 +400,11 @@
 			<span class="slot small"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={34} /></span>
 			<div>
 				<div class="name">{tr(v.item.name)}</div>
-				<div class="sub parts"><span>{slotLabels[v.item.slot]}</span><span>niv. {v.item.level}</span></div>
+				<div class="sub parts"><span>{slotLabels[v.item.slot]}</span><span>{t.lvl(v.item.level)}</span></div>
 			</div>
 		</div>
 		{#if runeText(v)}<div class="rune">{runeText(v)}</div>{/if}
-		{#if v.exo}<div class="rune">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
+		{#if v.exo}<div class="rune">{t.exoTag}{t.sep}{fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
 		<ul class="tip-stats">
 			{#each statList(v.stats) as [k, val] (k)}
 				<li class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</li>
@@ -418,7 +418,7 @@
 			</ul>
 		{/if}
 		{#if unmet.has(v.item.id)}
-			<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
+			<div class="warn">{t.conditionsUnmet}{t.sep}{v.item.criteria}</div>
 		{/if}
 		{#if tools && !tip.pinned}
 			<div class="tip-hint">{t.clickForTools}</div>
@@ -449,7 +449,7 @@
 								<span class="alt-delta" class:up={d > 0.5} class:down={d < -0.5} title={a.breaks ? t.swapBreaks : undefined}>
 									{a.breaks ? '⚠ ' : ''}{d > 0 ? '+' : ''}{fmt(d)}{a.deltaDamage !== undefined ? ` ${t.dmgShort}` : ''}
 								</span>
-								<button type="button" class="alt-lock" title={t.lockItem} aria-label="{t.lockItem} : {tr(a.item.name)}" onclick={() => act(tools.onLock, a.item.id)}>
+								<button type="button" class="alt-lock" title={t.lockItem} aria-label="{t.lockItem}{t.sep}{tr(a.item.name)}" onclick={() => act(tools.onLock, a.item.id)}>
 									{tools.locked.includes(a.item.id) ? '✓' : '+'}
 								</button>
 							</li>

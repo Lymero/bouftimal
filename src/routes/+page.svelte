@@ -15,7 +15,9 @@
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { elementLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { LANGS, elementLabels, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import type { SolveMsg } from '#lib/core/solve.ts';
+	import type { Lang } from '#lib/core/types.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
 	import { cancelSolve, runSolve } from '#lib/solverClient.ts';
 
@@ -24,19 +26,19 @@
 	let query = $state<SolveQuery>(defaultQuery());
 	let weightRows = $state<Array<{ stat: StatKey; value: number }>>([]);
 	let solving = $state(false);
-	let progress = $state('');
+	let progress = $state<SolveMsg | null>(null);
 	let result = $state<SolveResult | null>(null);
 	let solveError = $state('');
 	let copied = $state(false);
 	let stopped = $state(false);
 	let elapsedMs = $state(0);
 
-	const targetStats: Array<{ value: TargetStat; label: string }> = [
-		{ value: 'resPctAll', label: 'Rés. % (tous éléments)' },
-		{ value: 'resFixedAll', label: 'Rés. fixes (tous éléments)' },
+	const targetStats: Array<{ value: TargetStat; label: string }> = $derived([
+		{ value: 'resPctAll', label: t.resPctAll },
+		{ value: 'resFixedAll', label: t.resFixedAll },
 		...STAT_KEYS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
-	];
-	const statOptions = STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] }));
+	]);
+	const statOptions = $derived(STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] })));
 	const targetLabel = (s: TargetStat) => targetStats.find((x) => x.value === s)?.label ?? s;
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
@@ -67,9 +69,9 @@
 
 	const lineText = (l: SpellDamageLine) => {
 		const roll = l.min === l.max ? `${l.min}` : `${l.min}–${l.max}`;
-		if (l.kind === 'hp') return `${roll} % ${t.casterLife}`;
+		if (l.kind === 'hp') return `${t.pct(roll)} ${t.casterLife}`;
 		const el = l.pick ? { best: t.bestElement, worst: t.worstElement, random: t.randomElement }[l.pick] : elementLabels[l.element];
-		const chance = l.share !== undefined && l.share < 1 ? ` (${Math.round(l.share * 100)} %)` : '';
+		const chance = l.share !== undefined && l.share < 1 ? ` (${t.pct(Math.round(l.share * 100))})` : '';
 		return `${roll} ${el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
@@ -106,17 +108,17 @@
 	}
 
 	/** Quick-add chips: only the ones whose stats have no row yet. */
-	const TARGET_PRESETS: Array<{ label: string; targets: Target[] }> = [
-		{ label: '12 PA 6 PM', targets: [{ stat: 'ap', op: '>=', value: 12 }, { stat: 'mp', op: '>=', value: 6 }] },
-		{ label: '30 % rés.', targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
-		{ label: '6 PO', targets: [{ stat: 'range', op: '>=', value: 6 }] }
-	];
-	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = [
-		{ label: '+1 PA', exo: { stat: 'ap', value: 1, count: 1 } },
-		{ label: '+1 PM', exo: { stat: 'mp', value: 1, count: 1 } },
-		{ label: '+1 PO', exo: { stat: 'range', value: 1, count: 1 } },
-		{ label: '+4 % crit.', exo: { stat: 'crit', value: 4, count: 1 } }
-	];
+	const TARGET_PRESETS: Array<{ label: string; targets: Target[] }> = $derived([
+		{ label: `12 ${statLabels.ap} 6 ${statLabels.mp}`, targets: [{ stat: 'ap', op: '>=', value: 12 }, { stat: 'mp', op: '>=', value: 6 }] },
+		{ label: t.res30, targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
+		{ label: `6 ${t.rangeShort}`, targets: [{ stat: 'range', op: '>=', value: 6 }] }
+	]);
+	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = $derived([
+		{ label: `+1 ${statLabels.ap}`, exo: { stat: 'ap', value: 1, count: 1 } },
+		{ label: `+1 ${statLabels.mp}`, exo: { stat: 'mp', value: 1, count: 1 } },
+		{ label: `+1 ${t.rangeShort}`, exo: { stat: 'range', value: 1, count: 1 } },
+		{ label: `+${t.critPct(4)}`, exo: { stat: 'crit', value: 4, count: 1 } }
+	]);
 	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
 	/** Exos that only exist as +1 (PA, PM, PO, Invocations): no value to type. */
 	const FIXED_EXO = new Set<StatKey>(['ap', 'mp', 'range', 'summons']);
@@ -241,14 +243,14 @@
 		noRune = null;
 		syncWeights();
 		query = sanitizeQuery($state.snapshot(query));
-		history.replaceState(null, '', `#q=${encodeQuery($state.snapshot(query))}`);
+		history.replaceState(null, '', linkHash());
 		await tick();
 		searchedKey = settingsKey();
 		solvedQuery = $state.snapshot(query);
 		solving = true;
 		stopped = false;
 		solveError = '';
-		progress = '';
+		progress = null;
 		result = null;
 		const t0 = Date.now();
 		elapsedMs = 0;
@@ -269,6 +271,16 @@
 		if (!stopped && q?.allowDracorunes && result?.builds[0]?.variants.some((v) => v.rune)) await compareWithoutRunes(q);
 	}
 
+	/** Share-link hash: the settings and the language they were written in. */
+	const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English', es: 'Español', pt: 'Português' };
+	const linkHash = () => `#q=${encodeQuery($state.snapshot(query))}&l=${getLang()}`;
+
+	function pickLang(l: Lang) {
+		setLang(l);
+		// Keep an existing link in step with the language shown.
+		if (/[#&]q=/.test(location.hash)) history.replaceState(null, '', location.hash.replace(/([#&])l=[a-z]{2}/, `$1l=${l}`).replace(/^(?!.*[#&]l=)(.*)$/, `$1&l=${l}`));
+	}
+
 	function stop() {
 		stopped = true;
 		cancelSolve();
@@ -278,13 +290,13 @@
 		const b = result?.builds[index];
 		if (!b) return;
 		const breed = data?.breeds.find((x) => x.id === query.character.breedId);
-		const link = `${location.origin}${location.pathname}#q=${encodeQuery($state.snapshot(query))}`;
+		const link = `${location.origin}${location.pathname}${linkHash()}`;
 		await navigator.clipboard?.writeText(buildToText(b, { title: t.exportTitle(tr(breed?.name), query.character.level), link }));
 	}
 
 	async function share() {
 		syncWeights();
-		const url = `${location.origin}${location.pathname}#q=${encodeQuery($state.snapshot(query))}`;
+		const url = `${location.origin}${location.pathname}${linkHash()}`;
 		history.replaceState(null, '', url);
 		await navigator.clipboard?.writeText(url);
 		copied = true;
@@ -324,7 +336,7 @@
 		const n = (query.combo ?? []).length;
 		const w = weightRows.filter((r) => Number(r.value)).length;
 		const goal = n ? t.spellCount(n) : t.weightCount(w);
-		return [breed ? `${tr(breed.name)} niv. ${query.character.level}` : '', goal, `${budgetS} s max`].filter(Boolean);
+		return [breed ? `${tr(breed.name)} ${t.lvl(query.character.level)}` : '', goal, `${budgetS} s max`].filter(Boolean);
 	});
 
 </script>
@@ -366,6 +378,11 @@
 			<h1>Dracorune <span>Solver</span></h1>
 			<p>{t.appSubtitle}</p>
 		</div>
+	</div>
+	<div class="langs" role="group" aria-label={t.language}>
+		{#each LANGS as l (l)}
+			<button type="button" class:on={getLang() === l} aria-pressed={getLang() === l} lang={l} title={LANG_NAMES[l]} onclick={() => pickLang(l)}>{l.toUpperCase()}</button>
+		{/each}
 	</div>
 </header>
 
@@ -458,17 +475,17 @@
 				{/if}
 				{#each query.targets as tg, i (i)}
 					<div class="target" data-row="targets">
-						<select bind:value={tg.stat} aria-label="Caractéristique">
+						<select bind:value={tg.stat} aria-label={t.colStat}>
 							{#each targetStats as s (s.value)}
 								<option value={s.value}>{s.label}</option>
 							{/each}
 						</select>
-						<button type="button" class="op" title="≥, ≤ ou =" aria-label="Opérateur : {opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
-						<input type="number" bind:value={tg.value} aria-label="Valeur" placeholder="—" class="num" />
+						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
+						<input type="number" bind:value={tg.value} aria-label={t.colValue} placeholder="—" class="num" />
 						{#if priorityShown}
 							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
 						{/if}
-						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
+						<button type="button" class="icon" aria-label={t.remove} onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
 				<div class="add-line">
@@ -478,7 +495,7 @@
 					{/each}
 					{#if query.targets.length > 1 && !priorityShown}
 						<span class="push">
-							<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importance}s</button>
+							<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importances}</button>
 							<Hint text={t.importanceHelp} align="end" />
 						</span>
 					{/if}
@@ -497,7 +514,7 @@
 				{/if}
 				{#each query.exos ?? [] as ex, i (i)}
 					<div class="target" data-row="exos">
-						<select bind:value={ex.stat} aria-label="Caractéristique">
+						<select bind:value={ex.stat} aria-label={t.colStat}>
 							{#each STAT_KEYS as k (k)}
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
@@ -508,7 +525,7 @@
 							<input type="number" bind:value={ex.value} aria-label={t.exoValue} placeholder="—" class="num" />
 						{/if}
 						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCountHelp} aria-label={t.exoCount} class="num small-num" />
-						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
+						<button type="button" class="icon" aria-label={t.remove} onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
 				<div class="add-line">
@@ -525,7 +542,7 @@
 				<div class="sub-line">
 					<span class="sub">{t.spellCombo}</span>
 					{#if hasCombo}
-						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} PA</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
+						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
 					{/if}
 				</div>
 				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
@@ -540,8 +557,8 @@
 							aria-pressed={n > 0}
 							aria-label={tr(s.name)}
 							onclick={() => toggleSpell(s.id)}
-							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA`, g.normal.slice(0, 3).map(lineText).join(', '))}
-							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA`, g.normal.slice(0, 3).map(lineText).join(', '))}
+							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, g.normal.slice(0, 3).map(lineText).join(', '))}
+							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, g.normal.slice(0, 3).map(lineText).join(', '))}
 							onpointerleave={() => (spellTip = null)}
 							onblur={() => (spellTip = null)}
 						>
@@ -565,19 +582,19 @@
 							<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
 							{#if g}
 								<span class="spell-info">
-									<b>{g.apCost} PA</b>
+									<b>{g.apCost} {statLabels.ap}</b>
 									{#each g.normal.length > 5 ? g.normal.slice(0, 4) : g.normal as l, j (j)}
 										<span>{lineText(l)}</span>
 									{/each}
 									{#if g.normal.length > 5}<span>{t.moreOutcomes(g.normal.length - 4)}</span>{/if}
-									{#if query.critMode === 'expected'}<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>{/if}
+									{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
 								</span>
 							{/if}
 						</div>
 						<div class="stepper" role="group" aria-label={t.casts}>
-							<button type="button" aria-label="Moins" onclick={() => setCasts(i, entry.casts - 1)}>−</button>
+							<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
 							<span aria-live="polite">{entry.casts}</span>
-							<button type="button" aria-label="Plus" onclick={() => setCasts(i, entry.casts + 1)}>+</button>
+							<button type="button" aria-label={t.more} onclick={() => setCasts(i, entry.casts + 1)}>+</button>
 						</div>
 					</div>
 				{/each}
@@ -597,13 +614,13 @@
 				<span class="sub">{t.weights}</span>
 				{#each weightRows as w, i (i)}
 					<div class="target" data-row="weights">
-						<select bind:value={w.stat} aria-label="Caractéristique">
+						<select bind:value={w.stat} aria-label={t.colStat}>
 							{#each STAT_KEYS as k (k)}
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" step="0.1" bind:value={w.value} aria-label="Poids" placeholder="—" class="num" />
-						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
+						<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="—" class="num" />
+						<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
 				{@render addPicker(t.addWeight, statOptions, pickWeight)}
@@ -715,6 +732,28 @@
 	h1 span {
 		color: var(--muted);
 		font-weight: 500;
+	}
+	.langs {
+		display: flex;
+		gap: 2px;
+	}
+	.langs button {
+		padding: 3px 7px;
+		border: none;
+		border-radius: 6px;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.75rem;
+		font-weight: 600;
+		letter-spacing: 0.04em;
+		cursor: pointer;
+	}
+	.langs button:hover {
+		color: var(--text);
+	}
+	.langs button.on {
+		color: var(--text);
+		background: var(--chip);
 	}
 	header p {
 		margin: 1px 0 0;

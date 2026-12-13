@@ -52,7 +52,7 @@ const q = sanitizeQuery({
 	timeLimit: time
 });
 const runner = localRunner(() => highsLoader() as unknown as Promise<HighsInstance>);
-const r = await solveQuery(data, q, runner, (m) => console.error('·', m));
+const r = await solveQuery(data, q, runner, (m) => console.error('·', m.key, m.args ?? ''));
 console.error(r.status, r.info, r.message ?? '');
 const b = r.builds[0];
 if (!b) process.exit(1);

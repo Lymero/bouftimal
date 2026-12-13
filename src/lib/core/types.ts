@@ -1,6 +1,6 @@
 import type { Element, StatKey, StatVec } from './stats';
 
-export type Lang = 'fr' | 'en';
+export type Lang = 'fr' | 'en' | 'es' | 'pt';
 export type I18nText = Partial<Record<Lang, string>> & { fr: string };
 
 export const SLOT_KINDS = [

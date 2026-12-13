@@ -7,7 +7,7 @@
 	let {
 		items,
 		selected = $bindable([]),
-		placeholder = t.searchItem
+		placeholder
 	}: { items: Item[]; selected: number[]; placeholder?: string } = $props();
 
 	let query = $state('');
@@ -59,14 +59,14 @@
 			{@const it = byId.get(id)}
 			<span class="chip">
 				{it ? tr(it.name) : `#${id}`}
-				<button type="button" aria-label="Retirer" onclick={() => remove(id)}>×</button>
+				<button type="button" aria-label={t.remove} onclick={() => remove(id)}>×</button>
 			</span>
 		{/each}
 	</div>
 	<input
 		type="search"
 		bind:value={query}
-		{placeholder}
+		placeholder={placeholder ?? t.searchItem}
 		role="combobox"
 		aria-expanded={open && matches.length > 0}
 		aria-controls={listId}

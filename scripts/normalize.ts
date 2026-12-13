@@ -8,6 +8,7 @@ import type {
 	Breed,
 	I18nText,
 	Item,
+	Lang,
 	ItemSet,
 	SlotKind,
 	SpellDamageLine,
@@ -15,7 +16,7 @@ import type {
 } from '../src/lib/core/types';
 import type { SpellData, SpellGrade } from '../src/lib/core/spells';
 
-export const LANGS = ['fr', 'en'] as const;
+export const LANGS = ['fr', 'en', 'es', 'pt'] as const;
 
 export interface RawText {
 	fr?: string;
@@ -118,6 +119,13 @@ export const SUPER_TYPE_SLOT: Record<number, SlotKind> = {
 
 export const PRYSMARADITE_TYPE_ID = 217;
 
+/** Every language of a text, each passed through `f`. */
+function mapText(raw: RawText, f: (s: string) => string): I18nText {
+	const out: I18nText = { fr: f(raw.fr!) };
+	for (const l of LANGS) if (l !== 'fr' && raw[l]) out[l] = f(raw[l]!);
+	return out;
+}
+
 export function text(raw: RawText | undefined): I18nText {
 	const out: I18nText = { fr: raw?.fr ?? raw?.en ?? '' };
 	for (const l of LANGS) if (raw?.[l]) out[l] = raw[l]!;
@@ -215,7 +223,7 @@ export function otherEffects(
 	};
 	for (const id of passiveSpellIds(raw)) {
 		const d = passiveText?.(id);
-		if (d?.fr) push({ fr: plain(d.fr), ...(d.en ? { en: plain(d.en) } : {}) });
+		if (d?.fr) push(mapText(d, plain));
 	}
 	for (const e of raw.effects) {
 		if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
@@ -224,13 +232,13 @@ export function otherEffects(
 		const info = infos.get(e.effectId);
 		if (e.effectId === SPECIAL_EFFECT || (info?.showInTooltip && !info.description?.fr?.trim())) {
 			// with a passive spell, the description is lore: the spell already tells the effect
-			if (raw.description?.fr && !passiveSpellIds(raw).length) push({ fr: plain(raw.description.fr), ...(raw.description.en ? { en: plain(raw.description.en) } : {}) });
+			if (raw.description?.fr && !passiveSpellIds(raw).length) push(mapText(raw.description, plain));
 			continue;
 		}
 		if (e.category !== WEAPON_HIT && e.category !== SPELL_BONUS && !SHOWN_EFFECTS.has(e.effectId)) continue;
 		const tpl = info?.description;
 		if (!tpl?.fr) continue;
-		const render = (lang: 'fr' | 'en') => {
+		const render = (lang: Lang) => {
 			let t = tpl[lang] ?? tpl.fr!;
 			if (e.category === SPELL_BONUS) {
 				const name = spellName?.(e.from)?.[lang] ?? spellName?.(e.from)?.fr ?? `#${e.from}`;
@@ -240,7 +248,9 @@ export function otherEffects(
 			}
 			return effectText(t, e);
 		};
-		push({ fr: render('fr'), ...(tpl.en ? { en: render('en') } : {}) });
+		const rendered: I18nText = { fr: render('fr') };
+		for (const l of LANGS) if (l !== 'fr' && tpl[l]) rendered[l] = render(l);
+		push(rendered);
 	}
 	return out;
 }

@@ -11,10 +11,10 @@ export function statClass(k: StatKey): string {
 /** Totals summary: big tiles first, then every other stat in groups. */
 export const TILE_STATS: StatKey[] = ['ap', 'mp', 'range', 'summons', 'vitality', 'crit'];
 
-export const STAT_GROUPS: Array<{ label: string; keys: StatKey[] }> = [
-	{ label: 'Caractéristiques', keys: ['strength', 'intelligence', 'chance', 'agility', 'wisdom', 'power'] },
+export const STAT_GROUPS: Array<{ group: 'characteristics' | 'damage' | 'resistances'; keys: StatKey[] }> = [
+	{ group: 'characteristics', keys: ['strength', 'intelligence', 'chance', 'agility', 'wisdom', 'power'] },
 	{
-		label: 'Dommages',
+		group: 'damage',
 		keys: [
 			'damage',
 			'critDamage',
@@ -35,7 +35,7 @@ export const STAT_GROUPS: Array<{ label: string; keys: StatKey[] }> = [
 		]
 	},
 	{
-		label: 'Résistances',
+		group: 'resistances',
 		keys: [
 			'neutralResPct',
 			'earthResPct',
