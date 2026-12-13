@@ -1,8 +1,9 @@
 <script lang="ts">
-	import type { SolveResult } from '#lib/core/solve.ts';
+	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
+	import type { SlotKind } from '#lib/core/types.ts';
 	import { dofusbookMissing, dofusbookUrl } from '#lib/dofusbook.ts';
 	import type { RollMode } from '#lib/core/types.ts';
-	import { statLabels, t } from '#lib/i18n/index.ts';
+	import { slotLabels, statLabels, t } from '#lib/i18n/index.ts';
 	import BuildView, { type ItemTools } from './BuildView.svelte';
 	import CompareView from './CompareView.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
@@ -63,6 +64,29 @@
 		if (result && active >= result.builds.length) active = 0;
 	});
 
+	/** For each build after the first: the slots where it differs from Stuff 1 ("Bottes, Anneau"). */
+	const SHORT_SLOT: Partial<Record<SlotKind, string>> = { pet: 'Familier', dofus: 'Dofus' };
+	const slotsOf = (b: SolvedBuild) => {
+		const m = new Map<SlotKind, string[]>();
+		for (const v of b.variants) m.set(v.item.slot, [...(m.get(v.item.slot) ?? []), v.key]);
+		return m;
+	};
+	const diffs = $derived.by(() => {
+		const builds = result?.builds ?? [];
+		if (builds.length < 2) return [];
+		const first = slotsOf(builds[0]);
+		return builds.map((b, i) => {
+			if (i === 0) return undefined;
+			const own = slotsOf(b);
+			const slots = [...new Set([...first.keys(), ...own.keys()])].filter(
+				(s) => (first.get(s) ?? []).sort().join() !== (own.get(s) ?? []).sort().join()
+			);
+			if (!slots.length) return { short: t.sameItems, full: t.sameItems };
+			const names = slots.map((s) => SHORT_SLOT[s] ?? slotLabels[s]);
+			return { short: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', '), full: names.join(', ') };
+		});
+	});
+
 	const pct = $derived(Math.min(100, (elapsedMs / 1000 / Math.max(1, budgetS)) * 100));
 	const fmtS = (ms: number) => `${Math.floor(ms / 1000)} s`;
 
@@ -77,7 +101,10 @@
 	<div class="top">
 		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
-			<small class="muted info parts">{#each t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms) as part (part)}<span>{part}</span>{/each}</small>
+			<small class="muted info"
+				>{t.searchTime(result.info.ms)}
+				<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" /></small
+			>
 		{/if}
 	</div>
 
@@ -125,6 +152,7 @@
 					<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
 						<span>{t.build} {i + 1}</span>
 						<strong>{Math.round(b.score).toLocaleString('fr-FR')}</strong>
+						{#if diffs[i]}<small class="diff" title="{t.differsBy} : {diffs[i]?.full}">{diffs[i]?.short}</small>{/if}
 					</button>
 				{/each}
 				{#if !solving}
@@ -155,12 +183,6 @@
 </section>
 
 <style>
-	/* Pieces of information side by side, separated by space rather than a symbol. */
-	.parts {
-		display: inline-flex;
-		flex-wrap: wrap;
-		column-gap: 14px;
-	}
 	/* Title row, like the settings windows. */
 	.top {
 		display: flex;
@@ -177,6 +199,9 @@
 		font-size: 1.2rem;
 	}
 	.info {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
 		font-size: 0.75rem;
 	}
 	.progress {
@@ -302,6 +327,11 @@
 	}
 	.tabs strong {
 		font-weight: 700;
+	}
+	.tabs .diff {
+		color: var(--muted);
+		font-size: 0.75rem;
+		white-space: nowrap;
 	}
 	.tabs button.active {
 		color: var(--text);

@@ -17,6 +17,8 @@ export interface Target {
 }
 
 export type CritMode = 'expected' | 'normal' | 'critical';
+/** Crit chance a crit mode assumes: none for "expected" (each spell's real chance). */
+export const fixedCritOf = (mode: CritMode | undefined) => (mode === 'normal' ? 0 : mode === 'critical' ? 1 : undefined);
 
 /**
  * Default search time (s). Measured in the browser on typical Huppermage searches: those with

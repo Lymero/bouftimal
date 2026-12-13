@@ -66,6 +66,18 @@ describe('spells that cannot crit', () => {
 	});
 });
 
+describe('crit modes', () => {
+	const critting = { ...airSpell, critChance: 10 };
+	it('drop Critique when the mode fixes the crit chance, and crit damage when crits are ignored', () => {
+		const combo = [{ spell: critting, casts: 1 }];
+		expect(comboDamageStats(combo, 'ranged')).toEqual(expect.arrayContaining(['crit', 'critDamage']));
+		expect(comboDamageStats(combo, 'ranged', 1)).not.toContain('crit');
+		expect(comboDamageStats(combo, 'ranged', 1)).toContain('critDamage');
+		expect(comboDamageStats(combo, 'ranged', 0)).not.toContain('crit');
+		expect(comboDamageStats(combo, 'ranged', 0)).not.toContain('critDamage');
+	});
+});
+
 describe('damage formula', () => {
 	const line = { element: 'air' as const, min: 20, max: 24, kind: 'damage' as const };
 

@@ -8,7 +8,7 @@ import { comboDamageStats, comboLinear, critLevels, type Combo, type CritLevel }
 import { dracoruneVariants, type VariantFilter } from './dracorune';
 import { maxCopies, resolveItemStats } from './items';
 import { spellAtLevel } from './spells';
-import { expandTargets, type ExpandedTarget, type SolveQuery } from './query';
+import { expandTargets, fixedCritOf, type ExpandedTarget, type SolveQuery } from './query';
 import {
 	ELEMENT_DAMAGE,
 	ELEMENT_RES_FIXED,
@@ -68,7 +68,7 @@ export function computeDirections(
 		mergeDir(dirs, k as StatKey, w > 0 ? 1 : -1);
 	}
 	if (combo && (query.damageWeight ?? 1) !== 0) {
-		for (const k of comboDamageStats(combo, query.range)) mergeDir(dirs, k, 1);
+		for (const k of comboDamageStats(combo, query.range, fixedCritOf(query.critMode))) mergeDir(dirs, k, 1);
 	}
 	for (const t of targets) mergeDir(dirs, t.stat, t.op === '>=' ? 1 : t.op === '<=' ? -1 : 0);
 	// Item conditions: "more" helps satisfy ">" conditions. "<" conditions are only common for

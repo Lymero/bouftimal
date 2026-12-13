@@ -282,8 +282,12 @@ export function comboPreMultiplier(combo: Combo, stats: StatVec): number {
 	return v;
 }
 
-export function comboDamageStats(combo: Combo, range: RangeKind): StatKey[] {
-	return [...new Set(combo.flatMap(({ spell }) => damageStats(spell, range)))];
+export function comboDamageStats(combo: Combo, range: RangeKind, fixedCrit?: number): StatKey[] {
+	const all = new Set(combo.flatMap(({ spell }) => damageStats(spell, range)));
+	// Crit chance fixed by the crit mode: Critique no longer matters, nor crit damage without crits.
+	if (fixedCrit !== undefined) all.delete('crit');
+	if (fixedCrit === 0) all.delete('critDamage');
+	return [...all];
 }
 
 /** Crit levels the solver tries for a combo, depending on the crit mode. */

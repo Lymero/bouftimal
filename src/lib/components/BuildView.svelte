@@ -145,12 +145,22 @@
 	}
 	const targetOf = (k: StatKey) => ev.targets.find((tg) => tg.stat === k);
 	const opSign = (op: string) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
-	const pillTargets = $derived(ev.targets.filter((tg) => !TILE_STATS.includes(tg.stat)));
+	/**
+	 * Tiles: PA, PM, PO and Vitalité always; Invocations and Critique only when the build cares
+	 * (a target on them, or Critique feeding the damage). Others fall back to their group.
+	 */
+	const ALWAYS_TILE = new Set<StatKey>(['ap', 'mp', 'range', 'vitality']);
+	const tileKeys = $derived(TILE_STATS.filter((k) => ALWAYS_TILE.has(k) || relevant.has(k)));
+	const pillTargets = $derived(ev.targets.filter((tg) => !tileKeys.includes(tg.stat)));
 
 	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
-	const tiles = $derived(TILE_STATS.map((k) => [k, ev.total[k] ?? 0] as const));
+	const tiles = $derived(tileKeys.map((k) => [k, ev.total[k] ?? 0] as const));
+	/** Crit chance fixed by the search's crit mode (0: crits ignored, 1: every hit crits). */
+	const fixedCrit = $derived(ev.damage?.fixedCrit);
+	/** Items the player imposed for this search. */
+	const imposed = $derived(new Set(tools?.query.lockedItems ?? []));
 	const groups = $derived.by(() => {
-		const shown = new Set<StatKey>([...TILE_STATS, ...STAT_GROUPS.flatMap((g) => g.keys)]);
+		const shown = new Set<StatKey>([...tileKeys, ...STAT_GROUPS.flatMap((g) => g.keys)]);
 		const all = [...STAT_GROUPS, { label: 'Divers', keys: STAT_KEYS.filter((k) => !shown.has(k)) }];
 		return all
 			.map((g) => ({ label: g.label, rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const) }))
@@ -179,6 +189,19 @@
 	</svg>
 {/snippet}
 
+{#snippet lockBadge()}
+	<span class="lock" title={t.imposedItem} aria-label={t.imposedItem}>
+		<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"
+			><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor" /><path
+				d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
+				fill="none"
+				stroke="currentColor"
+				stroke-width="1.4"
+			/></svg
+		>
+	</span>
+{/snippet}
+
 {#snippet slotCell(c: Cell, side: 'left' | 'right' | 'bottom')}
 	<li class="cell {side}" style:grid-row={side === 'bottom' ? undefined : c.row}>
 		{#if c.v}
@@ -199,6 +222,7 @@
 			>
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
+				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
 			<span class="cap">
 				<span class="cap-name" title={tr(v.item.name)}>{tr(v.item.name)}</span>
@@ -231,8 +255,14 @@
 									<span class="sname"><SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									<span class="sdetail">
-										<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
-										{#if canCrit(d.spell)}
+										{#if fixedCrit === 1 && canCrit(d.spell)}
+											<span title={t.criticalHit}>{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+										{:else}
+											<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
+										{/if}
+										{#if fixedCrit !== undefined}
+											<!-- crit mode fixed: one range, no crit chance -->
+										{:else if canCrit(d.spell)}
 											<span title={t.criticalHit} class="crit">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
 											<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
 										{:else}
@@ -273,7 +303,7 @@
 	</section>
 
 	<aside class="stats">
-		<div class="keys">
+		<div class="keys" style:--cols={tiles.length <= 5 ? tiles.length : 3}>
 			{#each tiles as [k, val] (k)}
 				{@const tg = targetOf(k)}
 				<div
@@ -534,6 +564,18 @@
 		border-radius: 9px;
 	}
 	/* Dracorune or exo on the item: a small sand diamond in the corner. */
+	.lock {
+		position: absolute;
+		top: 3px;
+		left: 3px;
+		display: grid;
+		place-items: center;
+		width: 16px;
+		height: 16px;
+		border-radius: 4px;
+		background: rgb(0 0 0 / 0.6);
+		color: var(--text);
+	}
 	.mark {
 		position: absolute;
 		top: 5px;
@@ -777,7 +819,7 @@
 	}
 	.keys {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
 		gap: 6px;
 	}
 	.key {

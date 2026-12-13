@@ -124,7 +124,10 @@
 	$effect(() => {
 		for (const x of query.exos ?? []) if (FIXED_EXO.has(x.stat) && x.value !== 1) x.value = 1;
 	});
-	const exoPresets = $derived(EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat)));
+	// Crit chance is irrelevant when the crit mode fixes it: no "+4 % crit." shortcut then.
+	const exoPresets = $derived(
+		EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat) && (p.exo.stat !== 'crit' || query.critMode === 'expected'))
+	);
 
 	/**
 	 * "+ Ajouter" pickers: the new row starts with the stat the user chose and an empty value,
@@ -537,7 +540,7 @@
 										<span>{lineText(l)}</span>
 									{/each}
 									{#if g.normal.length > 5}<span>{t.moreOutcomes(g.normal.length - 4)}</span>{/if}
-									<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>
+									{#if query.critMode === 'expected'}<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>{/if}
 								</span>
 							{/if}
 						</div>

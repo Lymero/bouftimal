@@ -10,10 +10,8 @@ import {
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
 import { comboDamage, type Combo, type ComboDamage, type RangeKind } from './damage';
 import { setBonus } from './items';
-import { expandTargets, type CritMode, type Target } from './query';
-
-/** Crit chance a crit mode assumes: none for "expected" (each spell's real chance). */
-export const fixedCritOf = (mode: CritMode | undefined) => (mode === 'normal' ? 0 : mode === 'critical' ? 1 : undefined);
+import { expandTargets, fixedCritOf, type CritMode, type Target } from './query';
+export { fixedCritOf };
 import { CHARACTERISTICS, addInto, type Characteristic, type StatKey, type StatVec } from './stats';
 import type { ItemSet, ItemVariant } from './types';
 

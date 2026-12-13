@@ -194,6 +194,9 @@ export const fr = {
 	clickForTools: 'Clic : imposer, exclure, comparer',
 	lockItem: 'Imposer',
 	lockedItem: '✓ Imposé',
+	imposedItem: 'Objet imposé',
+	differsBy: 'Diffère par',
+	sameItems: 'mêmes objets',
 	excludeItem: 'Exclure',
 	excludedItem: '✓ Exclu',
 	rerun: 'Relancer la recherche',
@@ -228,11 +231,9 @@ export const fr = {
 	conditionsUnmet: 'Conditions non remplies',
 	missing: 'manque',
 	excess: 'en trop',
-	info: (c: number, v: number, s: number, ms: number) => [
-		`${c} variantes retenues sur ${v}`,
-		`${s} calculs`,
-		`${(ms / 1000).toFixed(1)} s`
-	],
+	searchTime: (ms: number) => `${(ms / 1000).toFixed(1)} s`,
+	searchDetails: (c: number, v: number, s: number) =>
+		`Recherche parmi ${c} variantes d’objets retenues sur ${v}, en ${s} calculs.`,
 	timeLimited: 'Le stuff s’améliorait encore à la fin : un temps max plus long peut trouver mieux.',
 	lock: 'Imposer',
 	exclude: 'Exclure',
