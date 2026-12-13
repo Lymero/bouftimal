@@ -3,7 +3,7 @@
 	import { dofusbookMissing, dofusbookUrl } from '#lib/dofusbook.ts';
 	import type { RollMode } from '#lib/core/types.ts';
 	import { statLabels, t } from '#lib/i18n/index.ts';
-	import BuildView from './BuildView.svelte';
+	import BuildView, { type ItemTools } from './BuildView.svelte';
 	import CompareView from './CompareView.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
 	import RuneMark from './RuneMark.svelte';
@@ -22,7 +22,8 @@
 		level,
 		rollMode,
 		scrolls,
-		range
+		range,
+		tools
 	}: {
 		/** Final result, or the best build so far while solving. */
 		result: SolveResult | null;
@@ -38,6 +39,8 @@
 		/** Character level, for the DofusBook import. */
 		level: number;
 		rollMode: RollMode;
+		/** Lock / exclude / swap tools on result items (see BuildView). */
+		tools?: ItemTools;
 		scrolls: boolean;
 		range: RangeKind;
 	} = $props();
@@ -145,7 +148,7 @@
 				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
-				<BuildView build={result.builds[active]} {range} />
+				<BuildView build={result.builds[active]} {range} tools={solving ? undefined : tools} />
 			</div>
 		{/if}
 	{/if}

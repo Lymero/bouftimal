@@ -93,7 +93,7 @@ const setsOf = (...builds: Array<{ variants: ItemVariant[] } | undefined>) => {
 	return ids;
 };
 
-function exactScore(query: SolveQuery, ev: BuildEvaluation): number {
+export function exactScore(query: SolveQuery, ev: BuildEvaluation): number {
 	let s = 0;
 	for (const [k, w] of Object.entries(query.weights)) s += (w ?? 0) * (ev.total[k as StatKey] ?? 0);
 	if (ev.damage) s += (query.damageWeight ?? 1) * ev.damage.expected;
