@@ -40,13 +40,29 @@
 	const targetLabel = (s: TargetStat) => targetStats.find((x) => x.value === s)?.label ?? s;
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
+	/** Main element of a spell, for grouping the grid: Terre, Feu, Eau, Air, Neutre, then several. */
+	const ELEMENT_ORDER = ['earth', 'fire', 'water', 'air', 'neutral', 'multi'];
+	function mainElement(lines: SpellDamageLine[]): string {
+		const els = new Set(lines.map((l) => (l.pick ? 'multi' : l.element)));
+		return els.size === 1 ? [...els][0] : 'multi';
+	}
 	const spells = $derived(
 		data
-			? spellsForBreed(data.spells, query.character.breedId, query.character.level).sort((a, b) =>
-					tr(a.name).localeCompare(tr(b.name))
-				)
+			? spellsForBreed(data.spells, query.character.breedId, query.character.level)
+					.map((s) => ({ s, g: spellAtLevel(s, query.character.level)! }))
+					.map((x) => ({ ...x, el: ELEMENT_ORDER.indexOf(mainElement(x.g.normal)) }))
+					.sort((a, b) => a.el - b.el || a.g.apCost - b.g.apCost || tr(a.s.name).localeCompare(tr(b.s.name)))
+					.map((x) => x.s)
 			: []
 	);
+
+	/** Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile. */
+	let spellTip = $state<{ name: string; info: string; x: number; y: number } | null>(null);
+	function showSpellTip(e: Event, name: string, info: string) {
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const x = Math.min(Math.max(r.left + r.width / 2, 110), window.innerWidth - 110);
+		spellTip = { name, info, x, y: r.top };
+	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
 	const lineText = (l: SpellDamageLine) => {
@@ -102,6 +118,12 @@
 		{ label: '+4 % crit.', exo: { stat: 'crit', value: 4, count: 1 } }
 	];
 	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
+	/** Exos that only exist as +1 (PA, PM, PO, Invocations): no value to type. */
+	const FIXED_EXO = new Set<StatKey>(['ap', 'mp', 'range', 'summons']);
+	const exoHasValue = $derived((query.exos ?? []).some((x) => !FIXED_EXO.has(x.stat)));
+	$effect(() => {
+		for (const x of query.exos ?? []) if (FIXED_EXO.has(x.stat) && x.value !== 1) x.value = 1;
+	});
 	const exoPresets = $derived(EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat)));
 
 	/**
@@ -119,7 +141,7 @@
 		focusLast('targets');
 	}
 	function pickExo(stat: string) {
-		query.exos = [...(query.exos ?? []), { stat: stat as StatKey, value: EMPTY, count: 1 }];
+		query.exos = [...(query.exos ?? []), { stat: stat as StatKey, value: FIXED_EXO.has(stat as StatKey) ? 1 : EMPTY, count: 1 }];
 		focusLast('exos');
 	}
 	function pickWeight(stat: string) {
@@ -164,6 +186,10 @@
 	/** A combo can span several turns: how many, with the PA the constraints ask for (else 12). */
 	const turns = $derived(comboAp > 0 ? Math.ceil(comboAp / (Number(apGoal) || 12)) : 0);
 
+	/** Settings of the last search, to flag changes made during or after it. */
+	let searchedKey = $state('');
+	const settingsKey = () => JSON.stringify([$state.snapshot(query), $state.snapshot(weightRows)]);
+	const changedSinceSearch = $derived(searchedKey !== '' && (solving || !!result) && settingsKey() !== searchedKey);
 	const noObjective = $derived(!hasCombo && !weightRows.some((w) => Number(w.value)));
 
 	async function solve() {
@@ -171,6 +197,8 @@
 		syncWeights();
 		query = sanitizeQuery($state.snapshot(query));
 		history.replaceState(null, '', `#q=${encodeQuery($state.snapshot(query))}`);
+		await tick();
+		searchedKey = settingsKey();
 		solving = true;
 		stopped = false;
 		solveError = '';
@@ -178,7 +206,7 @@
 		result = null;
 		const t0 = Date.now();
 		elapsedMs = 0;
-		const tick = setInterval(() => (elapsedMs = Date.now() - t0), 250);
+		const timer = setInterval(() => (elapsedMs = Date.now() - t0), 250);
 		try {
 			result = await runSolve(
 				$state.snapshot(query),
@@ -188,7 +216,7 @@
 		} catch (e) {
 			solveError = e instanceof Error ? e.message : String(e);
 		} finally {
-			clearInterval(tick);
+			clearInterval(timer);
 			solving = false;
 		}
 	}
@@ -265,6 +293,8 @@
 		{#if hint}<Hint text={hint} />{/if}
 	</legend>
 {/snippet}
+
+<svelte:window onscroll={() => (spellTip = null)} />
 
 <svelte:head>
 	<title>{t.appTitle}</title>
@@ -404,7 +434,7 @@
 				{#if (query.exos ?? []).length}
 					<div class="target head" aria-hidden="true">
 						<span class="grow"></span>
-						<span class="num">{t.exoValue}</span>
+						<span class="num">{exoHasValue ? t.exoValue : ''}</span>
 						<span class="num small-num">{t.exoCount}</span>
 						<span class="icon-space"></span>
 					</div>
@@ -416,7 +446,11 @@
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" bind:value={ex.value} aria-label={t.exoValue} placeholder="—" class="num" />
+						{#if FIXED_EXO.has(ex.stat)}
+							<span class="num fixed-val" title={t.exoFixed}>+1</span>
+						{:else}
+							<input type="number" bind:value={ex.value} aria-label={t.exoValue} placeholder="—" class="num" />
+						{/if}
 						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCountHelp} aria-label={t.exoCount} class="num small-num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
@@ -448,19 +482,29 @@
 							class="spell-tile"
 							class:on={n > 0}
 							aria-pressed={n > 0}
-							title="{tr(s.name)}{g ? ` · ${g.apCost} PA · ${g.normal.slice(0, 4).map(lineText).join(', ')} · ${canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}` : ''}"
+							aria-label={tr(s.name)}
 							onclick={() => toggleSpell(s.id)}
+							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA · ${g.normal.slice(0, 3).map(lineText).join(', ')}`)}
+							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA · ${g.normal.slice(0, 3).map(lineText).join(', ')}`)}
+							onpointerleave={() => (spellTip = null)}
+							onblur={() => (spellTip = null)}
 						>
 							{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
 							{#if n > 0}<span class="badge">{n}</span>{/if}
 						</button>
 					{/each}
 				</div>
+				{#if spellTip}
+					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
+						<b>{spellTip.name}</b>
+						<span>{spellTip.info}</span>
+					</div>
+				{/if}
 				{#each query.combo ?? [] as entry, i (i)}
 					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
 					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
 					<div class="spell-row">
-						<SpellImg iconId={sd?.iconId} size={28} />
+						<SpellImg iconId={sd?.iconId} size={22} />
 						<div class="spell-text">
 							<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
 							{#if g}
@@ -529,6 +573,9 @@
 					{:else if solving}
 						<span class="spin" aria-hidden="true"></span>
 						<span>{t.searching} · {Math.floor(elapsedMs / 1000)} / {budgetS} s</span>
+						{#if changedSinceSearch}<span class="changed">{t.changedDuring}</span>{/if}
+					{:else if changedSinceSearch}
+						<span class="changed">{t.changedAfter}</span>
 					{:else if noObjective}
 						<span class="hint">{t.noObjective}</span>
 					{/if}
@@ -998,30 +1045,38 @@
 	.spell-row {
 		display: flex;
 		align-items: center;
-		gap: 10px;
-		padding: 5px 0;
+		gap: 8px;
+		padding: 3px 0;
 		border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 	}
+	.spell-row :global(img) {
+		align-self: flex-start;
+		margin-top: 2px;
+	}
+	/* Name and details on one line, wrapping only when needed. */
 	.spell-text {
 		flex: 1;
 		min-width: 0;
 		display: flex;
-		flex-direction: column;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 8px;
 	}
 	.spell-name {
 		font-weight: 700;
-		font-size: 0.9rem;
-		overflow-wrap: anywhere;
+		font-size: 0.86rem;
 	}
 	.spell-info {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 8px;
-		font-size: 0.76rem;
+		display: contents;
+		font-size: 0.74rem;
+		color: var(--muted);
+	}
+	.spell-info > :global(*) {
+		font-size: 0.74rem;
 		color: var(--muted);
 	}
 	.spell-info b {
-		color: var(--text);
+		color: var(--text) !important;
 		font-weight: 700;
 	}
 	.stepper {
@@ -1029,12 +1084,12 @@
 		display: inline-flex;
 		align-items: center;
 		border: 1px solid var(--border);
-		border-radius: 8px;
+		border-radius: 7px;
 		overflow: hidden;
 	}
 	.stepper button {
-		width: 28px;
-		padding: 4px 0;
+		width: 24px;
+		padding: 2px 0;
 		border: none;
 		border-radius: 0;
 		background: transparent;
@@ -1046,10 +1101,42 @@
 		background: var(--chip);
 	}
 	.stepper span {
-		min-width: 22px;
+		min-width: 18px;
 		text-align: center;
 		font-weight: 700;
+		font-size: 0.84rem;
+	}
+	.spell-tip {
+		position: fixed;
+		z-index: 50;
+		transform: translate(-50%, calc(-100% - 8px));
+		max-width: 220px;
+		padding: 6px 9px;
+		border-radius: 8px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+		font-size: 0.75rem;
+		color: var(--muted);
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		text-align: center;
+	}
+	.spell-tip b {
+		color: var(--text);
+		font-size: 0.82rem;
+	}
+	.fixed-val {
+		display: inline-flex;
+		align-items: center;
+		padding-left: 10px;
+		color: var(--muted);
 		font-size: 0.9rem;
+	}
+	.changed {
+		color: var(--warn, #e0b25a);
 	}
 	.sub-line {
 		display: flex;
