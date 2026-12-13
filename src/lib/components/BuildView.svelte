@@ -244,7 +244,7 @@
 			</button>
 			<span class="cap">
 				<span class="cap-name" title={tr(v.item.name)}>{tr(v.item.name)}</span>
-				{#if side !== 'bottom'}<span class="cap-lvl">{v.item.level}</span>{/if}
+				{#if side !== 'bottom'}<span class="cap-lvl">{t.lvl(v.item.level)}</span>{/if}
 			</span>
 		{:else}
 			<span class="slot empty" title={slotName(c.slot)}><SlotIcon slot={c.slot} size={side === 'bottom' ? 24 : 26} /></span>
@@ -643,9 +643,6 @@
 	.cap-lvl {
 		font-size: 0.72rem;
 		color: var(--muted);
-	}
-	.cap-lvl::before {
-		content: 'niv. ';
 	}
 	.cap.muted {
 		font-size: 0.75rem;
