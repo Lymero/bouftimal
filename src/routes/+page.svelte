@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemPicker from '#lib/components/ItemPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
@@ -34,6 +34,7 @@
 		{ value: 'resFixedAll', label: 'Rés. fixes (tous éléments)' },
 		...STAT_KEYS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
 	];
+	const statOptions = STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] }));
 	const targetLabel = (s: TargetStat) => targetStats.find((x) => x.value === s)?.label ?? s;
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
@@ -71,6 +72,29 @@
 
 	function addTarget(tg: Target) {
 		query.targets = [...query.targets, tg];
+	}
+
+	/**
+	 * "+ Ajouter" pickers: the new row starts with the stat the user chose and an empty value,
+	 * and the value field gets the focus. Rows left without a value are dropped by sanitizeQuery.
+	 */
+	const EMPTY = undefined as unknown as number;
+	async function focusLast(kind: string) {
+		await tick();
+		const rows = document.querySelectorAll<HTMLInputElement>(`[data-row="${kind}"] input[type=number]`);
+		rows[rows.length - (kind === 'weights' ? 1 : 2)]?.focus();
+	}
+	function pickTarget(stat: string) {
+		query.targets = [...query.targets, { stat: stat as TargetStat, op: '>=', value: EMPTY }];
+		focusLast('targets');
+	}
+	function pickExo(stat: string) {
+		query.exos = [...(query.exos ?? []), { stat: stat as StatKey, value: EMPTY, count: 1 }];
+		focusLast('exos');
+	}
+	function pickWeight(stat: string) {
+		weightRows = [...weightRows, { stat: stat as StatKey, value: EMPTY }];
+		focusLast('weights');
 	}
 
 	function addExo(ex: ExoOffer) {
@@ -148,6 +172,23 @@
 	}
 
 </script>
+
+{#snippet addPicker(label: string, options: Array<{ value: string; label: string }>, onPick: (v: string) => void)}
+	<select
+		class="add"
+		aria-label={label}
+		onchange={(e) => {
+			const v = e.currentTarget.value;
+			e.currentTarget.value = '';
+			if (v) onPick(v);
+		}}
+	>
+		<option value="" selected>+ {label}</option>
+		{#each options as o (o.value)}
+			<option value={o.value}>{o.label}</option>
+		{/each}
+	</select>
+{/snippet}
 
 {#snippet title(label: string, hint?: string)}
 	<legend>
@@ -266,7 +307,7 @@
 					</div>
 				{/if}
 				{#each query.targets as tg, i (i)}
-					<div class="target">
+					<div class="target" data-row="targets">
 						<select bind:value={tg.stat} aria-label="Caractéristique">
 							{#each targetStats as s (s.value)}
 								<option value={s.value}>{s.label}</option>
@@ -277,12 +318,12 @@
 							<option value="<=">≤</option>
 							<option value="=">=</option>
 						</select>
-						<input type="number" bind:value={tg.value} aria-label="Valeur" class="num" />
+						<input type="number" bind:value={tg.value} aria-label="Valeur" placeholder="—" class="num" />
 						<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="add" onclick={() => addTarget({ stat: 'vitality', op: '>=', value: 3000 })}>+ {t.addConstraint}</button>
+				{@render addPicker(t.addConstraint, targetStats, pickTarget)}
 				</fieldset>
 				<fieldset class="card" style:order="3">
 					{@render title(t.exos, t.hintExos)}
@@ -293,19 +334,19 @@
 					<button type="button" onclick={() => addExo({ stat: 'crit', value: 4, count: 1 })}>+4 % crit.</button>
 				</div>
 				{#each query.exos ?? [] as ex, i (i)}
-					<div class="target">
+					<div class="target" data-row="exos">
 						<select bind:value={ex.stat} aria-label="Caractéristique">
 							{#each STAT_KEYS as k (k)}
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" bind:value={ex.value} aria-label="Valeur" class="num" />
+						<input type="number" bind:value={ex.value} aria-label="Valeur" placeholder="—" class="num" />
 						<span class="muted">×</span>
 						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCount} aria-label={t.exoCount} class="num small-num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="add" onclick={() => addExo({ stat: 'vitality', value: 100, count: 1 })}>+ {t.addExo}</button>
+				{@render addPicker(t.addExo, statOptions, pickExo)}
 				</fieldset>
 				</div>
 				<div class="col">
@@ -359,17 +400,17 @@
 				{/if}
 				<span class="sub">{t.weights}</span>
 				{#each weightRows as w, i (i)}
-					<div class="target">
+					<div class="target" data-row="weights">
 						<select bind:value={w.stat} aria-label="Caractéristique">
 							{#each STAT_KEYS as k (k)}
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" step="0.1" bind:value={w.value} aria-label="Poids" class="num" />
+						<input type="number" step="0.1" bind:value={w.value} aria-label="Poids" placeholder="—" class="num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="add" onclick={() => (weightRows = [...weightRows, { stat: 'vitality', value: 0.1 }])}>+ {t.addWeight}</button>
+				{@render addPicker(t.addWeight, statOptions, pickWeight)}
 				{#if hasCombo && weightRows.length}
 					<label class="small">
 						{t.damageWeight}
@@ -654,6 +695,14 @@
 	}
 	.add:hover {
 		border-color: var(--muted);
+		color: var(--text);
+	}
+	select.add {
+		cursor: pointer;
+		box-shadow: none;
+	}
+	select.add option {
+		background: var(--panel);
 		color: var(--text);
 	}
 	.presets {
