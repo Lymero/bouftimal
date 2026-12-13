@@ -39,8 +39,9 @@ const t: Messages = {
 	withRunes: 'With Dracorunes',
 	withoutShort: 'Without',
 	runesHint:
-		'Gap between the best build with Dracorunes and the best without. On each item, the Dracorune’s number is what it brings to this build (removed alone, the rest unchanged).',
+		'Gap to the best build without Dracorunes, which changes other items too. The number on each Dracorune is what it brings if removed alone, so their sum is often larger than the gap.',
 	runeNeeded: 'needed for a constraint',
+	runeAlone: 'if removed alone',
 	runesSkip: 'Skip',
 	runesNoGain: 'The build without Dracorunes does as well: search again with a longer max time to benefit.',
 	appTitle: 'Dracorune Solver',

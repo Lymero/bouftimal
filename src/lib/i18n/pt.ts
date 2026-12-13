@@ -39,8 +39,9 @@ const t: Messages = {
 	withRunes: 'Com Dracorrunas',
 	withoutShort: 'Sem',
 	runesHint:
-		'Diferença entre o melhor equipamento com Dracorrunas e o melhor sem. Em cada item, o número da Dracorruna é o que ela traz a este equipamento (retirada sozinha, o resto igual).',
+		'Diferença para o melhor equipamento sem Dracorrunas, que também troca outros itens. O número de cada Dracorruna é o que ela traz se retirada sozinha, então a soma costuma passar da diferença.',
 	runeNeeded: 'necessária para uma restrição',
+	runeAlone: 'se retirada sozinha',
 	runesSkip: 'Pular',
 	runesNoGain: 'O equipamento sem Dracorrunas rende igual: busque de novo com mais tempo máximo para aproveitar.',
 	appTitle: 'Dracorune Solver',

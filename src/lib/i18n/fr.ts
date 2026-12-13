@@ -245,8 +245,9 @@ export const fr = {
 	withRunes: 'Avec Dracorunes',
 	withoutShort: 'Sans',
 	runesHint:
-		'Écart entre le meilleur stuff avec Dracorunes et le meilleur sans. Sur chaque objet, le chiffre de la Dracorune est ce qu’elle apporte à ce stuff (retirée seule, le reste inchangé).',
+		'Écart avec le meilleur stuff sans Dracorunes, qui change aussi d’autres objets. Le chiffre sur chaque Dracorune est ce qu’elle apporte si on la retire seule : leur somme dépasse donc souvent l’écart.',
 	runeNeeded: 'nécessaire pour une contrainte',
+	runeAlone: 'si retirée seule',
 	runesSkip: 'Passer',
 	runesNoGain: 'Le stuff sans Dracorunes fait aussi bien : relancez avec plus de temps max pour en profiter.',
 	differsBy: 'Diffère par',

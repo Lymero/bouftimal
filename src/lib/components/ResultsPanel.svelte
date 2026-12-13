@@ -204,7 +204,7 @@
 							>
 								{t.withoutShort}
 								<strong>{nf(noRuneBuild.score)}</strong>
-								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title={pctText(-gap.pct)}>({signed(-gap.abs)})</small>{/if}
+								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title="{pctText(-gap.pct)}. {t.runesHint}">({signed(-gap.abs)})</small>{/if}
 							</button>
 						{:else}
 							<!-- the search without runes is running: spinner, and × to skip it -->
@@ -215,7 +215,6 @@
 							</span>
 						{/if}
 					</div>
-					{#if !noRune.running}<Hint text={t.runesHint} align="start" />{/if}
 				{/if}
 				{#if active !== -1 && result.builds.length > 1}
 					<div class="pills" role="tablist" aria-label={t.build}>

@@ -39,8 +39,9 @@ const t: Messages = {
 	withRunes: 'Con Dracorrunas',
 	withoutShort: 'Sin',
 	runesHint:
-		'Diferencia entre el mejor equipo con Dracorrunas y el mejor sin ellas. En cada objeto, la cifra de la Dracorruna es lo que aporta a este equipo (quitada sola, el resto sin cambios).',
+		'Diferencia con el mejor equipo sin Dracorrunas, que también cambia otros objetos. La cifra de cada Dracorruna es lo que aporta si se quita sola, así que su suma suele superar la diferencia.',
 	runeNeeded: 'necesaria para una restricción',
+	runeAlone: 'si se quita sola',
 	runesSkip: 'Omitir',
 	runesNoGain: 'El equipo sin Dracorrunas rinde igual: busca de nuevo con más tiempo máximo para aprovecharlas.',
 	appTitle: 'Dracorune Solver',

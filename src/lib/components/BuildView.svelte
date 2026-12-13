@@ -238,7 +238,7 @@
 			>
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if rg}
-					<span class="rgain" class:needed={rg.needed}>{signed(rg.gain)}</span>
+					<span class="rgain" class:needed={rg.needed} title="{signed(rg.gain)} {t.runeAlone}">{signed(rg.gain)}</span>
 				{:else if v.rune || v.exo}<span class="mark" title={v.rune ? t.dracorune : t.exoTag}></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
@@ -269,14 +269,16 @@
 						<strong class="big">{fmt(dmg.expected)}</strong>
 						<div class="spells">
 							{#each dmg.spells as d, i (i)}
+								{@const r = fixedCrit === 1 && canCrit(d.spell) ? d.result.critical : d.result.normal}
+								<!-- a fixed value equal to the spell's total is not repeated under it -->
+								{@const repeat = d.casts === 1 && span(r) === fmt(d.result.expected)}
 								<div class="srow">
 									<span class="sname"><SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
+									{#if !repeat || fixedCrit === undefined}
 									<span class="sdetail">
-										{#if fixedCrit === 1 && canCrit(d.spell)}
-											<span title={t.criticalHit}>{span(d.result.critical)}</span>
-										{:else}
-											<span title={t.normalHit}>{span(d.result.normal)}</span>
+										{#if !repeat}
+											<span title={fixedCrit === 1 && canCrit(d.spell) ? t.criticalHit : t.normalHit}>{span(r)}</span>
 										{/if}
 										{#if fixedCrit !== undefined}
 											<!-- crit mode fixed: one range, no crit chance -->
@@ -287,6 +289,7 @@
 											<span>{t.noCrit}</span>
 										{/if}
 									</span>
+									{/if}
 								</div>
 							{/each}
 						</div>
@@ -421,7 +424,7 @@
 		{#if runeText(v)}
 			{@const rg = runeGains?.get(v.key)}
 			<div class="rune">
-				{runeText(v)}{#if rg}<b> {signed(rg.gain)}</b>{#if rg.needed}<span> ⚠ {t.runeNeeded}</span>{/if}{/if}
+				{runeText(v)}{#if rg}<b> {signed(rg.gain)}</b> {t.runeAlone}{#if rg.needed}<span> ⚠ {t.runeNeeded}</span>{/if}{/if}
 			</div>
 		{/if}
 		{#if v.exo}<div class="rune">{t.exoTag}{t.sep}{fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
@@ -632,13 +635,14 @@
 		font-size: 0.82rem;
 		line-height: 1.2;
 	}
+	/* One line per name, full name on hover: the slots stay even. */
 	.cap-name {
 		font-weight: 700;
-		display: -webkit-box;
-		-webkit-line-clamp: 2;
-		line-clamp: 2;
-		-webkit-box-orient: vertical;
+		display: block;
+		max-width: 100%;
+		white-space: nowrap;
 		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.cap-lvl {
 		font-size: 0.72rem;
@@ -669,13 +673,6 @@
 		font-size: 0.74rem;
 		align-items: center;
 		max-width: 100%;
-	}
-	.cell.bottom .cap-name {
-		display: block;
-		max-width: 100%;
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
 	}
 
 	/* Damage summary in the middle, where the character stands in the game. */

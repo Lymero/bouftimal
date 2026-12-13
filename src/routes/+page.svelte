@@ -75,7 +75,7 @@
 		if (l.kind === 'hp') return `${t.pct(roll)} ${t.casterLife}`;
 		const el = l.pick ? { best: t.bestElement, worst: t.worstElement, random: t.randomElement }[l.pick] : elementLabels[l.element];
 		const chance = l.share !== undefined && l.share < 1 ? ` (${t.pct(Math.round(l.share * 100))})` : '';
-		return `${roll} ${el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
+		return `${roll} ${l.pick ? `(${el})` : el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
 	function toggleSpell(id: number) {
@@ -868,28 +868,19 @@
 		gap: 10px;
 	}
 
-	/* Every setting on one page: three columns of cards. */
-	/* Aligned grid: cards in a row share its height; Objectif runs the full height on the right. */
-	/*
-	 * Four cards on a 2×2 grid (cards in a row share its height), Objectif on the right sized
-	 * to its content, so a long combo doesn't stretch the other cards.
-	 */
+	/* Three cards on top (Personnage, Contraintes, Objectif), two wider ones below (Objets,
+	   Exos), so no corner is left empty. Cards in a row share its height. */
 	.grid {
 		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		grid-template-areas: 'quad obj';
-		gap: 10px;
-		align-items: start;
-	}
-	.quad {
-		grid-area: quad;
-		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 		grid-template-areas:
-			'perso cons'
-			'items exos';
+			'perso perso cons cons obj obj'
+			'items items items exos exos exos';
 		gap: 10px;
 		align-items: stretch;
+	}
+	.quad {
+		display: contents;
 	}
 	.a-perso {
 		grid-area: perso;
@@ -1541,8 +1532,8 @@
 
 	@media (max-width: 1150px) {
 		.grid {
-			grid-template-columns: minmax(0, 1fr);
-			grid-template-areas: 'quad' 'obj';
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-areas: 'perso cons' 'obj obj' 'items exos';
 		}
 	}
 	@media (max-width: 700px) {
@@ -1554,10 +1545,8 @@
 		}
 		/* One column, in reading order. */
 		.grid {
+			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas: 'perso' 'cons' 'exos' 'obj' 'items';
-		}
-		.quad {
-			display: contents;
 		}
 		.actions {
 			width: auto;
