@@ -134,7 +134,6 @@
 	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
 	/** Exos that only exist as +1 (PA, PM, PO, Invocations): no value to type. */
 	const FIXED_EXO = new Set<StatKey>(['ap', 'mp', 'range', 'summons']);
-	const exoHasValue = $derived((query.exos ?? []).some((x) => !FIXED_EXO.has(x.stat)));
 	$effect(() => {
 		for (const x of query.exos ?? []) if (FIXED_EXO.has(x.stat) && x.value !== 1) x.value = 1;
 	});
@@ -485,10 +484,17 @@
 				</fieldset>
 				<fieldset class="card a-items">
 					{@render title(t.itemsCard)}
-					<span class="sub">{t.lockedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-					<span class="sub">{t.excludedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
+					<!-- imposed and excluded side by side: the card is wide -->
+					<div class="items-cols">
+						<div class="col">
+							<span class="sub">{t.lockedItems}</span>
+							<ItemPicker items={data.items} bind:selected={query.lockedItems} />
+						</div>
+						<div class="col">
+							<span class="sub">{t.excludedItems}</span>
+							<ItemPicker items={data.items} bind:selected={query.excludedItems} />
+						</div>
+					</div>
 				</fieldset>
 
 				<fieldset class="card a-cons">
@@ -531,14 +537,8 @@
 				</fieldset>
 				<fieldset class="card a-exos">
 					{@render title(t.exos, t.hintExos)}
-				{#if (query.exos ?? []).length}
-					<div class="target head" aria-hidden="true">
-						<span class="grow"></span>
-						<span class="num">{exoHasValue ? t.exoValue : ''}</span>
-						<span class="num small-num">{t.exoCount}</span>
-						<span class="icon-space"></span>
-					</div>
-				{/if}
+				<!-- rows in two columns on a wide card; "×n" is how many items may get the exo -->
+				<div class="exo-rows">
 				{#each query.exos ?? [] as ex, i (i)}
 					<div class="target" data-row="exos">
 						<select bind:value={ex.stat} aria-label={t.colStat}>
@@ -549,12 +549,16 @@
 						{#if FIXED_EXO.has(ex.stat)}
 							<span class="num fixed-val" title={t.exoFixed}>+1</span>
 						{:else}
-							<input type="number" bind:value={ex.value} aria-label={t.exoValue} placeholder="—" class="num" />
+							<input type="number" bind:value={ex.value} aria-label={t.exoValue} title={t.exoValue} placeholder="—" class="num" />
 						{/if}
-						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCountHelp} aria-label={t.exoCount} class="num small-num" />
+						<label class="pre-input" title={t.exoCountHelp}>
+							<span aria-hidden="true">×</span>
+							<input type="number" min="1" max="15" bind:value={ex.count} aria-label={t.exoCount} />
+						</label>
 						<button type="button" class="icon" aria-label={t.remove} onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
+				</div>
 				<div class="add-line">
 					{@render addPicker(t.addExo, statOptions, pickExo)}
 					{#each exoPresets as p (p.label)}
@@ -877,7 +881,8 @@
 			'perso perso cons cons obj obj'
 			'items items items exos exos exos';
 		gap: 10px;
-		align-items: stretch;
+		/* cards keep their own height: an open "Avancé" doesn't stretch its neighbours */
+		align-items: start;
 	}
 	.quad {
 		display: contents;
@@ -890,12 +895,14 @@
 	}
 	.a-exos {
 		grid-area: exos;
+		align-self: stretch;
 	}
 	.a-obj {
 		grid-area: obj;
 	}
 	.a-items {
 		grid-area: items;
+		align-self: stretch;
 	}
 	.card {
 		min-width: 0;
@@ -1421,6 +1428,46 @@
 		padding: 6px 0;
 		font-weight: 700;
 	}
+	.items-cols {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		gap: 10px 16px;
+	}
+	.items-cols .col {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		min-width: 0;
+	}
+	.exo-rows {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 6px 16px;
+	}
+	.exo-rows:empty {
+		display: none;
+	}
+	/* Number field with a sign before it ("×2"). */
+	.pre-input {
+		position: relative;
+		flex: none;
+		flex-direction: row;
+		width: 58px;
+	}
+	.pre-input input {
+		width: 100%;
+		padding-left: 22px;
+		box-sizing: border-box;
+	}
+	.pre-input span {
+		position: absolute;
+		left: 9px;
+		top: 50%;
+		transform: translateY(-50%);
+		font-size: 0.8rem;
+		color: var(--muted);
+		pointer-events: none;
+	}
 	.weights {
 		display: flex;
 		flex-direction: column;
@@ -1539,6 +1586,11 @@
 	@media (max-width: 700px) {
 		header {
 			padding: 12px 12px 8px;
+			flex-wrap: nowrap;
+			align-items: flex-start;
+		}
+		.brand {
+			min-width: 0;
 		}
 		main {
 			padding: 0 10px 24px;

@@ -106,11 +106,15 @@
 		const b = noRune.build;
 		return !b ? s : s && s.score > b.score ? s : b;
 	});
+	/** Number shown for a build: its combo damage (as in the middle of the build), else its score. */
+	const valueOf = (b: SolvedBuild) => b.evaluation.damage?.expected ?? b.score;
+	/** With stat weights the score differs from the damage: said on hover. */
+	const scoreTip = (b: SolvedBuild) => (b.evaluation.damage && Math.abs(b.score - b.evaluation.damage.expected) >= 0.5 ? `${t.score}${t.sep}${nf(b.score)}` : '');
 	const gap = $derived.by(() => {
 		const top = result?.builds[0];
 		if (!top || !noRuneBuild) return null;
-		const d = top.score - noRuneBuild.score;
-		return { abs: d, pct: noRuneBuild.score > 0 ? d / noRuneBuild.score : 0 };
+		const d = valueOf(top) - valueOf(noRuneBuild);
+		return { abs: d, pct: valueOf(noRuneBuild) > 0 ? d / valueOf(noRuneBuild) : 0 };
 	});
 	const shown = $derived(active === -1 ? noRuneBuild : result?.builds[active]);
 	const missing = $derived(shown ? dofusbookMissing(shown, rollMode) : []);
@@ -190,8 +194,8 @@
 				{#if noRune && !solving}
 					<!-- With / without Dracorunes: a switch, the gap on the "without" side. -->
 					<div class="rseg" role="tablist" aria-label={t.withRunes}>
-						<button type="button" role="tab" aria-selected={active !== -1} class:on={active !== -1} onclick={() => ((active = 0), (comparing = false))}>
-							{t.withRunes} <strong>{nf(result.builds[0].score)}</strong>
+						<button type="button" role="tab" aria-selected={active !== -1} class:on={active !== -1} title={scoreTip(result.builds[0]) || undefined} onclick={() => ((active = 0), (comparing = false))}>
+							{t.withRunes} <strong>{nf(valueOf(result.builds[0]))}</strong>
 						</button>
 						{#if noRuneBuild}
 							<button
@@ -199,11 +203,11 @@
 								role="tab"
 								aria-selected={active === -1}
 								class:on={active === -1}
-								title={gap && gap.abs <= 0 ? t.runesNoGain : undefined}
+								title={[gap && gap.abs <= 0 ? t.runesNoGain : '', scoreTip(noRuneBuild)].filter(Boolean).join('. ') || undefined}
 								onclick={() => ((active = -1), (comparing = false))}
 							>
 								{t.withoutShort}
-								<strong>{nf(noRuneBuild.score)}</strong>
+								<strong>{nf(valueOf(noRuneBuild))}</strong>
 								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title="{pctText(-gap.pct)}. {t.runesHint}">({signed(-gap.abs)})</small>{/if}
 							</button>
 						{:else}
@@ -225,10 +229,10 @@
 								class="pill"
 								aria-selected={!comparing && i === active}
 								class:on={!comparing && i === active}
-								title={i > 0 && diffs[i] ? `${t.differsBy}${t.sep}${diffs[i]?.full}` : undefined}
+								title={[i > 0 && diffs[i] ? `${t.differsBy}${t.sep}${diffs[i]?.full}` : '', scoreTip(b)].filter(Boolean).join('. ') || undefined}
 								onclick={() => ((active = i), (comparing = false))}
 							>
-								{t.build} {i + 1} <strong>{nf(b.score)}</strong>
+								{t.build} {i + 1} <strong>{nf(valueOf(b))}</strong>
 							</button>
 						{/each}
 						{#if !solving}

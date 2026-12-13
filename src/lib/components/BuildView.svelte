@@ -1126,6 +1126,14 @@
 	}
 	/* Phones: summary on top, then the two slot columns side by side. */
 	@media (max-width: 640px) {
+		/* two columns of slots side by side: names get two lines here */
+		.cell:not(.bottom) .cap-name {
+			display: -webkit-box;
+			white-space: normal;
+			-webkit-line-clamp: 2;
+			line-clamp: 2;
+			-webkit-box-orient: vertical;
+		}
 		.equip {
 			padding: 12px;
 		}
