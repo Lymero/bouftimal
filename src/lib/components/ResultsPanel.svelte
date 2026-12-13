@@ -111,7 +111,7 @@
 				</div>
 				{#if stopped}
 					<div class="status warn">{t.stoppedEarly}</div>
-				{:else if result.info.timeLimited}
+				{:else if result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7}
 					<div class="status warn">{t.timeLimited}</div>
 				{/if}
 			</div>

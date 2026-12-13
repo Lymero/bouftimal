@@ -6,7 +6,7 @@
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
-	import { defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
+	import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
@@ -72,8 +72,24 @@
 	}
 
 	function addTarget(tg: Target) {
+		if (query.targets.some((x) => x.stat === tg.stat)) return;
 		query.targets = [...query.targets, tg];
 	}
+
+	/** Quick-add chips: only the ones whose stats have no row yet. */
+	const TARGET_PRESETS: Array<{ label: string; targets: Target[] }> = [
+		{ label: '12 PA 6 PM', targets: [{ stat: 'ap', op: '>=', value: 12 }, { stat: 'mp', op: '>=', value: 6 }] },
+		{ label: '30 % rés.', targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
+		{ label: '6 PO', targets: [{ stat: 'range', op: '>=', value: 6 }] }
+	];
+	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = [
+		{ label: '+1 PA', exo: { stat: 'ap', value: 1, count: 1 } },
+		{ label: '+1 PM', exo: { stat: 'mp', value: 1, count: 1 } },
+		{ label: '+1 PO', exo: { stat: 'range', value: 1, count: 1 } },
+		{ label: '+4 % crit.', exo: { stat: 'crit', value: 4, count: 1 } }
+	];
+	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
+	const exoPresets = $derived(EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat)));
 
 	/**
 	 * "+ Ajouter" pickers: the new row starts with the stat the user chose and an empty value,
@@ -260,6 +276,7 @@
 					</label>
 				</div>
 				<label class="check"><input type="checkbox" class="switch" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
 				<div class="seg" role="radiogroup" aria-label={t.points}>
 					<label class:on={query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
@@ -281,10 +298,6 @@
 					</div>
 					<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
 				{/if}
-				</fieldset>
-				<fieldset class="card" style:order="6">
-					{@render title(t.options)}
-					<label class="check"><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
 					<details class="adv">
 						<summary>{t.advanced}</summary>
 						<div class="row">
@@ -307,15 +320,18 @@
 						</div>
 					</details>
 				</fieldset>
+				<fieldset class="card" style:order="5">
+					{@render title(t.itemsCard)}
+					<span class="sub">{t.lockedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
+					<span class="sub">{t.excludedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
+				</fieldset>
+
 				</div>
 				<div class="col">
 				<fieldset class="card" style:order="2">
 					{@render title(t.constraints, t.hintTargets)}
-				<div class="presets">
-					<button type="button" onclick={() => (addTarget({ stat: 'ap', op: '>=', value: 12 }), addTarget({ stat: 'mp', op: '>=', value: 6 }))}>12 PA 6 PM</button>
-					<button type="button" onclick={() => addTarget({ stat: 'resPctAll', op: '>=', value: 30 })}>30 % rés.</button>
-					<button type="button" onclick={() => addTarget({ stat: 'range', op: '>=', value: 6 })}>6 PO</button>
-				</div>
 				{#if priorityShown && query.targets.length}
 					<div class="target head" aria-hidden="true">
 						<span class="grow"></span>
@@ -340,21 +356,28 @@
 				{/each}
 				<div class="add-line">
 					{@render addPicker(t.addConstraint, targetStats, pickTarget)}
+					{#each targetPresets as p (p.label)}
+						<button type="button" class="chip plus" onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
+					{/each}
 					{#if query.targets.length > 1 && !priorityShown}
-						<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importance}s</button>
-						<Hint text={t.importanceHelp} />
+						<span class="push">
+							<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importance}s</button>
+							<Hint text={t.importanceHelp} align="end" />
+						</span>
 					{/if}
 				</div>
 
 				</fieldset>
 				<fieldset class="card" style:order="3">
 					{@render title(t.exos, t.hintExos)}
-				<div class="presets">
-					<button type="button" onclick={() => addExo({ stat: 'ap', value: 1, count: 1 })}>+1 PA</button>
-					<button type="button" onclick={() => addExo({ stat: 'mp', value: 1, count: 1 })}>+1 PM</button>
-					<button type="button" onclick={() => addExo({ stat: 'range', value: 1, count: 1 })}>+1 PO</button>
-					<button type="button" onclick={() => addExo({ stat: 'crit', value: 4, count: 1 })}>+4 % crit.</button>
-				</div>
+				{#if (query.exos ?? []).length}
+					<div class="target head" aria-hidden="true">
+						<span class="grow"></span>
+						<span class="num">{t.exoValue}</span>
+						<span class="num small-num">{t.exoCount}</span>
+						<span class="icon-space"></span>
+					</div>
+				{/if}
 				{#each query.exos ?? [] as ex, i (i)}
 					<div class="target" data-row="exos">
 						<select bind:value={ex.stat} aria-label="Caractéristique">
@@ -362,13 +385,17 @@
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" bind:value={ex.value} aria-label="Valeur" placeholder="—" class="num" />
-						<span class="muted">×</span>
-						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCount} aria-label={t.exoCount} class="num small-num" />
+						<input type="number" bind:value={ex.value} aria-label={t.exoValue} placeholder="—" class="num" />
+						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCountHelp} aria-label={t.exoCount} class="num small-num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				{@render addPicker(t.addExo, statOptions, pickExo)}
+				<div class="add-line">
+					{@render addPicker(t.addExo, statOptions, pickExo)}
+					{#each exoPresets as p (p.label)}
+						<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
+					{/each}
+				</div>
 				</fieldset>
 
 				</div>
@@ -440,13 +467,7 @@
 					</label>
 				{/if}
 				</fieldset>
-				<fieldset class="card" style:order="5">
-					{@render title(t.itemsCard)}
-					<span class="sub">{t.lockedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-					<span class="sub">{t.excludedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
-				</fieldset>
+
 				</div>
 			</div>
 
@@ -467,7 +488,7 @@
 			{solving}
 			{progress}
 			{elapsedMs}
-			budgetS={query.timeLimit ?? 20}
+			budgetS={query.timeLimit ?? DEFAULT_TIME_LIMIT}
 			{stopped}
 			error={solveError}
 			onStop={stop}
@@ -732,24 +753,30 @@
 		background: var(--panel);
 		color: var(--text);
 	}
-	.presets {
-		display: flex;
-		gap: 6px;
+	.add-line {
 		flex-wrap: wrap;
 	}
-	.presets button {
+	.chip {
 		font-size: 0.8rem;
 		font-weight: 700;
 		border-radius: 999px;
-		padding: 4px 12px;
-		background: var(--chip);
+		padding: 4px 11px;
+		background: transparent;
+		border: 1px solid var(--border);
+		color: var(--muted);
 	}
-	.presets button:hover {
+	.chip.plus::before {
+		content: '+ ';
+	}
+	.chip:hover {
+		color: var(--text);
 		border-color: var(--muted);
 	}
-	.presets button::before {
-		content: '+ ';
-		color: var(--muted);
+	.push {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
 	}
 	.sub {
 		font-size: 0.72rem;

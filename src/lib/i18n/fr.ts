@@ -170,6 +170,8 @@ export const fr = {
 		'Les exos/overs que vous pouvez faire : le solveur choisit sur quel objet poser chacun (un par objet ; PA, PM, PO et invocations seulement sur un objet qui n’a pas déjà cette ligne ; jamais sur Dofus, familiers, montures ni boucliers). Utilisés seulement s’ils servent une contrainte ou l’objectif.',
 	addExo: 'Ajouter un exo / over',
 	exoCount: 'Nombre',
+	exoValue: 'Valeur',
+	exoCountHelp: 'Combien de fois vous pouvez faire cet exo (sur des objets différents)',
 	exoTag: 'Exo à faire',
 	searchItem: 'Chercher un objet…',
 	solve: 'Optimiser',
@@ -200,7 +202,7 @@ export const fr = {
 	excess: 'en trop',
 	info: (c: number, v: number, s: number, ms: number) =>
 		`${c} variantes retenues sur ${v} · ${s} calculs · ${(ms / 1000).toFixed(1)} s`,
-	timeLimited: 'Temps max atteint : peut-être pas optimal (augmentez le temps max).',
+	timeLimited: 'Le stuff s’améliorait encore à la fin : un temps max plus long peut trouver mieux.',
 	lock: 'Imposer',
 	exclude: 'Exclure',
 	runeFromTo: (rune: string, from: string, to: string) => `${rune} : ${from} → ${to}`,
