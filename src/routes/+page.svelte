@@ -211,8 +211,34 @@
 	const changedSinceSearch = $derived(searchedKey !== '' && (solving || !!result) && settingsKey() !== searchedKey);
 	const noObjective = $derived(!hasCombo && !weightRows.some((w) => Number(w.value)));
 
+	/**
+	 * Same search without Dracorunes, run right after a search that used some, to show what they
+	 * are worth. Shorter budget: without runes the model is much smaller.
+	 */
+	let noRune = $state<{ running: boolean; score?: number } | null>(null);
+	let noRuneRun = 0;
+	async function compareWithoutRunes(q: SolveQuery) {
+		const run = ++noRuneRun;
+		noRune = { running: true };
+		const budget = Math.max(10, Math.round((q.timeLimit ?? DEFAULT_TIME_LIMIT) / 3));
+		try {
+			const r = await runSolve({ ...q, allowDracorunes: false, alternatives: 0, timeLimit: budget }, () => {});
+			if (run === noRuneRun) noRune = { running: false, score: r.builds[0]?.score };
+		} catch {
+			if (run === noRuneRun) noRune = null;
+		}
+	}
+	function cancelNoRune() {
+		if (!noRune?.running) return;
+		noRuneRun++;
+		noRune = null;
+		cancelSolve();
+	}
+
 	async function solve() {
 		if (!data || solving) return;
+		cancelNoRune();
+		noRune = null;
 		syncWeights();
 		query = sanitizeQuery($state.snapshot(query));
 		history.replaceState(null, '', `#q=${encodeQuery($state.snapshot(query))}`);
@@ -239,6 +265,8 @@
 			clearInterval(timer);
 			solving = false;
 		}
+		const q = solvedQuery;
+		if (!stopped && q?.allowDracorunes && result?.builds[0]?.variants.some((v) => v.rune)) await compareWithoutRunes(q);
 	}
 
 	function stop() {
@@ -268,6 +296,8 @@
 	let undoTimer: ReturnType<typeof setTimeout> | undefined;
 	function reset() {
 		if (solving) return;
+		cancelNoRune();
+		noRune = null;
 		undo = { query: $state.snapshot(query), weightRows: $state.snapshot(weightRows), result, hash: location.hash };
 		query = defaultQuery();
 		weightRows = [];
@@ -636,6 +666,8 @@
 			{stopped}
 			error={solveError}
 			onStop={stop}
+			{noRune}
+			onStopNoRune={cancelNoRune}
 			onExport={exportBuild}
 			level={query.character.level}
 			rollMode={query.rollMode}

@@ -3,7 +3,9 @@
 	import type { SlotKind } from '#lib/core/types.ts';
 	import { dofusbookMissing, dofusbookUrl } from '#lib/dofusbook.ts';
 	import type { RollMode } from '#lib/core/types.ts';
-	import { slotLabels, statLabels, t } from '#lib/i18n/index.ts';
+	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { runeValue } from '#lib/runeValue.ts';
+	import type { ItemVariant } from '#lib/core/types.ts';
 	import BuildView, { type ItemTools } from './BuildView.svelte';
 	import CompareView from './CompareView.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
@@ -19,6 +21,8 @@
 		stopped,
 		error,
 		onStop,
+		noRune,
+		onStopNoRune,
 		onExport,
 		level,
 		rollMode,
@@ -36,6 +40,9 @@
 		stopped: boolean;
 		error: string;
 		onStop: () => void;
+		/** Same search without Dracorunes (running, or its best score). */
+		noRune?: { running: boolean; score?: number } | null;
+		onStopNoRune?: () => void;
 		onExport: (buildIndex: number) => Promise<void>;
 		/** Character level, for the DofusBook import. */
 		level: number;
@@ -89,6 +96,23 @@
 
 	/** Still improving near the end of the time budget: more time may find better. */
 	const lateGain = $derived(!!result && result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7);
+
+	/** What the active build's Dracorunes are worth (each alone), and the gap to no Dracorune. */
+	const runes = $derived.by(() => {
+		const b = result?.builds[active];
+		if (solving || !b || !tools || !b.variants.some((v) => v.rune)) return null;
+		const value = runeValue(tools.data, tools.query, b);
+		const best = Math.max(noRune?.score ?? -Infinity, value.stripped.valid ? value.stripped.score : -Infinity);
+		const gap = Number.isFinite(best) && !noRune?.running ? { abs: b.score - best, pct: best > 0 ? (b.score - best) / best : 0, best } : null;
+		return { ...value, gap };
+	});
+	const nf = (n: number) => Math.round(n).toLocaleString('fr-FR');
+	const runeTitle = (v: ItemVariant) =>
+		!v.rune
+			? ''
+			: v.rune.rune === 'ebene'
+				? runeLabels.ebene
+				: `${runeLabels[v.rune.rune]} : ${elementLabels[v.rune.from!]} → ${elementLabels[v.rune.to!]}`;
 
 	const pct = $derived(Math.min(100, (elapsedMs / 1000 / Math.max(1, budgetS)) * 100));
 	const fmtS = (ms: number) => `${Math.floor(ms / 1000)} s`;
@@ -179,6 +203,31 @@
 					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
 					<Hint text={t.hintExport} align="start" />
 				</div>
+				{#if runes}
+					<div class="runes">
+						<span class="rlabel">{t.runesTitle}</span>
+						{#if runes.gap && runes.gap.abs <= 0}
+							<span class="warn-text">{t.runesNoGain(nf(runes.gap.best))}</span>
+						{:else if runes.gap}
+							<strong class:pos={runes.gap.abs > 0}>{runes.gap.abs >= 0 ? '+' : '−'}{nf(Math.abs(runes.gap.abs))}</strong>
+							<span class="muted"
+								>({runes.gap.abs >= 0 ? '+' : '−'}{Math.abs(runes.gap.pct * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %) {t.runesVs(nf(runes.gap.best))}</span
+							>
+						{:else if noRune?.running}
+							<span class="muted">{t.runesComputing}</span>
+							<button type="button" class="link" onclick={onStopNoRune}>{t.runesSkip}</button>
+						{/if}
+						<ul>
+							{#each runes.runes as r (r.variant.key)}
+								<li title="{tr(r.variant.item.name)}, {runeTitle(r.variant)}{r.needed ? `, ${t.runeNeeded}` : ''}">
+									<span>{tr(r.variant.item.name)}</span>
+									<b>{r.gain >= 0 ? '+' : '−'}{nf(Math.abs(r.gain))}</b>{#if r.needed}<em>⚠</em>{/if}
+								</li>
+							{/each}
+						</ul>
+						<Hint text={t.runesHint} align="end" />
+					</div>
+				{/if}
 				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
@@ -342,6 +391,50 @@
 		text-decoration: underline;
 		text-underline-offset: 4px;
 		text-decoration-color: var(--line);
+	}
+	.runes {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 10px;
+		margin: 0 0 10px;
+		font-size: 0.85rem;
+	}
+	.runes .rlabel {
+		color: var(--muted);
+	}
+	.runes strong.pos {
+		color: var(--ok);
+	}
+	.runes ul {
+		display: contents;
+		list-style: none;
+	}
+	.runes li {
+		display: inline-flex;
+		gap: 6px;
+		align-items: baseline;
+		padding: 2px 8px;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		font-size: 0.78rem;
+		color: var(--muted);
+	}
+	.runes li b {
+		color: var(--text);
+		font-weight: 600;
+	}
+	.runes li em {
+		font-style: normal;
+		color: var(--warn);
+	}
+	.runes .link {
+		border: none;
+		background: transparent;
+		padding: 0;
+		text-decoration: underline;
+		color: var(--muted);
+		font-size: 0.8rem;
 	}
 	.export {
 		display: flex;
