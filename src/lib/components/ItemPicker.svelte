@@ -83,7 +83,7 @@
 					<button type="button" tabindex="-1" class:hl={i === highlighted} onmousedown={(e) => e.preventDefault()} onclick={() => add(it.id)}>
 						<span class="pic"><ItemImg iconId={it.iconId} slot={it.slot} size={28} /></span>
 						<span class="nm">{tr(it.name)}</span>
-						<small>{slotLabels[it.slot]} · niv. {it.level}</small>
+						<small class="parts"><span>{slotLabels[it.slot]}</span><span>niv. {it.level}</span></small>
 					</button>
 				</li>
 			{/each}
@@ -92,6 +92,11 @@
 </div>
 
 <style>
+	.parts {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 10px;
+	}
 	.picker {
 		position: relative;
 	}

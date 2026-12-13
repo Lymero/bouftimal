@@ -77,7 +77,7 @@
 	<div class="top">
 		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
-			<small class="muted info">{t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms)}</small>
+			<small class="muted info parts">{#each t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms) as part (part)}<span>{part}</span>{/each}</small>
 		{/if}
 	</div>
 
@@ -155,6 +155,12 @@
 </section>
 
 <style>
+	/* Pieces of information side by side, separated by space rather than a symbol. */
+	.parts {
+		display: inline-flex;
+		flex-wrap: wrap;
+		column-gap: 14px;
+	}
 	/* Title row, like the settings windows. */
 	.top {
 		display: flex;
