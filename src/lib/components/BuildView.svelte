@@ -367,7 +367,7 @@
 			<span class="slot small"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={34} /></span>
 			<div>
 				<div class="name">{tr(v.item.name)}</div>
-				<div class="sub">{slotLabels[v.item.slot]} · niv. {v.item.level}</div>
+				<div class="sub parts"><span>{slotLabels[v.item.slot]}</span><span>niv. {v.item.level}</span></div>
 			</div>
 		</div>
 		{#if runeText(v)}<div class="rune">{runeText(v)}</div>{/if}
@@ -430,6 +430,11 @@
 {/if}
 
 <style>
+	.parts {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 10px;
+	}
 	ul {
 		list-style: none;
 		padding: 0;

@@ -205,7 +205,7 @@ export const fr = {
 	spellCount: (n: number) => `${n} sort${n > 1 ? 's' : ''}`,
 	weightCount: (n: number) => `${n} poids`,
 	otherEffects: 'Autres effets (non comptés par le solveur)',
-	changedDuring: '· réglages modifiés, relancer',
+	changedDuring: 'Réglages modifiés, relancer',
 	changedAfter: 'Réglages modifiés depuis la recherche',
 	exoFixed: 'Toujours +1 pour cette caractéristique',
 	results: 'Résultats',
@@ -228,12 +228,14 @@ export const fr = {
 	conditionsUnmet: 'Conditions non remplies',
 	missing: 'manque',
 	excess: 'en trop',
-	info: (c: number, v: number, s: number, ms: number) =>
-		`${c} variantes retenues sur ${v} · ${s} calculs · ${(ms / 1000).toFixed(1)} s`,
+	info: (c: number, v: number, s: number, ms: number) => [
+		`${c} variantes retenues sur ${v}`,
+		`${s} calculs`,
+		`${(ms / 1000).toFixed(1)} s`
+	],
 	timeLimited: 'Le stuff s’améliorait encore à la fin : un temps max plus long peut trouver mieux.',
 	lock: 'Imposer',
 	exclude: 'Exclure',
 	runeFromTo: (rune: string, from: string, to: string) => `${rune} : ${from} → ${to}`,
-	ebeneDesc: 'Dracorune Ébène : éléments → Puissance / Dommages',
-	data: (n: number, date: string) => `${n} objets · données DofusDB du ${date}`
+	ebeneDesc: 'Dracorune Ébène : éléments → Puissance / Dommages'
 };

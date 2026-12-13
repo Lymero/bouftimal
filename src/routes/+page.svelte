@@ -57,11 +57,11 @@
 	);
 
 	/** Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile. */
-	let spellTip = $state<{ name: string; info: string; x: number; y: number } | null>(null);
-	function showSpellTip(e: Event, name: string, info: string) {
+	let spellTip = $state<{ name: string; ap: string; info: string; x: number; y: number } | null>(null);
+	function showSpellTip(e: Event, name: string, ap: string, info: string) {
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		const x = Math.min(Math.max(r.left + r.width / 2, 110), window.innerWidth - 110);
-		spellTip = { name, info, x, y: r.top };
+		spellTip = { name, ap, info, x, y: r.top };
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
@@ -285,13 +285,13 @@
 		clearTimeout(undoTimer);
 	}
 	const budgetS = $derived(query.timeLimit ?? DEFAULT_TIME_LIMIT);
-	/** What Optimiser will run: "Huppermage 200 · 8 sorts · 60 s". */
+	/** What Optimiser will run, as chips: Huppermage niv. 200, 8 sorts, 60 s max. */
 	const runSummary = $derived.by(() => {
 		const breed = data?.breeds.find((b) => b.id === query.character.breedId);
 		const n = (query.combo ?? []).length;
 		const w = weightRows.filter((r) => Number(r.value)).length;
 		const goal = n ? t.spellCount(n) : t.weightCount(w);
-		return [breed ? `${tr(breed.name)} ${query.character.level}` : '', goal, `${budgetS} s`].filter(Boolean).join(' · ');
+		return [breed ? `${tr(breed.name)} niv. ${query.character.level}` : '', goal, `${budgetS} s max`].filter(Boolean);
 	});
 
 </script>
@@ -430,7 +430,7 @@
 								<option value={s.value}>{s.label}</option>
 							{/each}
 						</select>
-						<button type="button" class="op" title="≥ · ≤ · =" aria-label="Opérateur : {opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
+						<button type="button" class="op" title="≥, ≤ ou =" aria-label="Opérateur : {opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
 						<input type="number" bind:value={tg.value} aria-label="Valeur" placeholder="—" class="num" />
 						{#if priorityShown}
 							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
@@ -492,7 +492,7 @@
 				<div class="sub-line">
 					<span class="sub">{t.spellCombo}</span>
 					{#if hasCombo}
-						<span class="ap-cost" title={t.comboAp}>{comboAp} PA{#if turns > 1}{' · '}{turns} {t.turns}{/if}</span>
+						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} PA</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
 					{/if}
 				</div>
 				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
@@ -507,8 +507,8 @@
 							aria-pressed={n > 0}
 							aria-label={tr(s.name)}
 							onclick={() => toggleSpell(s.id)}
-							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA · ${g.normal.slice(0, 3).map(lineText).join(', ')}`)}
-							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA · ${g.normal.slice(0, 3).map(lineText).join(', ')}`)}
+							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA`, g.normal.slice(0, 3).map(lineText).join(', '))}
+							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA`, g.normal.slice(0, 3).map(lineText).join(', '))}
 							onpointerleave={() => (spellTip = null)}
 							onblur={() => (spellTip = null)}
 						>
@@ -520,7 +520,7 @@
 				{#if spellTip}
 					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
 						<b>{spellTip.name}</b>
-						<span>{spellTip.info}</span>
+						<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
 					</div>
 				{/if}
 				{#each query.combo ?? [] as entry, i (i)}
@@ -591,14 +591,14 @@
 						<button type="button" class="link" onclick={undoReset}>{t.undo}</button>
 					{:else if solving}
 						<span class="spin" aria-hidden="true"></span>
-						<span>{t.searching} · {Math.floor(elapsedMs / 1000)} / {budgetS} s</span>
+						<span>{t.searching}</span><span class="num-time">{Math.floor(elapsedMs / 1000)} / {budgetS} s</span>
 						{#if changedSinceSearch}<span class="changed">{t.changedDuring}</span>{/if}
 					{:else if changedSinceSearch}
 						<span class="changed">{t.changedAfter}</span>
 					{:else if noObjective}
 						<span class="hint" title={t.noObjective}>{t.noObjectiveShort}</span>
 					{:else}
-						<span class="summary">{runSummary}</span>
+						<span class="summary parts">{#each runSummary as part (part)}<span>{part}</span>{/each}</span>
 					{/if}
 				</div>
 				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
@@ -831,6 +831,31 @@
 	}
 	.summary {
 		color: var(--muted);
+	}
+	/* Pieces of information side by side, separated by space rather than a symbol. */
+	.parts {
+		display: inline-flex;
+		column-gap: 14px;
+	}
+	.summary.parts {
+		column-gap: 6px;
+	}
+	.summary.parts > span {
+		padding: 2px 10px;
+		border-radius: 999px;
+		background: var(--chip);
+		font-size: 0.78rem;
+	}
+	.ap-cost.parts {
+		column-gap: 10px;
+	}
+	.num-time {
+		font-variant-numeric: tabular-nums;
+	}
+	.tip-ap {
+		color: var(--text);
+		font-size: 0.75rem;
+		margin-right: 4px;
 	}
 	.status-line .hint {
 		margin: 0;
