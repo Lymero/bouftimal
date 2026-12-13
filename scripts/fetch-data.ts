@@ -9,13 +9,17 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { GameData } from '../src/lib/core/types';
+import { CHARACTERISTIC_TO_STAT } from '../src/lib/core/stats';
 import type { SpellData } from '../src/lib/core/spells';
 import {
 	SUPER_TYPE_SLOT,
 	normalizeBreed,
 	normalizeItem,
+	otherEffects,
 	normalizeSet,
 	normalizeSpell,
+	CAST_SPELL_EFFECT,
+	type EffectInfo,
 	type EffectOperators,
 	type RawItem,
 	type RawItemSet,
@@ -102,6 +106,27 @@ function chunks<T>(arr: T[], n: number): T[][] {
 	return out;
 }
 
+/**
+ * data-cache/other-effects.json: every item effect that is not a stat the solver reads, grouped by
+ * effect id with its template, its characteristic and a few items, to decide what to model next.
+ */
+function writeOtherEffectsReport(rawItems: RawItem[], infos: Map<number, EffectInfo>) {
+	const groups = new Map<number, { effectId: number; characteristic: number; template?: string; shown?: boolean; count: number; examples: unknown[] }>();
+	for (const r of rawItems)
+		for (const e of r.effects) {
+			if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
+			const info = infos.get(e.effectId);
+			const g = groups.get(e.effectId) ?? { effectId: e.effectId, characteristic: e.characteristic, template: info?.description?.fr, shown: info?.showInTooltip, count: 0, examples: [] };
+			g.count++;
+			if (g.examples.length < 5) g.examples.push({ item: r.name?.fr, id: r.id, level: r.level, effect: e });
+			groups.set(e.effectId, g);
+		}
+	const out = resolve('data-cache/other-effects.json');
+	mkdirSync(dirname(out), { recursive: true });
+	writeFileSync(out, JSON.stringify([...groups.values()].sort((a, b) => b.count - a.count), null, 1));
+	console.log(`   effets hors stats : ${groups.size} types -> ${out}`);
+}
+
 async function main() {
 	console.log(`DofusDB: ${API}`);
 	const t0 = Date.now();
@@ -116,12 +141,13 @@ async function main() {
 	const superTypeOf = new Map(types.map((t) => [t.id, t.superTypeId]));
 
 	console.log('2/6 Effets (signe des malus)');
-	const effects = await fetchAll<{ id: number; characteristicOperator?: string }>(
+	const effects = await fetchAll<{ id: number; characteristicOperator?: string } & EffectInfo>(
 		'effects',
-		select('id', 'characteristicOperator'),
+		select('id', 'characteristicOperator', 'description', 'showInTooltip'),
 		'effects'
 	);
 	const ops: EffectOperators = new Map(effects.map((e) => [e.id, e.characteristicOperator ?? '']));
+	const infos = new Map<number, EffectInfo>(effects.map((e) => [e.id, { description: e.description, showInTooltip: e.showInTooltip }]));
 
 	console.log('3/6 Panoplies');
 	const rawSets = await fetchAll<RawItemSet>(
@@ -138,16 +164,17 @@ async function main() {
 		'items',
 		[
 			...inList('typeId', typeIds),
-			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral')
+			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral', 'description')
 		],
 		'items'
 	);
 	if (sets.length === 0) throw new Error('aucune panoplie lue : le format de DofusDB a-t-il changé ?');
 	const items = rawItems
-		.map((r) => normalizeItem(r, superTypeOf, setNames, ops))
+		.map((r) => normalizeItem(r, superTypeOf, setNames, ops, infos))
 		.filter((i) => !!i)
 		.sort((a, b) => a.id - b.id);
 	const itemIds = new Set(items.map((i) => i.id));
+	writeOtherEffectsReport(rawItems.filter((r) => itemIds.has(r.id)), infos);
 	const usedSets = sets
 		.map((s) => ({ ...s, items: s.items.filter((id) => itemIds.has(id)) }))
 		.filter((s) => s.items.length > 0)
@@ -172,7 +199,7 @@ async function main() {
 	for (const v of variants) for (const id of v.spellIds) breedOfSpell.set(id, v.breedId);
 	const spellIds = [...breedOfSpell.keys()];
 	const rawSpells = (
-		await pool(chunks(spellIds, 40), (c) => fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'name')], 'spells'))
+		await pool(chunks(spellIds, 40), (c) => fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'name', 'description', 'iconId')], 'spells'))
 	).flat();
 	const rawLevels = (
 		await pool(chunks(spellIds, 20), (c) =>
@@ -191,8 +218,38 @@ async function main() {
 		if (!levelsBySpell.has(l.spellId)) levelsBySpell.set(l.spellId, []);
 		levelsBySpell.get(l.spellId)!.push(l);
 	}
+	// Spells cast by other spells (effect 1160): fetch their levels too, a few rounds deep.
+	const subLevels = new Map<string, RawSpellLevel>();
+	for (const l of rawLevels) subLevels.set(`${l.spellId}:${l.grade}`, l);
+	let frontier = rawLevels;
+	for (let round = 0; round < 3; round++) {
+		const missing = new Set<number>();
+		for (const l of frontier)
+			for (const e of [...l.effects, ...(l.criticalEffect ?? [])])
+				if (e.effectId === CAST_SPELL_EFFECT && !subLevels.has(`${e.diceNum}:${e.diceSide || 1}`)) missing.add(e.diceNum);
+		if (!missing.size) break;
+		frontier = (
+			await pool(chunks([...missing], 20), (c) =>
+				fetchAll<RawSpellLevel>(
+					'spell-levels',
+					[...inList('spellId', c), ...select('id', 'spellId', 'grade', 'minPlayerLevel', 'apCost', 'criticalHitProbability', 'effects', 'criticalEffect')],
+					'sous-sorts'
+				)
+			)
+		).flat();
+		for (const l of frontier) subLevels.set(`${l.spellId}:${l.grade}`, l);
+	}
+	const sub = (spellId: number, grade: number) => subLevels.get(`${spellId}:${grade}`)?.effects;
+	// Item effects that name a class spell need the spell names: fill them in now.
+	const spellNames = new Map(rawSpells.map((sp) => [sp.id, sp.name]));
+	const rawById = new Map(rawItems.map((r) => [r.id, r]));
+	for (const item of items) {
+		const others = otherEffects(rawById.get(item.id)!, infos, (id) => spellNames.get(id));
+		if (others.length) item.others = others;
+		else delete item.others;
+	}
 	const spells: SpellData[] = rawSpells
-		.map((s) => normalizeSpell(s, breedOfSpell.get(s.id)!, levelsBySpell.get(s.id) ?? []))
+		.map((s) => normalizeSpell(s, breedOfSpell.get(s.id)!, levelsBySpell.get(s.id) ?? [], sub))
 		.filter((s): s is SpellData => !!s)
 		.sort((a, b) => a.breedId - b.breedId || a.id - b.id);
 

@@ -20,7 +20,7 @@ import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
 import { buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
 import { prepare, wantsDamage, type CritLevel, type Prepared } from './prepare';
-import type { SolveQuery } from './query';
+import { DEFAULT_TIME_LIMIT, type SolveQuery } from './query';
 import { SLOT_KINDS, type GameData, type ItemVariant, type SlotKind } from './types';
 
 export interface SolvedBuild {
@@ -43,6 +43,8 @@ export interface SolveResult {
 		solves: number;
 		ms: number;
 		timeLimited: boolean;
+		/** When the best build last improved (ms since the start). */
+		lastImprovementMs: number;
 	};
 	message?: string;
 }
@@ -196,6 +198,7 @@ export async function solveQuery(
 	const t0 = Date.now();
 	let solves = 0;
 	let timeLimited = false;
+	let lastImprovementMs = 0;
 	onProgress('Préparation des objets…');
 	const prep = prepare(data, query);
 	const info = () => ({
@@ -204,14 +207,15 @@ export async function solveQuery(
 		pruned: prep.removedByDominance,
 		solves,
 		ms: Date.now() - t0,
-		timeLimited
+		timeLimited,
+		lastImprovementMs
 	});
 	if (wantsDamage(query) && !prep.combo) {
 		return { status: 'error', builds: [], info: info(), message: 'Sort introuvable dans les données.' };
 	}
 
 	/** Total time budget (s). Each solve gets at most what is left. */
-	const budget = query.timeLimit ?? 20;
+	const budget = query.timeLimit ?? DEFAULT_TIME_LIMIT;
 	const remaining = () => Math.max(1, budget - (Date.now() - t0) / 1000);
 	const run = async (
 		model: BuiltModel,
@@ -256,6 +260,8 @@ export async function solveQuery(
 	const offer = (b: Evaluated) => {
 		if (b.evaluation.unmetConditions.length) return;
 		if (better(b, bestSoFar)) {
+			// Small gains (< 0.5 %) don't count as "still improving".
+			if (!bestSoFar || b.score > bestSoFar.score * 1.005 || !b.evaluation.targets.every((t) => t.met)) lastImprovementMs = Date.now() - t0;
 			bestSoFar = b;
 			onSnapshot(snapshotOf(b));
 		}

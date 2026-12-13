@@ -18,6 +18,12 @@ export interface Target {
 
 export type CritMode = 'expected' | 'normal' | 'critical';
 
+/**
+ * Default search time (s). Measured in the browser on typical Huppermage searches: those with
+ * Dracorunes or a single spell kept finding better builds until 45–60 s; 20 s lost up to 20 %.
+ */
+export const DEFAULT_TIME_LIMIT = 60;
+
 export interface SolveQuery {
 	character: CharacterBase;
 	targets: Target[];
@@ -114,7 +120,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 			.map((e) => ({ stat: e.stat, value: Number(e.value), count: int(e.count, 1, 1, 15) })),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,
-		timeLimit: int(q.timeLimit, 20, 3, 3600)
+		timeLimit: int(q.timeLimit, DEFAULT_TIME_LIMIT, 3, 3600)
 	};
 }
 
@@ -143,6 +149,6 @@ export function defaultQuery(): SolveQuery {
 		alternatives: 2,
 		exos: [],
 		combo: [],
-		timeLimit: 20
+		timeLimit: DEFAULT_TIME_LIMIT
 	};
 }

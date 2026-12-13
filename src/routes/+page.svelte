@@ -1,17 +1,21 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemPicker from '#lib/components/ItemPicker.svelte';
+	import RuneMark from '#lib/components/RuneMark.svelte';
+	import Hint from '#lib/components/Hint.svelte';
+	import SpellImg from '#lib/components/SpellImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
-	import { defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
+	import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { spellAtLevel, spellsForBreed } from '#lib/core/spells.ts';
+	import { canCrit } from '#lib/core/damage.ts';
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
-	import type { GameData } from '#lib/core/types.ts';
+	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { elementLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
 	import { cancelSolve, runSolve } from '#lib/solverClient.ts';
 
@@ -32,22 +36,51 @@
 		{ value: 'resFixedAll', label: 'Rés. fixes (tous éléments)' },
 		...STAT_KEYS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
 	];
+	const statOptions = STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] }));
 	const targetLabel = (s: TargetStat) => targetStats.find((x) => x.value === s)?.label ?? s;
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
+	/** Main element of a spell, for grouping the grid: Terre, Feu, Eau, Air, Neutre, then several. */
+	const ELEMENT_ORDER = ['earth', 'fire', 'water', 'air', 'neutral', 'multi'];
+	function mainElement(lines: SpellDamageLine[]): string {
+		const els = new Set(lines.map((l) => (l.pick ? 'multi' : l.element)));
+		return els.size === 1 ? [...els][0] : 'multi';
+	}
 	const spells = $derived(
 		data
-			? spellsForBreed(data.spells, query.character.breedId, query.character.level).sort((a, b) =>
-					tr(a.name).localeCompare(tr(b.name))
-				)
+			? spellsForBreed(data.spells, query.character.breedId, query.character.level)
+					.map((s) => ({ s, g: spellAtLevel(s, query.character.level)! }))
+					.map((x) => ({ ...x, el: ELEMENT_ORDER.indexOf(mainElement(x.g.normal)) }))
+					.sort((a, b) => a.el - b.el || a.g.apCost - b.g.apCost || tr(a.s.name).localeCompare(tr(b.s.name)))
+					.map((x) => x.s)
 			: []
 	);
+
+	/** Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile. */
+	let spellTip = $state<{ name: string; info: string; x: number; y: number } | null>(null);
+	function showSpellTip(e: Event, name: string, info: string) {
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const x = Math.min(Math.max(r.left + r.width / 2, 110), window.innerWidth - 110);
+		spellTip = { name, info, x, y: r.top };
+	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
-	function addSpell() {
-		const used = new Set((query.combo ?? []).map((e) => e.spellId));
-		const next = spells.find((s) => !used.has(s.id)) ?? spells[0];
-		if (next) query.combo = [...(query.combo ?? []), { spellId: next.id, casts: 1 }];
+	const lineText = (l: SpellDamageLine) => {
+		const roll = l.min === l.max ? `${l.min}` : `${l.min}–${l.max}`;
+		if (l.kind === 'hp') return `${roll} % ${t.casterLife}`;
+		const el = l.pick ? { best: t.bestElement, worst: t.worstElement, random: t.randomElement }[l.pick] : elementLabels[l.element];
+		const chance = l.share !== undefined && l.share < 1 ? ` (${Math.round(l.share * 100)} %)` : '';
+		return `${roll} ${el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
+	};
+	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
+	function toggleSpell(id: number) {
+		const list = query.combo ?? [];
+		query.combo = castsOf(id) > 0 ? list.filter((e) => e.spellId !== id) : [...list, { spellId: id, casts: 1 }];
+	}
+	function setCasts(i: number, n: number) {
+		const list = query.combo ?? [];
+		if (n <= 0) query.combo = list.filter((_, j) => j !== i);
+		else list[i].casts = Math.min(20, n);
 	}
 	const pointsLeft = $derived(statPoints(query.character.level) - allocationTotalCost(query.character.allocation));
 
@@ -68,7 +101,52 @@
 	}
 
 	function addTarget(tg: Target) {
+		if (query.targets.some((x) => x.stat === tg.stat)) return;
 		query.targets = [...query.targets, tg];
+	}
+
+	/** Quick-add chips: only the ones whose stats have no row yet. */
+	const TARGET_PRESETS: Array<{ label: string; targets: Target[] }> = [
+		{ label: '12 PA 6 PM', targets: [{ stat: 'ap', op: '>=', value: 12 }, { stat: 'mp', op: '>=', value: 6 }] },
+		{ label: '30 % rés.', targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
+		{ label: '6 PO', targets: [{ stat: 'range', op: '>=', value: 6 }] }
+	];
+	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = [
+		{ label: '+1 PA', exo: { stat: 'ap', value: 1, count: 1 } },
+		{ label: '+1 PM', exo: { stat: 'mp', value: 1, count: 1 } },
+		{ label: '+1 PO', exo: { stat: 'range', value: 1, count: 1 } },
+		{ label: '+4 % crit.', exo: { stat: 'crit', value: 4, count: 1 } }
+	];
+	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
+	/** Exos that only exist as +1 (PA, PM, PO, Invocations): no value to type. */
+	const FIXED_EXO = new Set<StatKey>(['ap', 'mp', 'range', 'summons']);
+	const exoHasValue = $derived((query.exos ?? []).some((x) => !FIXED_EXO.has(x.stat)));
+	$effect(() => {
+		for (const x of query.exos ?? []) if (FIXED_EXO.has(x.stat) && x.value !== 1) x.value = 1;
+	});
+	const exoPresets = $derived(EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat)));
+
+	/**
+	 * "+ Ajouter" pickers: the new row starts with the stat the user chose and an empty value,
+	 * and the value field gets the focus. Rows left without a value are dropped by sanitizeQuery.
+	 */
+	const EMPTY = undefined as unknown as number;
+	async function focusLast(kind: string) {
+		await tick();
+		const rows = document.querySelectorAll<HTMLInputElement>(`[data-row="${kind}"] input[type=number]`);
+		rows[rows.length - (kind === 'weights' ? 1 : 2)]?.focus();
+	}
+	function pickTarget(stat: string) {
+		query.targets = [...query.targets, { stat: stat as TargetStat, op: '>=', value: EMPTY }];
+		focusLast('targets');
+	}
+	function pickExo(stat: string) {
+		query.exos = [...(query.exos ?? []), { stat: stat as StatKey, value: FIXED_EXO.has(stat as StatKey) ? 1 : EMPTY, count: 1 }];
+		focusLast('exos');
+	}
+	function pickWeight(stat: string) {
+		weightRows = [...weightRows, { stat: stat as StatKey, value: EMPTY }];
+		focusLast('weights');
 	}
 
 	function addExo(ex: ExoOffer) {
@@ -85,6 +163,36 @@
 			query.combo = (query.combo ?? []).filter((e) => ids.has(e.spellId));
 	});
 
+	/** Priority fields stay hidden until asked for, or when a target already has one. */
+	let showPriority = $state(false);
+	$effect(() => {
+		if (query.targets.length < 2) showPriority = false;
+	});
+	const priorityShown = $derived(
+		showPriority || query.targets.some((tg) => typeof tg.weight === 'number' && Number.isFinite(tg.weight) && tg.weight !== 1)
+	);
+	const OPS: Target['op'][] = ['>=', '<=', '='];
+	const opSign = (op: Target['op']) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
+	const nextOp = (op: Target['op']) => OPS[(OPS.indexOf(op) + 1) % OPS.length];
+
+	/** AP the combo costs per turn, against the AP the constraints ask for. */
+	const comboAp = $derived(
+		data
+			? (query.combo ?? []).reduce((sum, e) => {
+					const sd = data!.spells.find((s) => s.id === e.spellId);
+					const g = sd ? spellAtLevel(sd, query.character.level) : undefined;
+					return sum + (g?.apCost ?? 0) * (Number(e.casts) || 0);
+				}, 0)
+			: 0
+	);
+	const apGoal = $derived(query.targets.find((tg) => tg.stat === 'ap' && tg.op !== '<=' && Number(tg.value))?.value);
+	/** A combo can span several turns: how many, with the PA the constraints ask for (else 12). */
+	const turns = $derived(comboAp > 0 ? Math.ceil(comboAp / (Number(apGoal) || 12)) : 0);
+
+	/** Settings of the last search, to flag changes made during or after it. */
+	let searchedKey = $state('');
+	const settingsKey = () => JSON.stringify([$state.snapshot(query), $state.snapshot(weightRows)]);
+	const changedSinceSearch = $derived(searchedKey !== '' && (solving || !!result) && settingsKey() !== searchedKey);
 	const noObjective = $derived(!hasCombo && !weightRows.some((w) => Number(w.value)));
 
 	async function solve() {
@@ -92,6 +200,8 @@
 		syncWeights();
 		query = sanitizeQuery($state.snapshot(query));
 		history.replaceState(null, '', `#q=${encodeQuery($state.snapshot(query))}`);
+		await tick();
+		searchedKey = settingsKey();
 		solving = true;
 		stopped = false;
 		solveError = '';
@@ -99,7 +209,7 @@
 		result = null;
 		const t0 = Date.now();
 		elapsedMs = 0;
-		const tick = setInterval(() => (elapsedMs = Date.now() - t0), 250);
+		const timer = setInterval(() => (elapsedMs = Date.now() - t0), 250);
 		try {
 			result = await runSolve(
 				$state.snapshot(query),
@@ -109,7 +219,7 @@
 		} catch (e) {
 			solveError = e instanceof Error ? e.message : String(e);
 		} finally {
-			clearInterval(tick);
+			clearInterval(timer);
 			solving = false;
 		}
 	}
@@ -136,39 +246,93 @@
 		setTimeout(() => (copied = false), 1500);
 	}
 
+	/** Reset is undoable for a few seconds instead of asking for confirmation first. */
+	let undo = $state<{ query: SolveQuery; weightRows: typeof weightRows; result: SolveResult | null; hash: string } | null>(null);
+	let undoTimer: ReturnType<typeof setTimeout> | undefined;
 	function reset() {
-		if (solving) stop();
+		if (solving) return;
+		undo = { query: $state.snapshot(query), weightRows: $state.snapshot(weightRows), result, hash: location.hash };
 		query = defaultQuery();
 		weightRows = [];
+		showPriority = false;
 		result = null;
 		solveError = '';
 		history.replaceState(null, '', location.pathname);
+		clearTimeout(undoTimer);
+		undoTimer = setTimeout(() => (undo = null), 8000);
 	}
+	function undoReset() {
+		if (!undo) return;
+		query = undo.query;
+		weightRows = undo.weightRows;
+		result = undo.result;
+		history.replaceState(null, '', location.pathname + undo.hash);
+		undo = null;
+		clearTimeout(undoTimer);
+	}
+	const budgetS = $derived(query.timeLimit ?? DEFAULT_TIME_LIMIT);
+	/** What Optimiser will run: "Huppermage 200 · 8 sorts · 60 s". */
+	const runSummary = $derived.by(() => {
+		const breed = data?.breeds.find((b) => b.id === query.character.breedId);
+		const n = (query.combo ?? []).length;
+		const w = weightRows.filter((r) => Number(r.value)).length;
+		const goal = n ? t.spellCount(n) : t.weightCount(w);
+		return [breed ? `${tr(breed.name)} ${query.character.level}` : '', goal, `${budgetS} s`].filter(Boolean).join(' · ');
+	});
+
 </script>
+
+{#snippet addPicker(label: string, options: Array<{ value: string; label: string }>, onPick: (v: string) => void)}
+	<select
+		class="add"
+		aria-label={label}
+		onchange={(e) => {
+			const v = e.currentTarget.value;
+			e.currentTarget.value = '';
+			if (v) onPick(v);
+		}}
+	>
+		<option value="" selected>+ {label}</option>
+		{#each options as o (o.value)}
+			<option value={o.value}>{o.label}</option>
+		{/each}
+	</select>
+{/snippet}
+
+{#snippet title(label: string, hint?: string)}
+	<legend>
+		<span class="window-title">{label}</span>
+		{#if hint}<Hint text={hint} />{/if}
+	</legend>
+{/snippet}
+
+<svelte:window onscroll={() => (spellTip = null)} />
 
 <svelte:head>
 	<title>{t.appTitle}</title>
 </svelte:head>
 
 <header>
-	<div>
-		<h1>🐉 {t.appTitle}</h1>
-		<p>{t.appSubtitle}</p>
+	<div class="brand">
+		<RuneMark size={30} />
+		<div>
+			<h1>Dracorune <span>Solver</span></h1>
+			<p>{t.appSubtitle}</p>
+		</div>
 	</div>
-	{#if data}
-		<small class="muted">{t.data(data.items.length, new Date(data.fetchedAt).toLocaleDateString('fr-FR'))}</small>
-	{/if}
 </header>
 
 {#if loadError}
 	<div class="error">{loadError}</div>
 {:else if !data}
-	<p class="muted center">{t.loadingData}</p>
+	<p class="muted center loading"><RuneMark size={40} /><br />{t.loadingData}</p>
 {:else}
 	<main>
-		<form class="panel" onsubmit={(e) => (e.preventDefault(), solve())}>
-			<fieldset>
-				<legend>{t.character}</legend>
+		<form class="setup" onsubmit={(e) => (e.preventDefault(), solve())}>
+			<div class="grid">
+				<div class="quad">
+				<fieldset class="card a-perso">
+					{@render title(t.character)}
 				<div class="row">
 					<label>
 						{t.breed}
@@ -183,13 +347,14 @@
 						<input type="number" min="1" max="200" bind:value={query.character.level} />
 					</label>
 				</div>
-				<label class="check"><input type="checkbox" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
-				<div class="row">
-					<label class="check">
+				<label class="check"><input type="checkbox" class="switch" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
+				<div class="seg" role="radiogroup" aria-label={t.points}>
+					<label class:on={query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
 						{t.autoAllocate}
 					</label>
-					<label class="check">
+					<label class:on={!query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
 						{t.manualAllocate}
 					</label>
@@ -205,173 +370,243 @@
 					</div>
 					<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
 				{/if}
-			</fieldset>
+					<details class="adv">
+						<summary>{t.advanced}</summary>
+						<div class="row">
+							<label>
+								{t.rolls}
+								<select bind:value={query.rollMode}>
+									<option value="max">{t.rollMax}</option>
+									<option value="avg">{t.rollAvg}</option>
+									<option value="min">{t.rollMin}</option>
+								</select>
+							</label>
+							<label class="small">
+								{t.alternatives}
+								<input type="number" min="0" max="5" bind:value={query.alternatives} />
+							</label>
+							<label class="small">
+								{t.timeLimit}
+								<input type="number" min="3" max="600" bind:value={query.timeLimit} />
+							</label>
+						</div>
+					</details>
+				</fieldset>
+				<fieldset class="card a-items">
+					{@render title(t.itemsCard)}
+					<span class="sub">{t.lockedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
+					<span class="sub">{t.excludedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
+				</fieldset>
 
-			<fieldset>
-				<legend>{t.constraints}</legend>
-				<p class="help">{t.constraintsHelp}</p>
-				<div class="presets">
-					<button type="button" onclick={() => (addTarget({ stat: 'ap', op: '>=', value: 12 }), addTarget({ stat: 'mp', op: '>=', value: 6 }))}>12 PA 6 PM</button>
-					<button type="button" onclick={() => addTarget({ stat: 'resPctAll', op: '>=', value: 30 })}>30 % rés. partout</button>
-					<button type="button" onclick={() => addTarget({ stat: 'range', op: '>=', value: 6 })}>6 PO</button>
-				</div>
-				{#if query.targets.length}
+				<fieldset class="card a-cons">
+					{@render title(t.constraints, t.hintTargets)}
+				{#if priorityShown && query.targets.length}
 					<div class="target head" aria-hidden="true">
-						<span class="grow">{t.colStat}</span>
-						<span class="op"></span>
-						<span class="num">{t.colValue}</span>
-						<span class="num small-num" title={t.importanceHelp}>{t.importance} ⓘ</span>
+						<span class="grow"></span>
+						<span class="num small-num" title={t.importanceHelp}>{t.importance}</span>
 						<span class="icon-space"></span>
 					</div>
 				{/if}
 				{#each query.targets as tg, i (i)}
-					<div class="target">
+					<div class="target" data-row="targets">
 						<select bind:value={tg.stat} aria-label="Caractéristique">
 							{#each targetStats as s (s.value)}
 								<option value={s.value}>{s.label}</option>
 							{/each}
 						</select>
-						<select bind:value={tg.op} aria-label="Opérateur" class="op">
-							<option value=">=">≥</option>
-							<option value="<=">≤</option>
-							<option value="=">=</option>
-						</select>
-						<input type="number" bind:value={tg.value} aria-label="Valeur" class="num" />
-						<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
+						<button type="button" class="op" title="≥ · ≤ · =" aria-label="Opérateur : {opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
+						<input type="number" bind:value={tg.value} aria-label="Valeur" placeholder="—" class="num" />
+						{#if priorityShown}
+							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
+						{/if}
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="link" onclick={() => addTarget({ stat: 'vitality', op: '>=', value: 3000 })}>+ {t.addConstraint}</button>
-			</fieldset>
-
-			<fieldset>
-				<legend>{t.exos}</legend>
-				<p class="help">{t.exosHelp}</p>
-				<div class="presets">
-					<button type="button" onclick={() => addExo({ stat: 'ap', value: 1, count: 1 })}>+1 PA</button>
-					<button type="button" onclick={() => addExo({ stat: 'mp', value: 1, count: 1 })}>+1 PM</button>
-					<button type="button" onclick={() => addExo({ stat: 'range', value: 1, count: 1 })}>+1 PO</button>
-					<button type="button" onclick={() => addExo({ stat: 'crit', value: 4, count: 1 })}>+4 % crit.</button>
+				<div class="add-line">
+					{@render addPicker(t.addConstraint, targetStats, pickTarget)}
+					{#each targetPresets as p (p.label)}
+						<button type="button" class="chip plus" onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
+					{/each}
+					{#if query.targets.length > 1 && !priorityShown}
+						<span class="push">
+							<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importance}s</button>
+							<Hint text={t.importanceHelp} align="end" />
+						</span>
+					{/if}
 				</div>
+
+				</fieldset>
+				<fieldset class="card a-exos">
+					{@render title(t.exos, t.hintExos)}
+				{#if (query.exos ?? []).length}
+					<div class="target head" aria-hidden="true">
+						<span class="grow"></span>
+						<span class="num">{exoHasValue ? t.exoValue : ''}</span>
+						<span class="num small-num">{t.exoCount}</span>
+						<span class="icon-space"></span>
+					</div>
+				{/if}
 				{#each query.exos ?? [] as ex, i (i)}
-					<div class="target">
+					<div class="target" data-row="exos">
 						<select bind:value={ex.stat} aria-label="Caractéristique">
 							{#each STAT_KEYS as k (k)}
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" bind:value={ex.value} aria-label="Valeur" class="num" />
-						<span class="muted">×</span>
-						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCount} aria-label={t.exoCount} class="num small-num" />
+						{#if FIXED_EXO.has(ex.stat)}
+							<span class="num fixed-val" title={t.exoFixed}>+1</span>
+						{:else}
+							<input type="number" bind:value={ex.value} aria-label={t.exoValue} placeholder="—" class="num" />
+						{/if}
+						<input type="number" min="1" max="15" bind:value={ex.count} title={t.exoCountHelp} aria-label={t.exoCount} class="num small-num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="link" onclick={() => addExo({ stat: 'vitality', value: 100, count: 1 })}>+ {t.addExo}</button>
-			</fieldset>
+				<div class="add-line">
+					{@render addPicker(t.addExo, statOptions, pickExo)}
+					{#each exoPresets as p (p.label)}
+						<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
+					{/each}
+				</div>
+				</fieldset>
+				</div>
 
-			<fieldset>
-				<legend>{t.objective}</legend>
-				<span class="sub">{t.spellCombo}</span>
-				<p class="help">{t.spellComboHelp}</p>
+				<fieldset class="card a-obj">
+					{@render title(t.objective, t.hintObjective)}
+				<div class="sub-line">
+					<span class="sub">{t.spellCombo}</span>
+					{#if hasCombo}
+						<span class="ap-cost" title={t.comboAp}>{comboAp} PA{#if turns > 1}{' · '}{turns} {t.turns}{/if}</span>
+					{/if}
+				</div>
+				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
+				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
+					{#each spells as s (s.id)}
+						{@const g = spellAtLevel(s, query.character.level)}
+						{@const n = castsOf(s.id)}
+						<button
+							type="button"
+							class="spell-tile"
+							class:on={n > 0}
+							aria-pressed={n > 0}
+							aria-label={tr(s.name)}
+							onclick={() => toggleSpell(s.id)}
+							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA · ${g.normal.slice(0, 3).map(lineText).join(', ')}`)}
+							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} PA · ${g.normal.slice(0, 3).map(lineText).join(', ')}`)}
+							onpointerleave={() => (spellTip = null)}
+							onblur={() => (spellTip = null)}
+						>
+							{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
+							{#if n > 0}<span class="badge">{n}</span>{/if}
+						</button>
+					{/each}
+				</div>
+				{#if spellTip}
+					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
+						<b>{spellTip.name}</b>
+						<span>{spellTip.info}</span>
+					</div>
+				{/if}
 				{#each query.combo ?? [] as entry, i (i)}
 					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
 					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-					<div class="target">
-						<select bind:value={entry.spellId} aria-label={t.spell}>
-							{#each spells as s (s.id)}
-								<option value={s.id}>{tr(s.name)}</option>
-							{/each}
-						</select>
-						<span class="muted">×</span>
-						<input type="number" min="1" max="20" bind:value={entry.casts} title={t.casts} aria-label={t.casts} class="num small-num" />
-						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.combo = (query.combo ?? []).filter((_, j) => j !== i))}>×</button>
+					<div class="spell-row">
+						<SpellImg iconId={sd?.iconId} size={22} />
+						<div class="spell-text">
+							<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
+							{#if g}
+								<span class="spell-info">
+									<b>{g.apCost} PA</b>
+									{#each g.normal.length > 5 ? g.normal.slice(0, 4) : g.normal as l, j (j)}
+										<span>{lineText(l)}</span>
+									{/each}
+									{#if g.normal.length > 5}<span>{t.moreOutcomes(g.normal.length - 4)}</span>{/if}
+									<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>
+								</span>
+							{/if}
+						</div>
+						<div class="stepper" role="group" aria-label={t.casts}>
+							<button type="button" aria-label="Moins" onclick={() => setCasts(i, entry.casts - 1)}>−</button>
+							<span aria-live="polite">{entry.casts}</span>
+							<button type="button" aria-label="Plus" onclick={() => setCasts(i, entry.casts + 1)}>+</button>
+						</div>
 					</div>
-					{#if g}
-						<small class="muted spell-info">
-							{g.apCost} PA · crit. de base {g.critChance} % ·
-							{g.normal.map((l) => `${l.min === l.max ? l.min : `${l.min}–${l.max}`} ${l.element}`).join(', ')}
-						</small>
-					{/if}
 				{/each}
-				<button type="button" class="link" disabled={!spells.length} onclick={addSpell}>+ {t.addSpell}</button>
 				{#if hasCombo}
-					<div class="row">
-						<label>
-							{t.range}
-							<select bind:value={query.range}>
-								<option value="ranged">{t.ranged}</option>
-								<option value="melee">{t.melee}</option>
-							</select>
-						</label>
-						<label>
-							{t.critMode}
-							<select bind:value={query.critMode}>
-								<option value="expected">{t.critExpected}</option>
-								<option value="normal">{t.critNormal}</option>
-								<option value="critical">{t.critCritical}</option>
-							</select>
-						</label>
+					<div class="spell-opts">
+						<div class="seg mini" role="radiogroup" aria-label={t.range}>
+							<label class:on={query.range === 'ranged'}><input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}</label>
+							<label class:on={query.range === 'melee'}><input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}</label>
+						</div>
+						<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
+							<option value="expected">{t.critExpectedShort}</option>
+							<option value="normal">{t.critNormal}</option>
+							<option value="critical">{t.critCritical}</option>
+						</select>
 					</div>
 				{/if}
-				<p class="help">{t.weightsHelp}</p>
+				<span class="sub">{t.weights}</span>
 				{#each weightRows as w, i (i)}
-					<div class="target">
+					<div class="target" data-row="weights">
 						<select bind:value={w.stat} aria-label="Caractéristique">
 							{#each STAT_KEYS as k (k)}
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						<input type="number" step="0.1" bind:value={w.value} aria-label="Poids" class="num" />
+						<input type="number" step="0.1" bind:value={w.value} aria-label="Poids" placeholder="—" class="num" />
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="link" onclick={() => (weightRows = [...weightRows, { stat: 'vitality', value: 0.1 }])}>+ {t.addWeight}</button>
+				{@render addPicker(t.addWeight, statOptions, pickWeight)}
 				{#if hasCombo && weightRows.length}
 					<label class="small">
 						{t.damageWeight}
 						<input type="number" step="0.1" bind:value={query.damageWeight} />
 					</label>
 				{/if}
-			</fieldset>
+				</fieldset>
 
-			<fieldset>
-				<legend>{t.options}</legend>
-				<label class="check"><input type="checkbox" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
-				<div class="row">
-					<label>
-						{t.rolls}
-						<select bind:value={query.rollMode}>
-							<option value="max">{t.rollMax}</option>
-							<option value="avg">{t.rollAvg}</option>
-							<option value="min">{t.rollMin}</option>
-						</select>
-					</label>
-					<label class="small">
-						{t.alternatives}
-						<input type="number" min="0" max="5" bind:value={query.alternatives} />
-					</label>
-					<label class="small">
-						{t.timeLimit}
-						<input type="number" min="3" max="600" bind:value={query.timeLimit} />
-					</label>
-				</div>
-				<span class="sub">{t.lockedItems}</span>
-				<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-				<span class="sub">{t.excludedItems}</span>
-				<ItemPicker items={data.items} bind:selected={query.excludedItems} />
-			</fieldset>
+			</div>
 
-			<div class="actions">
-				{#if noObjective}<p class="help hint">{t.noObjective}</p>{/if}
-				<div class="buttons">
-					{#if solving}
-						<button type="button" class="primary" onclick={stop}>{t.cancel}</button>
+			<div class="actions" class:busy={solving}>
+				<div class="status-line" aria-live="polite">
+					{#if undo}
+						<span>{t.resetDone}</span>
+						<button type="button" class="link" onclick={undoReset}>{t.undo}</button>
+					{:else if solving}
+						<span class="spin" aria-hidden="true"></span>
+						<span>{t.searching} · {Math.floor(elapsedMs / 1000)} / {budgetS} s</span>
+						{#if changedSinceSearch}<span class="changed">{t.changedDuring}</span>{/if}
+					{:else if changedSinceSearch}
+						<span class="changed">{t.changedAfter}</span>
+					{:else if noObjective}
+						<span class="hint" title={t.noObjective}>{t.noObjectiveShort}</span>
 					{:else}
-						<button type="submit" class="primary">{t.solve}</button>
+						<span class="summary">{runSummary}</span>
 					{/if}
-					<button type="button" onclick={share}>{copied ? t.copied : t.share}</button>
-					<button type="button" class="link" onclick={reset}>{t.reset}</button>
 				</div>
+				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
+					<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" /></svg>
+					<span class="lbl">{t.reset}</span>
+				</button>
+				<button type="button" class="bar-btn" onclick={share} aria-label={t.share} title={t.share}>
+					{#if copied}
+						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+					{:else}
+						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" /></svg>
+					{/if}
+					<span class="lbl">{copied ? t.copied : t.share}</span>
+				</button>
+				{#if solving}
+					<button type="button" class="go stop" onclick={stop}>
+						<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" /></svg>
+						{t.cancel}
+					</button>
+				{:else}
+					<button type="submit" class="btn-primary go">{t.solve}</button>
+				{/if}
 			</div>
 		</form>
 
@@ -380,7 +615,7 @@
 			{solving}
 			{progress}
 			{elapsedMs}
-			budgetS={query.timeLimit ?? 20}
+			budgetS={query.timeLimit ?? DEFAULT_TIME_LIMIT}
 			{stopped}
 			error={solveError}
 			onStop={stop}
@@ -388,121 +623,281 @@
 			level={query.character.level}
 			rollMode={query.rollMode}
 			scrolls={query.character.scrolls}
+			range={query.range}
 		/>
 	</main>
 {/if}
 
 <style>
-	:global(:root) {
-		--bg: #12141a;
-		--panel: #1b1e27;
-		--border: #2c3140;
-		--chip: #262b38;
-		--text: #e6e8ee;
-		--muted: #9aa1b2;
-		--accent: #f0b429;
-		--ok: #4cc38a;
-		--ko: #f2555a;
-		color-scheme: dark;
-	}
-	:global(body) {
-		margin: 0;
-		background: var(--bg);
-		color: var(--text);
-		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-		font-size: 15px;
-	}
-	:global(input, select, button) {
-		font: inherit;
-		color: inherit;
-		background: var(--chip);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		padding: 5px 8px;
-		min-width: 0;
-		max-width: 100%;
-		box-sizing: border-box;
-	}
-	:global(button) {
-		cursor: pointer;
-	}
 	header {
 		display: flex;
 		justify-content: space-between;
-		align-items: end;
-		padding: 16px 24px 8px;
+		align-items: center;
+		padding: 16px 24px 10px;
 		gap: 12px;
 		flex-wrap: wrap;
+		max-width: 1400px;
+		margin: 0 auto;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
 	h1 {
 		margin: 0;
-		font-size: 1.5rem;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.45rem;
+		letter-spacing: 0.01em;
+		line-height: 1.1;
+	}
+	h1 span {
+		color: var(--muted);
+		font-weight: 500;
 	}
 	header p {
-		margin: 2px 0 0;
+		margin: 1px 0 0;
 		color: var(--muted);
+		font-size: 0.8rem;
 	}
 	main {
+		display: flex;
+		flex-direction: column;
+		gap: 14px;
+		padding: 0 24px 32px;
+		max-width: 1400px;
+		margin: 0 auto;
+	}
+	.setup {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+
+	/* Every setting on one page: three columns of cards. */
+	/* Aligned grid: cards in a row share its height; Objectif runs the full height on the right. */
+	/*
+	 * Four cards on a 2×2 grid (cards in a row share its height), Objectif on the right sized
+	 * to its content, so a long combo doesn't stretch the other cards.
+	 */
+	.grid {
 		display: grid;
-		grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
-		gap: 16px;
-		padding: 8px 24px 24px;
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		grid-template-areas: 'quad obj';
+		gap: 10px;
 		align-items: start;
 	}
-	@media (max-width: 900px) {
-		main {
-			/* minmax(0, …): long option texts must not widen the page past the screen */
-			grid-template-columns: minmax(0, 1fr);
-			padding: 8px;
-		}
+	.quad {
+		grid-area: quad;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		grid-template-areas:
+			'perso cons'
+			'items exos';
+		gap: 10px;
+		align-items: stretch;
 	}
-	:global(.panel) {
+	.a-perso {
+		grid-area: perso;
+	}
+	.a-cons {
+		grid-area: cons;
+	}
+	.a-exos {
+		grid-area: exos;
+	}
+	.a-obj {
+		grid-area: obj;
+	}
+	.a-items {
+		grid-area: items;
+	}
+	.card {
+		min-width: 0;
+	}
+	/* Each section is a window; its legend is the title row. */
+	.card {
+		position: relative;
 		background: var(--panel);
 		border: 1px solid var(--border);
-		border-radius: 12px;
-		padding: 14px 16px;
+		border-radius: 14px;
+		padding: 0 16px 16px;
 	}
+	legend {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		width: 100%;
+		padding: 13px 0 10px;
+		margin-bottom: 6px;
+		border-bottom: 1px solid var(--border);
+		float: left; /* keeps the legend inside the fieldset's flex flow */
+	}
+	legend + * {
+		clear: both;
+	}
+
+	/* The actions: a compact bar sized to its content, on the right under the settings, stuck to
+	   the bottom while scrolling them. All buttons share one height. */
+	.actions {
+		position: sticky;
+		bottom: 10px;
+		z-index: 4;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 10px 12px 10px 18px;
+		background: color-mix(in srgb, var(--panel) 94%, transparent);
+		backdrop-filter: blur(10px);
+		border: 1px solid var(--border);
+		border-radius: 14px;
+		box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+	}
+	.actions button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+		height: 42px;
+		box-sizing: border-box;
+		font-size: 0.92rem;
+	}
+	.go {
+		min-width: 160px;
+		padding: 0 22px;
+	}
+	.go.stop {
+		background: transparent;
+		border: 1px solid var(--ko);
+		color: var(--ko);
+		font-weight: 700;
+	}
+	.go.stop:hover {
+		background: color-mix(in srgb, var(--ko) 12%, transparent);
+	}
+	.bar-btn {
+		padding: 0 16px;
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		background: var(--panel-2);
+		color: var(--text);
+		font-family: var(--display);
+		font-weight: 600;
+	}
+	.bar-btn:hover:not(:disabled) {
+		background: var(--chip);
+	}
+	.bar-btn:disabled {
+		opacity: 0.4;
+	}
+	.status-line {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		font-size: 0.82rem;
+		color: var(--muted);
+		padding: 0 8px;
+		white-space: nowrap;
+	}
+	.summary {
+		color: var(--muted);
+	}
+	.status-line .hint {
+		margin: 0;
+		text-align: right;
+	}
+	.spin {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		border: 2px solid var(--line);
+		border-top-color: var(--text);
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	.hint {
+		font-size: 0.8rem;
+		color: var(--muted);
+		margin-left: 6px;
+	}
+
 	fieldset {
 		min-width: 0;
-		border: none;
-		border-bottom: 1px solid var(--border);
-		margin: 0 0 12px;
-		padding: 0 0 12px;
+		margin: 0;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
 	}
-	legend {
-		font-weight: 700;
-		margin-bottom: 6px;
-		color: var(--accent);
-	}
 	label {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
-		font-size: 0.85rem;
+		gap: 4px;
+		font-size: 0.8rem;
 		color: var(--muted);
 		flex: 1;
+		min-width: 0;
+	}
+	label > :is(input, select) {
+		font-size: 0.92rem;
+		color: var(--text);
 	}
 	label.check {
 		flex-direction: row;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
 		color: var(--text);
+		font-size: 0.9rem;
 		flex: none;
 	}
 	label.small {
-		max-width: 130px;
+		max-width: 120px;
 		min-width: 70px;
-	}
-	label {
-		min-width: 0;
 	}
 	.row {
 		display: flex;
 		gap: 10px;
 		flex-wrap: wrap;
+	}
+	.seg {
+		display: flex;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		padding: 3px;
+		gap: 3px;
+	}
+	.seg label {
+		flex: 1;
+		flex-direction: row;
+		justify-content: center;
+		text-align: center;
+		padding: 6px 8px;
+		border-radius: 6px;
+		cursor: pointer;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.seg label.on {
+		background: var(--chip);
+		color: var(--text);
+		box-shadow: inset 0 0 0 1px var(--line);
+	}
+	.seg input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.seg label:has(input:focus-visible) {
+		outline: 2px solid var(--accent);
 	}
 	.alloc {
 		display: grid;
@@ -511,102 +906,367 @@
 	}
 	.alloc input {
 		width: 100%;
-		box-sizing: border-box;
 	}
 	.target {
 		display: flex;
 		gap: 6px;
 		align-items: center;
 	}
-	.target select:first-child,
+	.target > select:first-of-type,
 	.target .grow {
 		flex: 1;
 		min-width: 0;
 	}
 	.target.head {
-		font-size: 0.75rem;
+		font-size: 0.72rem;
 		color: var(--muted);
 		margin-bottom: -4px;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
 	}
 	.target.head span {
 		padding: 0 2px;
 	}
 	.icon-space {
-		width: 30px;
+		width: 32px;
 		flex: none;
-	}
-	.op {
-		width: 52px;
 	}
 	.target > * {
 		min-width: 0;
-		box-sizing: border-box;
 	}
 	.num {
 		width: 72px;
 	}
 	.small-num {
-		width: 48px;
+		width: 52px;
 	}
 	.icon {
-		padding: 2px 9px;
+		width: 32px;
+		padding: 6px 0;
+		flex: none;
+		color: var(--muted);
+		background: transparent;
+	}
+	.icon:hover {
+		color: var(--ko);
+		border-color: var(--ko);
+	}
+	.add {
+		align-self: flex-start;
+		background: transparent;
+		border: 1px dashed var(--border);
+		color: var(--muted);
+		font-size: 0.85rem;
+		padding: 5px 12px;
+	}
+	.add:hover {
+		border-color: var(--muted);
+		color: var(--text);
+	}
+	select.add {
+		cursor: pointer;
+		box-shadow: none;
+	}
+	select.add option {
+		background: var(--panel);
+		color: var(--text);
+	}
+	.add-line {
+		flex-wrap: wrap;
+		gap: 6px 8px;
+	}
+	.add-line select.add {
+		width: 8.5rem;
+		flex: none;
+		padding-right: 30px;
+	}
+	.chip {
+		white-space: nowrap;
+		font-size: 0.8rem;
+		font-weight: 700;
+		border-radius: 999px;
+		padding: 4px 11px;
+		background: transparent;
+		border: 1px solid var(--border);
+		color: var(--muted);
+	}
+	.chip.plus::before {
+		content: '+ ';
+	}
+	.chip:hover {
+		color: var(--text);
+		border-color: var(--muted);
+	}
+	.push {
+		margin-left: auto;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+	}
+	.sub {
+		font-size: 0.72rem;
+		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		margin-top: 4px;
+	}
+	.spell-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+		gap: 5px;
+	}
+	.spell-tile {
+		position: relative;
+		aspect-ratio: 1;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border-radius: 9px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		opacity: 0.55;
+		filter: grayscale(0.6);
+		transition: opacity 0.12s, filter 0.12s;
+	}
+	.spell-tile:hover {
+		opacity: 0.9;
+		filter: none;
+	}
+	.spell-tile.on {
+		opacity: 1;
+		filter: none;
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.spell-tile :global(img) {
+		width: 80%;
+		height: 80%;
+	}
+	.initials {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: var(--muted);
+	}
+	.badge {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 4px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-size: 0.7rem;
+		font-weight: 800;
+		line-height: 18px;
+	}
+	.spell-row {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		padding: 3px 0;
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+	}
+	.spell-row :global(img) {
+		align-self: flex-start;
+		margin-top: 2px;
+	}
+	/* Name and details on one line, wrapping only when needed. */
+	.spell-text {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 0 8px;
+	}
+	.spell-name {
+		font-weight: 700;
+		font-size: 0.86rem;
+	}
+	.spell-info {
+		display: contents;
+		font-size: 0.74rem;
+		color: var(--muted);
+	}
+	.spell-info > :global(*) {
+		font-size: 0.74rem;
+		color: var(--muted);
+	}
+	.spell-info b {
+		color: var(--text) !important;
+		font-weight: 700;
+	}
+	.stepper {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid var(--border);
+		border-radius: 7px;
+		overflow: hidden;
+	}
+	.stepper button {
+		width: 24px;
+		padding: 2px 0;
+		border: none;
+		border-radius: 0;
+		background: transparent;
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.stepper button:hover {
+		color: var(--text);
+		background: var(--chip);
+	}
+	.stepper span {
+		min-width: 18px;
+		text-align: center;
+		font-weight: 700;
+		font-size: 0.84rem;
+	}
+	.spell-tip {
+		position: fixed;
+		z-index: 50;
+		transform: translate(-50%, calc(-100% - 8px));
+		max-width: 220px;
+		padding: 6px 9px;
+		border-radius: 8px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
+		font-size: 0.75rem;
+		color: var(--muted);
+		pointer-events: none;
+		display: flex;
+		flex-direction: column;
+		gap: 1px;
+		text-align: center;
+	}
+	.spell-tip b {
+		color: var(--text);
+		font-size: 0.82rem;
+	}
+	.fixed-val {
+		display: inline-flex;
+		align-items: center;
+		padding-left: 10px;
+		color: var(--muted);
+		font-size: 0.9rem;
+	}
+	.changed {
+		color: var(--warn, #e0b25a);
+	}
+	.sub-line {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		margin-top: 4px;
+	}
+	.sub-line .sub {
+		margin-top: 0;
+	}
+	.ap-cost {
+		font-size: 0.8rem;
+		font-weight: 700;
+	}
+	.spell-opts {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+	.seg.mini {
+		padding: 2px;
+	}
+	.seg.mini label {
+		padding: 3px 10px;
+		font-size: 0.8rem;
+		flex: none;
+	}
+	.mini-select {
+		width: auto;
+		padding: 4px 28px 4px 10px;
+		font-size: 0.8rem;
+	}
+	.add-line {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 	}
 	.link {
 		background: none;
 		border: none;
-		color: var(--accent);
-		padding: 2px 0;
-		align-self: flex-start;
-	}
-	.presets {
-		display: flex;
-		gap: 6px;
-		flex-wrap: wrap;
-	}
-	.presets button {
+		padding: 0;
+		color: var(--muted);
 		font-size: 0.8rem;
-		border-radius: 999px;
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
-	.sub {
+	.link:hover {
+		color: var(--text);
+	}
+	button.op {
+		width: 38px;
+		flex: none;
+		padding: 6px 0;
+		font-weight: 700;
+	}
+	.adv summary {
+		cursor: pointer;
 		font-size: 0.85rem;
 		color: var(--muted);
+		width: max-content;
 	}
-	.help {
-		margin: 0;
-		font-size: 0.8rem;
-		color: var(--muted);
+	.adv summary:hover {
+		color: var(--text);
 	}
-	/* Always reachable: the form is long. */
-	.actions {
-		position: sticky;
-		bottom: 0;
-		margin: 0 -16px -14px;
-		padding: 10px 16px 12px;
-		background: var(--panel);
-		border-top: 1px solid var(--border);
-		border-radius: 0 0 12px 12px;
-		z-index: 2;
-	}
-	.buttons {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-	}
-	.hint {
+	.adv[open] summary {
 		margin-bottom: 8px;
 	}
-	.primary {
-		background: var(--accent);
-		color: #1b1300;
-		border: none;
-		font-weight: 700;
-		padding: 8px 20px;
+	/* On/off switches instead of checkboxes */
+	input.switch {
+		appearance: none;
+		flex: none;
+		width: 34px;
+		height: 20px;
+		margin: 0;
+		padding: 0;
+		border-radius: 999px;
+		background: var(--chip);
+		border: 1px solid var(--line);
+		position: relative;
+		cursor: pointer;
+		transition: background 0.15s;
 	}
-	.muted {
-		color: var(--muted);
+	input.switch::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: var(--muted);
+		transition: transform 0.15s;
+	}
+	input.switch:checked {
+		background: var(--accent);
+		border-color: var(--accent);
+	}
+	input.switch:checked::after {
+		transform: translateX(14px);
+		background: var(--accent-ink);
+	}
+	input.switch:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.center {
 		text-align: center;
+	}
+	.loading {
+		margin-top: 20vh;
 	}
 	.bad {
 		color: var(--ko);
@@ -616,5 +1276,62 @@
 		padding: 12px;
 		border-radius: 8px;
 		background: color-mix(in srgb, var(--ko) 20%, transparent);
+	}
+
+	@media (max-width: 1150px) {
+		.grid {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'quad' 'obj';
+		}
+	}
+	@media (max-width: 700px) {
+		header {
+			padding: 12px 12px 8px;
+		}
+		main {
+			padding: 0 10px 24px;
+		}
+		/* One column, in reading order. */
+		.grid {
+			grid-template-areas: 'perso' 'cons' 'exos' 'obj' 'items';
+		}
+		.quad {
+			display: contents;
+		}
+		.actions {
+			width: auto;
+			max-width: none;
+			bottom: 0;
+			margin: 0 -10px;
+			border-radius: 0;
+			border-width: 2px 0 0;
+			padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+		}
+		.go {
+			flex: 1;
+			min-width: 0;
+		}
+		.hint {
+			display: none;
+		}
+		.lbl {
+			display: none;
+		}
+		.bar-btn {
+			min-width: 0;
+		}
+		.status-line {
+			display: none;
+		}
+		.status-line:has(.link) {
+			display: flex;
+			position: absolute;
+			bottom: calc(100% + 8px);
+			right: 12px;
+			padding: 6px 12px;
+			border-radius: 10px;
+			background: var(--panel);
+			border: 1px solid var(--line);
+		}
 	}
 </style>

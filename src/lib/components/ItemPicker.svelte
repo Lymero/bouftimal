@@ -2,6 +2,7 @@
 	import type { Item } from '#lib/core/types.ts';
 	import { normalizeSearch } from '#lib/data.ts';
 	import { slotLabels, t, tr } from '#lib/i18n/index.ts';
+	import ItemImg from './ItemImg.svelte';
 
 	let {
 		items,
@@ -80,7 +81,8 @@
 			{#each matches as it, i (it.id)}
 				<li role="option" aria-selected={i === highlighted}>
 					<button type="button" tabindex="-1" class:hl={i === highlighted} onmousedown={(e) => e.preventDefault()} onclick={() => add(it.id)}>
-						<span>{tr(it.name)}</span>
+						<span class="pic"><ItemImg iconId={it.iconId} slot={it.slot} size={28} /></span>
+						<span class="nm">{tr(it.name)}</span>
 						<small>{slotLabels[it.slot]} · niv. {it.level}</small>
 					</button>
 				</li>
@@ -101,6 +103,7 @@
 	}
 	.chip {
 		background: var(--chip);
+		border: 1px solid var(--border);
 		border-radius: 999px;
 		padding: 2px 4px 2px 10px;
 		font-size: 0.85rem;
@@ -130,14 +133,14 @@
 		background: var(--panel);
 		border: 1px solid var(--border);
 		border-radius: 8px;
-		box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
 		max-height: 320px;
 		overflow: auto;
 	}
 	.menu button {
 		width: 100%;
 		display: flex;
-		justify-content: space-between;
+		align-items: center;
 		gap: 8px;
 		text-align: left;
 		background: transparent;
@@ -150,6 +153,17 @@
 	.menu button:hover,
 	.menu button.hl {
 		background: var(--chip);
+	}
+	.pic {
+		width: 28px;
+		height: 28px;
+		display: grid;
+		place-items: center;
+		flex: none;
+		color: var(--muted);
+	}
+	.nm {
+		flex: 1;
 	}
 	small {
 		color: var(--muted);

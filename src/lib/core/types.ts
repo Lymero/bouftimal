@@ -55,6 +55,11 @@ export interface Item {
 	noDracorune?: boolean;
 	iconId?: number;
 	lines: StatLine[];
+	/**
+	 * Effects shown in game that are not stats the solver counts (legendary items' passives,
+	 * weapon hits, spells cast…), as display text.
+	 */
+	others?: I18nText[];
 }
 
 export interface ItemSet {
@@ -65,13 +70,31 @@ export interface ItemSet {
 	bonuses: StatVec[];
 }
 
-export type DamageEffectKind = 'damage' | 'steal';
+/** 'poison': damage over time (poisons, Sadida infections), counted over its whole duration. */
+/** 'hp': min/max are a % of the caster's life (taken at full life: base life + Vitalité). */
+export type DamageEffectKind = 'damage' | 'steal' | 'poison' | 'hp';
 
 export interface SpellDamageLine {
 	element: Element;
 	min: number;
 	max: number;
 	kind: DamageEffectKind;
+	/** Poison: number of turns it deals its damage. */
+	turns?: number;
+	/**
+	 * "Best element" / "worst element" spells: the element is the caster's highest (lowest)
+	 * characteristic among Force, Intelligence, Chance, Agilité. `element` is then only a guess
+	 * used by the solver's linear model; the exact evaluation picks it from the build's stats.
+	 */
+	pick?: 'best' | 'worst' | 'random';
+	/** Elements the line can take (default: the four main ones). 'random' averages over them. */
+	alts?: Element[];
+	/**
+	 * Chance (0..1) that the line applies on a cast, when the spell picks one of several outcomes
+	 * at random (Ecaflip Tromperie and Rekop, Topkaj). Default 1. Damage is counted as its expected
+	 * value: hit × share.
+	 */
+	share?: number;
 }
 
 /** A spell at one grade, ready for damage computations. */
@@ -86,6 +109,8 @@ export interface Spell {
 	critical: SpellDamageLine[];
 	/** A weapon hit: Puissance (armes) adds to Puissance, % dommages d'armes replaces % dommages sorts. */
 	weapon?: boolean;
+	/** DofusDB picture id (see #lib/icons.ts). */
+	iconId?: number;
 }
 
 export interface Breed {

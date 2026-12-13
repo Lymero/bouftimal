@@ -1,17 +1,132 @@
 <script lang="ts">
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
-	import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
+	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
 	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
+	import RuneMark from './RuneMark.svelte';
+	import ItemImg from './ItemImg.svelte';
+	import SlotIcon from './SlotIcon.svelte';
+	import SpellImg from './SpellImg.svelte';
+	import { canCrit, type RangeKind } from '#lib/core/damage.ts';
+	import { relevantStats, statImpacts } from '#lib/statImpact.ts';
 
-	let { build }: { build: SolvedBuild } = $props();
+	let { build, range = 'ranged' }: { build: SolvedBuild; range?: RangeKind } = $props();
 
 	const ev = $derived(build.evaluation);
-	const sorted = $derived(
-		[...build.variants].sort(
-			(a, b) => SLOT_KINDS.indexOf(a.item.slot) - SLOT_KINDS.indexOf(b.item.slot) || a.item.id - b.item.id
-		)
-	);
+
+	/**
+	 * Equipment screen: slots where players expect them. Left column: hat, cape, weapon, shield,
+	 * pet/mount. Right column: amulet, rings, belt, boots. Dofus row below.
+	 */
+	type Cell = { slot: SlotKind | 'companion'; row: number; v?: ItemVariant };
+	const LEFT: Array<[SlotKind | 'companion', number]> = [
+		['hat', 1],
+		['cape', 2],
+		['weapon', 3],
+		['shield', 4],
+		['pet', 5]
+	];
+	const RIGHT: Array<[SlotKind, number]> = [
+		['amulet', 1],
+		['ring', 2],
+		['ring', 3],
+		['belt', 4],
+		['boots', 5]
+	];
+
+	function fill(slots: Array<[SlotKind | 'companion', number]>, pool: ItemVariant[]): Cell[] {
+		return slots.map(([slot, row]) => {
+			const i = pool.findIndex((v) => v.item.slot === slot);
+			return { slot, row, v: i >= 0 ? pool.splice(i, 1)[0] : undefined };
+		});
+	}
+	const layout = $derived.by(() => {
+		const pool = [...build.variants].sort((a, b) => a.item.id - b.item.id);
+		const left = fill(LEFT, pool);
+		const right = fill(RIGHT, pool);
+		const dofus = pool.filter((v) => v.item.slot === 'dofus');
+		const extra = pool.filter((v) => v.item.slot !== 'dofus');
+		const dofusRow: Cell[] = Array.from({ length: Math.max(6, dofus.length) }, (_, i) => ({ slot: 'dofus', row: 0, v: dofus[i] }));
+		return { left, right, dofusRow, extra };
+	});
+
+	/**
+	 * Item tooltip, as in the game: anchored to the hovered slot, opening towards the middle
+	 * (left column → right, right column → left, Dofus row → above) and kept on screen.
+	 * Mouse: hover. Keyboard: focus. Touch: tap to open, tap elsewhere to close.
+	 */
+	type Side = 'left' | 'right' | 'bottom';
+	let tip = $state<{ v: ItemVariant; anchor: HTMLElement; side: Side } | null>(null);
+	let tipEl: HTMLElement | undefined = $state();
+	let tipPos = $state({ left: 0, top: 0, ready: false });
+	let lastPointer = 'mouse';
+	function show(v: ItemVariant, anchor: HTMLElement, side: Side) {
+		if (tip?.v.key !== v.key) tipPos = { left: 0, top: 0, ready: false };
+		tip = { v, anchor, side };
+	}
+	function hide(key: string) {
+		if (tip?.v.key === key) tip = null;
+	}
+	function onSlotClick(v: ItemVariant, e: MouseEvent, side: Side) {
+		if (lastPointer === 'mouse') return;
+		e.stopPropagation();
+		if (tip?.v.key === v.key) tip = null;
+		else show(v, e.currentTarget as HTMLElement, side);
+	}
+	$effect(() => {
+		if (!tip || !tipEl) return;
+		const a = tip.anchor.getBoundingClientRect();
+		const w = tipEl.offsetWidth;
+		const h = tipEl.offsetHeight;
+		const vw = document.documentElement.clientWidth;
+		const vh = window.innerHeight;
+		const gap = 10;
+		const pad = 8;
+		let left: number;
+		let top: number;
+		if (tip.side === 'bottom') {
+			left = a.left + a.width / 2 - w / 2;
+			top = a.top - gap - h;
+			if (top < pad) top = a.bottom + gap;
+		} else {
+			left = tip.side === 'left' ? a.right + gap : a.left - gap - w;
+			// Not enough room on the preferred side: try the other one.
+			if (left + w > vw - pad && tip.side === 'left') left = a.left - gap - w;
+			if (left < pad && tip.side === 'right') left = a.right + gap;
+			top = a.top;
+		}
+		left = Math.min(Math.max(pad, left), vw - pad - w);
+		top = Math.min(Math.max(pad, top), vh - pad - h);
+		tipPos = { left, top, ready: true };
+	});
+	function closeOnOutside() {
+		if (lastPointer !== 'mouse') tip = null;
+	}
+
+	/** Stats this build cares about (damage and targets), and what more of each would add. */
+	const relevant = $derived(relevantStats(ev, range));
+	const impacts = $derived(statImpacts(ev, range));
+	const dimOthers = $derived(relevant.size > 0);
+	function impactText(k: StatKey): string | undefined {
+		const m = impacts.get(k);
+		if (!m) return undefined;
+		const pct = (m.share * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+		return t.statImpact(m.step, statLabels[k], fmt(m.gain), pct);
+	}
+	const targetOf = (k: StatKey) => ev.targets.find((tg) => tg.stat === k);
+	const opSign = (op: string) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
+	const pillTargets = $derived(ev.targets.filter((tg) => !TILE_STATS.includes(tg.stat)));
+
+	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
+	const tiles = $derived(TILE_STATS.map((k) => [k, ev.total[k] ?? 0] as const));
+	const groups = $derived.by(() => {
+		const shown = new Set<StatKey>([...TILE_STATS, ...STAT_GROUPS.flatMap((g) => g.keys)]);
+		const all = [...STAT_GROUPS, { label: 'Divers', keys: STAT_KEYS.filter((k) => !shown.has(k)) }];
+		return all
+			.map((g) => ({ label: g.label, rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const) }))
+			.filter((g) => g.rows.length);
+	});
 
 	function runeText(v: ItemVariant): string | null {
 		if (!v.rune) return null;
@@ -26,262 +141,765 @@
 	const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR');
 	const fmtSigned = (n: number) => (n > 0 ? '+' : '') + fmt(n);
 	const unmet = $derived(new Set(ev.unmetConditions));
+	const slotName = (s: SlotKind | 'companion') => (s === 'companion' ? 'Compagnon' : slotLabels[s]);
 </script>
 
-<div class="build">
-	{#if ev.damage}
-		{@const dmg = ev.damage}
-		<section class="damage">
-			{#each dmg.spells as d, i (i)}
-				<h3>{t.damage} · {tr(d.spell.name)}{d.casts > 1 ? ` × ${d.casts}` : ''}</h3>
-				<div class="dmg-grid">
-					<div>
-						<span class="label">{t.normalHit}</span>
-						<strong>{fmt(d.result.normal.min)} – {fmt(d.result.normal.max)}</strong>
-					</div>
-					<div>
-						<span class="label">{t.criticalHit}</span>
-						<strong>{fmt(d.result.critical.min)} – {fmt(d.result.critical.max)}</strong>
-					</div>
-					<div>
-						<span class="label">{t.critChance}</span>
-						<strong>{Math.round(d.result.critChance * 100)} %</strong>
-					</div>
-					<div>
-						<span class="label">{t.expected}{d.casts > 1 ? ` (× ${d.casts})` : ''}</span>
-						<strong class:accent={dmg.spells.length === 1}>{fmt(d.result.expected * d.casts)}</strong>
-					</div>
-				</div>
-			{/each}
-			{#if dmg.spells.length > 1}
-				<div class="combo-total">
-					<span class="label">{t.comboTotal}</span>
-					<strong class="accent">{fmt(dmg.expected)}</strong>
-				</div>
-			{/if}
-		</section>
-	{/if}
+{#snippet check(ok: boolean)}
+	<svg class="chk" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+		{#if ok}<path d="M3.5 8.5l3 3 6-7" />{:else}<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />{/if}
+	</svg>
+{/snippet}
 
-	{#if ev.targets.length}
-		<section>
-			<h3>{t.targets}</h3>
-			<ul class="targets">
-				{#each ev.targets as tg, i (i)}
-					<li class:ok={tg.met} class:ko={!tg.met}>
-						<span>{tg.met ? '✓' : '✗'} {statLabels[tg.stat]} {tg.op === '>=' ? '≥' : tg.op === '<=' ? '≤' : '='} {tg.value}</span>
-						<span>
-							{fmt(tg.actual)}
-							{#if !tg.met}
-								<small>
-									({tg.actual < tg.value ? `${t.missing} ${fmt(tg.value - tg.actual)}` : `${fmt(tg.actual - tg.value)} ${t.excess}`})
-								</small>
-							{/if}
-						</span>
-					</li>
-				{/each}
+{#snippet slotCell(c: Cell, side: 'left' | 'right' | 'bottom')}
+	<li class="cell {side}" style:grid-row={side === 'bottom' ? undefined : c.row}>
+		{#if c.v}
+			{@const v = c.v}
+			<button
+				type="button"
+				class="slot"
+				class:on={tip?.v.key === v.key}
+				class:unmet={unmet.has(v.item.id)}
+				aria-label="{slotName(c.slot)} : {tr(v.item.name)}"
+				aria-describedby={tip?.v.key === v.key ? 'item-tip' : undefined}
+				onpointerdown={(e) => (lastPointer = e.pointerType)}
+				onpointerenter={(e) => e.pointerType === 'mouse' && show(v, e.currentTarget, side)}
+				onpointerleave={(e) => e.pointerType === 'mouse' && hide(v.key)}
+				onfocus={(e) => lastPointer === 'mouse' && show(v, e.currentTarget, side)}
+				onblur={() => lastPointer === 'mouse' && hide(v.key)}
+				onclick={(e) => onSlotClick(v, e, side)}
+			>
+				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
+				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
+			</button>
+			<span class="cap">
+				<span class="cap-name" title={tr(v.item.name)}>{tr(v.item.name)}</span>
+				{#if side !== 'bottom'}<span class="cap-lvl">{v.item.level}</span>{/if}
+			</span>
+		{:else}
+			<span class="slot empty" title={slotName(c.slot)}><SlotIcon slot={c.slot} size={side === 'bottom' ? 24 : 26} /></span>
+			{#if side !== 'bottom'}<span class="cap muted">{slotName(c.slot)}</span>{/if}
+		{/if}
+	</li>
+{/snippet}
+
+<div class="layout">
+	<section class="equip">
+		<div class="doll">
+			<ul class="side side-left">
+				{#each layout.left as c, i (i)}{@render slotCell(c, 'left')}{/each}
 			</ul>
-		</section>
-	{/if}
 
-	<section>
-		<h3>{t.items}</h3>
-		<ul class="items">
-			{#each sorted as v, i (v.key + i)}
-				<li class:unmet={unmet.has(v.item.id)}>
-					<div class="item-head">
-						<span class="slot">{slotLabels[v.item.slot]}</span>
-						<span class="name">{tr(v.item.name)}</span>
-						<span class="lvl">niv. {v.item.level}</span>
-					</div>
-					{#if runeText(v)}
-						<div class="rune">🐉 {runeText(v)}</div>
-					{/if}
-					{#if v.exo}
-						<div class="rune exo">✨ {t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
-					{/if}
-					<div class="item-stats">
-						{#each statList(v.stats) as [k, val] (k)}
-							<span class:neg={val < 0}>{fmtSigned(val)} {statLabels[k]}</span>
-						{/each}
-					</div>
-					{#if unmet.has(v.item.id)}
-						<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-	</section>
-
-	{#if ev.setCounts.length}
-		<section>
-			<h3>{t.sets}</h3>
-			<ul class="sets">
-				{#each ev.setCounts as s (s.set.id)}
-					<li>
-						<strong>{tr(s.set.name)}</strong> ({s.count}/{s.set.items.length})
-						<div class="item-stats">
-							{#each statList(s.bonus) as [k, val] (k)}
-								<span class:neg={val < 0}>{fmtSigned(val)} {statLabels[k]}</span>
+			<div class="center">
+				{#if ev.damage}
+					{@const dmg = ev.damage}
+					{@const single = dmg.spells.length === 1}
+					<div class="hero">
+						<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
+						<strong class="big">{fmt(dmg.expected)}</strong>
+						<div class="spells">
+							{#each dmg.spells as d, i (i)}
+								<div class="srow">
+									<span class="sname"><SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
+									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
+									<span class="sdetail">
+										<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
+										{#if canCrit(d.spell)}
+											<span title={t.criticalHit} class="crit">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+											<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
+										{:else}
+											<span>{t.noCrit}</span>
+										{/if}
+									</span>
+								</div>
 							{/each}
 						</div>
-					</li>
-				{/each}
-			</ul>
-		</section>
-	{/if}
+					</div>
+				{:else}
+					<div class="hero plain"><RuneMark size={72} /></div>
+				{/if}
 
-	{#if Object.keys(ev.allocation).length}
-		<section>
-			<h3>{t.allocation} ({ev.pointsUsed}/{ev.pointsAvailable})</h3>
-			<div class="item-stats">
-				{#each statList(ev.allocation) as [k, val] (k)}
-					<span>{fmt(val)} {statLabels[k]}</span>
-				{/each}
+				{#if pillTargets.length}
+					<ul class="targets">
+						{#each pillTargets as tg, i (i)}
+							<li class:ok={tg.met} class:ko={!tg.met}>
+								{@render check(tg.met)}
+								<span class="tname">{statLabels[tg.stat]} {opSign(tg.op)} {fmt(tg.value)}</span>
+								{#if !tg.met}<small>{fmt(tg.actual)}</small>{/if}
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</div>
-		</section>
-	{/if}
 
-	<section>
-		<h3>{t.totals}</h3>
-		<div class="totals">
-			{#each statList(ev.total) as [k, val] (k)}
-				<div class:neg={val < 0}><span>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
+			<ul class="side side-right">
+				{#each layout.right as c, i (i)}{@render slotCell(c, 'right')}{/each}
+			</ul>
+		</div>
+
+		<ul class="dofus-row">
+			{#each layout.dofusRow as c, i (i)}{@render slotCell(c, 'bottom')}{/each}
+			{#each layout.extra as v (v.key)}{@render slotCell({ slot: v.item.slot, row: 0, v }, 'bottom')}{/each}
+		</ul>
+
+	</section>
+
+	<aside class="stats">
+		<div class="keys">
+			{#each tiles as [k, val] (k)}
+				{@const tg = targetOf(k)}
+				<div
+					class="key"
+					class:neg={val < 0}
+					class:miss={tg && !tg.met}
+					data-impact={impactText(k)}
+				>
+					<strong>{fmt(val)}</strong>
+					<span>{statLabels[k]}</span>
+					{#if tg}
+						<em class="goal" class:ok={tg.met} class:ko={!tg.met} title="{statLabels[k]} {opSign(tg.op)} {tg.value}"
+							>{@render check(tg.met)}{opSign(tg.op)} {fmt(tg.value)}</em
+						>
+					{/if}
+				</div>
 			{/each}
 		</div>
-	</section>
+
+		{#each groups as g (g.label)}
+			<section class="group">
+				<h4>{g.label}</h4>
+				<div class="rows">
+					{#each g.rows as [k, val] (k)}
+						<div
+							class:neg={val < 0}
+							class:hot={relevant.has(k)}
+							class:dim={dimOthers && !relevant.has(k)}
+							data-impact={impactText(k)}
+								>
+							<span>{statLabels[k]}</span><strong>{fmt(val)}</strong>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/each}
+
+		{#if Object.keys(ev.allocation).length}
+			<section class="group">
+				<h4>{t.allocation} <span class="count">{ev.pointsUsed}/{ev.pointsAvailable}</span></h4>
+				<div class="rows">
+					{#each statList(ev.allocation) as [k, val] (k)}
+						<div><span>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		{#if ev.setCounts.length}
+			<details>
+				<summary>{t.sets} <span class="count">{ev.setCounts.length}</span></summary>
+				<ul class="sets">
+					{#each ev.setCounts as s (s.set.id)}
+						<li>
+							<div class="set-name"><strong>{tr(s.set.name)}</strong> <span class="count">{s.count}/{s.set.items.length}</span></div>
+							<div class="item-stats">
+								{#each statList(s.bonus) as [k, val] (k)}
+									<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
+								{/each}
+							</div>
+						</li>
+					{/each}
+				</ul>
+			</details>
+		{/if}
+	</aside>
 </div>
 
+<svelte:window
+	onpointerdown={(e) => (lastPointer = e.pointerType)}
+	onclick={closeOnOutside}
+	onscroll={() => (tip = null)}
+	onresize={() => (tip = null)}
+	onkeydown={(e) => e.key === 'Escape' && (tip = null)}
+/>
+
+{#if tip}
+	{@const v = tip.v}
+	<div
+		id="item-tip"
+		role="tooltip"
+		class="tip"
+		class:unmet={unmet.has(v.item.id)}
+		style:left="{tipPos.left}px"
+		style:top="{tipPos.top}px"
+		style:visibility={tipPos.ready ? 'visible' : 'hidden'}
+		bind:this={tipEl}
+	>
+		<div class="tip-head">
+			<span class="slot small"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={34} /></span>
+			<div>
+				<div class="name">{tr(v.item.name)}</div>
+				<div class="sub">{slotLabels[v.item.slot]} · niv. {v.item.level}</div>
+			</div>
+		</div>
+		{#if runeText(v)}<div class="rune">{runeText(v)}</div>{/if}
+		{#if v.exo}<div class="rune">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
+		<ul class="tip-stats">
+			{#each statList(v.stats) as [k, val] (k)}
+				<li class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</li>
+			{/each}
+		</ul>
+		{#if v.item.others?.length}
+			<ul class="tip-others" aria-label={t.otherEffects}>
+				{#each v.item.others as o, i (i)}
+					<li>{tr(o)}</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if unmet.has(v.item.id)}
+			<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
+		{/if}
+	</div>
+{/if}
+
 <style>
-	.build section {
-		margin-bottom: 1.2rem;
-	}
-	h3 {
-		font-size: 0.95rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--muted);
-		margin: 0 0 0.5rem;
-	}
-	.dmg-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-		gap: 8px;
-	}
-	.dmg-grid > div {
-		background: var(--chip);
-		border-radius: 8px;
-		padding: 8px 10px;
-		display: flex;
-		flex-direction: column;
-	}
-	.label {
-		font-size: 0.8rem;
-		color: var(--muted);
-	}
-	.accent {
-		color: var(--accent);
-		font-size: 1.3rem;
-	}
 	ul {
 		list-style: none;
 		padding: 0;
 		margin: 0;
 	}
-	.targets li {
-		display: flex;
-		justify-content: space-between;
-		padding: 3px 0;
-		border-bottom: 1px dashed var(--border);
+	b {
+		font-weight: 700;
 	}
-	.ok {
+	.layout {
+		display: grid;
+		grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr);
+		gap: 14px;
+		align-items: start;
+	}
+
+	/* The equipment screen */
+	.equip {
+		padding: 16px;
+		border-radius: 14px;
+		border: 1px solid var(--border);
+		background: var(--panel-2);
+	}
+	.doll {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(220px, 1.25fr) minmax(0, 1fr);
+		gap: 0 14px;
+	}
+	.side {
+		display: grid;
+		grid-template-rows: repeat(5, 64px);
+		gap: 6px;
+		min-width: 0;
+	}
+	.cell {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		min-width: 0;
+	}
+	.cell.right {
+		flex-direction: row-reverse;
+		text-align: right;
+	}
+	.cell.right .cap {
+		align-items: flex-end;
+	}
+	.center {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 12px;
+	}
+
+	/* A slot: square, recessed, with the line glyph. */
+	.slot {
+		position: relative;
+		flex: none;
+		width: 60px;
+		height: 60px;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border-radius: 12px;
+		color: #d9d6cf;
+		background: radial-gradient(circle at 50% 30%, #2b2b29, #121211 75%);
+		border: 1px solid var(--line);
+		box-shadow:
+			inset 0 0 0 1px rgb(0 0 0 / 0.5),
+			inset 0 -6px 12px rgb(0 0 0 / 0.35);
+	}
+	.slot :global(img) {
+		width: 78%;
+		height: 78%;
+	}
+	button.slot:hover {
+		filter: none;
+		border-color: #6a6862;
+		background: radial-gradient(circle at 50% 30%, #2b2b29, #121211 75%);
+	}
+	.slot.on {
+		border-color: var(--accent);
+		box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.5);
+	}
+	.slot.unmet {
+		border-color: var(--ko);
+	}
+	.slot.empty {
+		color: var(--muted);
+		opacity: 0.4;
+		background: transparent;
+		border-style: dashed;
+		box-shadow: none;
+	}
+	.slot.small {
+		width: 40px;
+		height: 40px;
+		border-radius: 9px;
+	}
+	/* Dracorune or exo on the item: a small sand diamond in the corner. */
+	.mark {
+		position: absolute;
+		top: 5px;
+		right: 5px;
+		width: 8px;
+		height: 8px;
+		background: var(--sand);
+		transform: rotate(45deg);
+	}
+	.cap {
+		display: flex;
+		flex-direction: column;
+		min-width: 0;
+		font-size: 0.82rem;
+		line-height: 1.2;
+	}
+	.cap-name {
+		font-weight: 700;
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.cap-lvl {
+		font-size: 0.72rem;
+		color: var(--muted);
+	}
+	.cap-lvl::before {
+		content: 'niv. ';
+	}
+	.cap.muted {
+		font-size: 0.75rem;
+	}
+
+	.dofus-row {
+		display: grid;
+		grid-template-columns: repeat(6, minmax(0, 1fr));
+		gap: 8px;
+		margin-top: 14px;
+		padding-top: 14px;
+		border-top: 1px solid var(--border);
+	}
+	.cell.bottom {
+		flex-direction: column;
+		gap: 5px;
+		text-align: center;
+	}
+	.cell.bottom .slot {
+		width: 52px;
+		height: 52px;
+	}
+	.cell.bottom .cap {
+		font-size: 0.74rem;
+		align-items: center;
+		max-width: 100%;
+	}
+	.cell.bottom .cap-name {
+		display: block;
+		max-width: 100%;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* Damage summary in the middle, where the character stands in the game. */
+	.hero {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		padding: 16px 14px 10px;
+		border-radius: 12px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+	}
+	.hero.plain {
+		padding: 40px 14px;
+		opacity: 0.6;
+	}
+	.label {
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+	.big {
+		font-family: var(--display);
+		font-size: 3rem;
+		line-height: 1;
+		font-weight: 600;
+		color: var(--text);
+		margin: 6px 0 10px;
+	}
+	.spells {
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		border-top: 1px solid var(--border);
+	}
+	.srow {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0 10px;
+		padding: 6px 2px;
+		border-bottom: 1px solid var(--border);
+		text-align: left;
+	}
+	.srow:last-child {
+		border-bottom: none;
+	}
+	.sname {
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		font-weight: 600;
+		font-size: 0.88rem;
+	}
+	.sname em {
+		color: var(--muted);
+		font-style: normal;
+		font-weight: 400;
+	}
+	.savg {
+		font-weight: 700;
+		text-align: right;
+	}
+	.sdetail {
+		grid-column: 1 / -1;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 10px;
+		font-size: 0.74rem;
+		color: var(--muted);
+	}
+	.sdetail .crit {
+		color: var(--text);
+	}
+	.targets {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px;
+	}
+	.targets li {
+		display: inline-flex;
+		align-items: center;
+		gap: 7px;
+		padding: 3px 10px;
+		border-radius: 999px;
+		background: var(--panel);
+		border: 1px solid var(--border);
+		font-size: 0.82rem;
+	}
+	.tname {
+		color: var(--text);
+	}
+	.ok .chk {
 		color: var(--ok);
 	}
-	.ko {
+	.ko .chk {
 		color: var(--ko);
 	}
-	.items li {
-		padding: 8px 0;
-		border-bottom: 1px solid var(--border);
+	.chk {
+		flex: none;
 	}
-	.items li.unmet {
-		background: color-mix(in srgb, var(--ko) 10%, transparent);
+	.ko small {
+		color: var(--ko);
 	}
-	.item-head {
+
+	/* Tooltip of the hovered / tapped item, next to its slot */
+	.tip {
+		position: fixed;
+		z-index: 50;
+		width: max-content;
+		max-width: min(300px, calc(100vw - 16px));
+		padding: 12px 14px 12px;
+		border-radius: 12px;
+		background: #1f1f1d;
+		border: 1px solid var(--line);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+		pointer-events: none;
+	}
+	.tip.unmet {
+		border-color: var(--ko);
+	}
+	.tip-head {
 		display: flex;
-		gap: 8px;
-		align-items: baseline;
-	}
-	.slot {
-		font-size: 0.75rem;
-		color: var(--muted);
-		min-width: 120px;
+		align-items: center;
+		gap: 10px;
 	}
 	.name {
+		font-family: var(--display);
 		font-weight: 600;
-		flex: 1;
+		font-size: 1.05rem;
+		line-height: 1.2;
 	}
-	.lvl {
-		font-size: 0.8rem;
+	.sub {
+		font-size: 0.75rem;
 		color: var(--muted);
 	}
-	.combo-total {
-		display: flex;
-		justify-content: space-between;
-		align-items: baseline;
-		margin-top: 0.6rem;
-		padding-top: 0.5rem;
-		border-top: 1px solid var(--border, #333);
-		font-size: 1.1rem;
-	}
-	.damage h3 + .dmg-grid {
-		margin-bottom: 0.6rem;
-	}
 	.rune {
-		margin: 4px 0 0 128px;
-		font-size: 0.85rem;
-		color: var(--accent);
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		margin-top: 8px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		color: var(--muted);
+	}
+	.rune::before {
+		content: '';
+		flex: none;
+		width: 7px;
+		height: 7px;
+		background: var(--sand);
+		transform: translateY(-1px) rotate(45deg);
 	}
 	.item-stats {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 12px;
-		font-size: 0.82rem;
-		margin-top: 4px;
-	}
-	.items .item-stats {
-		margin-left: 128px;
-	}
-	.neg {
-		color: var(--ko);
+		gap: 2px 12px;
+		font-size: 0.85rem;
+		margin-top: 8px;
 	}
 	.warn {
 		color: var(--ko);
 		font-size: 0.8rem;
-		margin-left: 128px;
+		margin-top: 6px;
 	}
-	.sets li {
-		margin-bottom: 6px;
+
+	/* Stat totals, on the side */
+	.stats {
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+		padding: 14px 16px 16px;
+		border-radius: 14px;
+		border: 1px solid var(--border);
+		background: var(--panel-2);
 	}
-	.totals {
+	.keys {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		gap: 2px 16px;
-		font-size: 0.88rem;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: 6px;
 	}
-	.totals div {
+	.key {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 7px 4px;
+		background: var(--panel-2);
+		border-radius: 8px;
+		border: 1px solid var(--border);
+	}
+	.key strong {
+		font-family: var(--display);
+		font-size: 1.2rem;
+		font-weight: 600;
+	}
+	.key span {
+		font-size: 0.7rem;
+		color: var(--muted);
+	}
+	.key {
+		position: relative;
+	}
+	.key.miss {
+		border-color: var(--ko);
+	}
+	.goal {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		margin-top: 2px;
+		font-style: normal;
+		font-size: 0.68rem;
+		font-weight: 700;
+	}
+	.goal.ok {
+		color: var(--ok);
+	}
+	.goal.ko {
+		color: var(--ko);
+	}
+	/* Stats the build doesn't use step back; the ones it uses stand out. */
+	.dim {
+		opacity: 0.45;
+	}
+	.rows div.hot span {
+		color: var(--text);
+		font-weight: 700;
+	}
+	/* What a few more points would add to the combo: shown on hover or focus. */
+	[data-impact] {
+		position: relative;
+		cursor: help;
+	}
+	[data-impact]:hover::after {
+		content: attr(data-impact);
+		position: absolute;
+		z-index: 20;
+		right: 0;
+		bottom: calc(100% + 6px);
+		width: max-content;
+		max-width: 260px;
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: #1f1f1d;
+		border: 1px solid var(--line);
+		box-shadow: 0 8px 20px rgb(0 0 0 / 0.5);
+		color: var(--text);
+		font-size: 0.78rem;
+		font-weight: 600;
+		white-space: normal;
+		text-align: left;
+		pointer-events: none;
+	}
+	.group h4 {
+		margin: 0 0 4px;
+		font-size: 0.7rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+	.rows {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0 16px;
+		font-size: 0.85rem;
+	}
+	.rows div {
 		display: flex;
 		justify-content: space-between;
-		border-bottom: 1px dotted var(--border);
-		padding: 2px 0;
+		gap: 8px;
+		padding: 3px 0;
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
 	}
-	@media (max-width: 700px) {
-		.rune,
-		.items .item-stats,
-		.warn {
-			margin-left: 0;
+	.rows span {
+		color: var(--muted);
+	}
+	details {
+		border-top: 1px solid var(--border);
+		padding-top: 8px;
+	}
+	summary {
+		cursor: pointer;
+		font-weight: 700;
+		font-size: 0.9rem;
+	}
+	summary::marker {
+		color: var(--muted);
+	}
+	.count {
+		font-size: 0.72rem;
+		font-weight: 600;
+		color: var(--muted);
+		background: var(--chip);
+		border-radius: 4px;
+		padding: 0 6px;
+		margin-left: 4px;
+		text-transform: none;
+		letter-spacing: 0;
+	}
+	.sets {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		padding-top: 8px;
+	}
+	.sets li {
+		padding: 2px 0 2px 10px;
+		border-left: 2px solid var(--border);
+	}
+	.set-name {
+		font-size: 0.88rem;
+	}
+	.tip-stats {
+		list-style: none;
+		margin: 10px 0 0;
+		padding: 10px 0 0;
+		border-top: 1px solid var(--border);
+		display: grid;
+		gap: 3px;
+		font-size: 0.86rem;
+	}
+	.tip-others {
+		margin-top: 8px;
+		padding-top: 7px;
+		border-top: 1px solid var(--border);
+		display: grid;
+		gap: 3px;
+		font-size: 0.78rem;
+		color: var(--warn);
+	}
+	.tip .warn {
+		margin-top: 8px;
+		font-size: 0.78rem;
+	}
+	.sets .item-stats {
+		margin-top: 2px;
+		font-size: 0.8rem;
+	}
+
+	@media (max-width: 1100px) {
+		.layout {
+			grid-template-columns: minmax(0, 1fr);
+		}
+	}
+	/* Phones: summary on top, then the two slot columns side by side. */
+	@media (max-width: 640px) {
+		.equip {
+			padding: 12px;
+		}
+		.doll {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+			gap: 12px 10px;
+		}
+		.center {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		.side {
+			grid-template-rows: repeat(5, 54px);
+			gap: 4px;
 		}
 		.slot {
-			min-width: 0;
+			width: 50px;
+			height: 50px;
+		}
+		.cell {
+			gap: 8px;
+		}
+		.cap {
+			font-size: 0.76rem;
+		}
+		.dofus-row {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
+			gap: 10px 8px;
 		}
 	}
 </style>

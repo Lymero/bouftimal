@@ -1,11 +1,70 @@
 import { describe, expect, it } from 'vitest';
 import { allocationCost, derivedStats, nakedStats, statPoints, valueForPoints } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
-import { critAt, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
+import { comboDamageStats, critAt, elementOf, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
 import { evaluateBuild } from './evaluate';
 import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
 import type { StatVec } from './stats';
+
+describe('best / worst element', () => {
+	const line = { element: 'earth' as const, min: 10, max: 10, kind: 'damage' as const, pick: 'best' as const };
+	it("uses the build's highest (lowest) characteristic", () => {
+		const stats: StatVec = { strength: 100, intelligence: 300, chance: 50, agility: 200, fireDamage: 7 };
+		expect(elementOf(line, stats)).toBe('fire');
+		expect(elementOf({ ...line, pick: 'worst' }, stats)).toBe('water');
+		// fire: floor(10 * (100 + 300) / 100 + 7) = 47
+		expect(lineHit(line, 10, stats, false, { range: 'ranged' })).toBe(47);
+	});
+});
+
+describe('life-based damage', () => {
+	it('is a % of base life + Vitalité, with no other bonus', () => {
+		const line = { element: 'neutral' as const, min: 15, max: 15, kind: 'hp' as const };
+		const stats: StatVec = { vitality: 2950, strength: 500, damage: 100 };
+		// 15 % of (1050 + 2950) = 600
+		expect(lineHit(line, 15, stats, false, { range: 'ranged', level: 200 })).toBe(600);
+		const sp = { ...airSpell, critChance: 0, normal: [line], critical: [] };
+		expect(evalLinear(expectedDamageLinear(sp, 0), stats)).toBeCloseTo(600);
+		expect(comboDamageStats([{ spell: sp, casts: 1 }], 'ranged')).toContain('vitality');
+	});
+});
+
+describe('poisons', () => {
+	const poison = {
+		...airSpell,
+		critChance: 0,
+		normal: [{ element: 'air' as const, min: 20, max: 20, kind: 'poison' as const, turns: 3 }],
+		critical: []
+	};
+	it('count every turn, scaled by characteristic and Puissance only', () => {
+		const stats: StatVec = { agility: 100, power: 50, damage: 30, airDamage: 20, spellDmgPct: 15, critDamage: 40 };
+		// tick = floor(20 * (100 + 100 + 50) / 100) = 50, over 3 turns
+		expect(spellDamage(poison, stats, { range: 'ranged' }).expected).toBe(150);
+		const lin = expectedDamageLinear(poison, 0);
+		expect(evalLinear(lin, stats)).toBeCloseTo(150);
+		const st = comboDamageStats([{ spell: poison, casts: 1 }], 'ranged');
+		expect(st).toContain('agility');
+		expect(st).not.toContain('airDamage');
+	});
+});
+
+describe('spells that cannot crit', () => {
+	const noCrit = { ...airSpell, critChance: 0 };
+	const noCritLine = { ...airSpell, critical: [] };
+	it('never use crit chance, crit damage or the crit modes', () => {
+		const stats: StatVec = { crit: 50, critDamage: 100, agility: 100 };
+		for (const sp of [noCrit, noCritLine]) {
+			const r = spellDamage(sp, stats, { range: 'ranged' });
+			expect(r.critChance).toBe(0);
+			expect(r.expected).toBe(r.normal.avg);
+			expect(critAt(sp, { critMin: 0, fixed: 1 })).toBe(0);
+			const stat = comboDamageStats([{ spell: sp, casts: 1 }], 'ranged');
+			expect(stat).not.toContain('crit');
+			expect(stat).not.toContain('critDamage');
+		}
+	});
+});
 
 describe('damage formula', () => {
 	const line = { element: 'air' as const, min: 20, max: 24, kind: 'damage' as const };

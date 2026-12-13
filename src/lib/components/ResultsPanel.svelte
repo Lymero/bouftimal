@@ -4,6 +4,10 @@
 	import type { RollMode } from '#lib/core/types.ts';
 	import { statLabels, t } from '#lib/i18n/index.ts';
 	import BuildView from './BuildView.svelte';
+	import CompareView from './CompareView.svelte';
+	import type { RangeKind } from '#lib/core/damage.ts';
+	import RuneMark from './RuneMark.svelte';
+	import Hint from './Hint.svelte';
 
 	let {
 		result,
@@ -17,7 +21,8 @@
 		onExport,
 		level,
 		rollMode,
-		scrolls
+		scrolls,
+		range
 	}: {
 		/** Final result, or the best build so far while solving. */
 		result: SolveResult | null;
@@ -34,9 +39,11 @@
 		level: number;
 		rollMode: RollMode;
 		scrolls: boolean;
+		range: RangeKind;
 	} = $props();
 
 	let active = $state(0);
+	let comparing = $state(false);
 	let exported = $state(false);
 	const missing = $derived(result?.builds[active] ? dofusbookMissing(result.builds[active], rollMode) : []);
 	let panel: HTMLElement | undefined = $state();
@@ -45,7 +52,8 @@
 	$effect(() => {
 		if (solving) {
 			active = 0;
-			if (panel && window.matchMedia('(max-width: 900px)').matches) panel.scrollIntoView({ behavior: 'smooth' });
+			comparing = false;
+			if (panel && window.matchMedia('(max-width: 900px)').matches) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		}
 	});
 	$effect(() => {
@@ -63,7 +71,13 @@
 </script>
 
 <section class="panel results" bind:this={panel} aria-busy={solving}>
-	<h2>{t.results}</h2>
+	<div class="top">
+		<h2 class="window-title">{t.results}</h2>
+		{#if result && !solving}
+			<small class="muted info">{t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms)}</small>
+		{/if}
+	</div>
+
 	{#if solving}
 		<div class="progress" role="status">
 			<div class="bar" style:width="{pct}%"></div>
@@ -74,7 +88,7 @@
 		</div>
 		{#if result}
 			<div class="live">
-				<span class="muted">{t.liveBest}</span>
+				<span class="muted"><span class="pulse"></span>{t.liveBest}</span>
 				<button type="button" onclick={onStop}>{t.stopKeep}</button>
 			</div>
 		{/if}
@@ -83,75 +97,92 @@
 	{#if error}
 		<div class="status bad">{error}</div>
 	{:else if !result}
-		{#if !solving}<p class="muted">{t.noResults}</p>{/if}
+		{#if !solving}
+			<div class="empty">
+				<RuneMark size={56} />
+				<p>{t.noResults}</p>
+			</div>
+		{/if}
 	{:else}
 		{#if !solving}
-			<div class="status" class:ok={result.status === 'optimal'} class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
-				{result.status === 'optimal' ? t.statusOptimal : result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
+			<div class="statuses">
+				<div class="status" class:ok={result.status === 'optimal'} class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
+					{result.status === 'optimal' ? t.statusOptimal : result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
+				</div>
+				{#if stopped}
+					<div class="status warn">{t.stoppedEarly}</div>
+				{:else if result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7}
+					<div class="status warn">{t.timeLimited}</div>
+				{/if}
 			</div>
-			{#if stopped}
-				<div class="status warn">{t.stoppedEarly}</div>
-			{:else if result.info.timeLimited}
-				<div class="status warn">{t.timeLimited}</div>
-			{/if}
-			<small class="muted">{t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms)}</small>
 		{/if}
 		{#if result.builds.length > 1}
 			<div class="tabs" role="tablist">
 				{#each result.builds as b, i (i)}
-					<button type="button" role="tab" aria-selected={i === active} class:active={i === active} onclick={() => (active = i)}>
-						{t.build} {i + 1}
-						<small>{Math.round(b.score).toLocaleString('fr-FR')}</small>
+					<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
+						<span>{t.build} {i + 1}</span>
+						<strong>{Math.round(b.score).toLocaleString('fr-FR')}</strong>
 					</button>
 				{/each}
+				{#if !solving}
+					<button type="button" role="tab" aria-selected={comparing} class:active={comparing} class="cmp-tab" onclick={() => (comparing = true)}>
+						<span>{t.compare}</span>
+					</button>
+				{/if}
 			</div>
 		{/if}
-		{#if result.builds[active]}
+		{#if comparing && !solving && result.builds.length > 1}
+			<CompareView builds={result.builds} {range} onPick={(i) => ((active = i), (comparing = false))} />
+		{:else if result.builds[active]}
 			{#if !solving}
 				<div class="export">
-					<a class="button primary" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
-						>{t.openDofusbook}</a
+					<a class="btn" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
+						>{t.openDofusbook} ↗</a
 					>
 					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
-					<small class="muted"
-						>{t.exportHelp}{#if missing.length}
-							{' '}{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}{/if}</small
-					>
+					<Hint text={t.hintExport} align="start" />
 				</div>
+				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
-				<BuildView build={result.builds[active]} />
+				<BuildView build={result.builds[active]} {range} />
 			</div>
 		{/if}
 	{/if}
 </section>
 
 <style>
-	.results h2 {
-		margin-top: 0;
+	/* Title row, like the settings windows. */
+	.top {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin: -3px 0 14px;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--border);
 	}
-	/* Two columns: results stay in view while scrolling the long form. */
-	@media (min-width: 901px) {
-		.results {
-			position: sticky;
-			top: 8px;
-			max-height: calc(100vh - 16px);
-			overflow-y: auto;
-			box-sizing: border-box;
-		}
+	h2 {
+		margin: 0;
+		font-size: 1.2rem;
+	}
+	.info {
+		font-size: 0.75rem;
 	}
 	.progress {
 		position: relative;
 		overflow: hidden;
 		border-radius: 8px;
-		background: var(--chip);
+		background: var(--panel-2);
 		border: 1px solid var(--border);
-		margin-bottom: 8px;
+		margin-bottom: 10px;
 	}
 	.bar {
 		position: absolute;
-		inset: 0 auto 0 0;
-		background: color-mix(in srgb, var(--accent) 22%, transparent);
+		inset: auto auto 0 0;
+		height: 3px;
+		background: var(--accent);
 		transition: width 0.4s linear;
 	}
 	.progress-text {
@@ -159,68 +190,134 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 8px 12px;
+		padding: 10px 12px 12px;
 	}
 	.live {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		gap: 12px;
-		margin-bottom: 10px;
-		font-size: 0.9rem;
+		margin-bottom: 14px;
+		font-size: 0.88rem;
 	}
-	.dim {
-		opacity: 0.85;
+	.pulse {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--accent);
+		margin-right: 8px;
+		animation: pulse 1.2s ease-in-out infinite;
 	}
-	.status {
-		padding: 8px 12px;
-		border-radius: 8px;
-		margin-bottom: 6px;
+	@keyframes pulse {
+		50% {
+			opacity: 0.25;
+		}
 	}
-	.status.ok {
-		background: color-mix(in srgb, var(--ok) 18%, transparent);
+	/* Provisional build while searching: dim the build, not its (fixed) item tooltip. */
+	.dim :global(.layout) {
+		opacity: 0.8;
 	}
-	.status.warn {
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-	}
-	.status.bad {
-		background: color-mix(in srgb, var(--ko) 18%, transparent);
-	}
-	.tabs {
-		display: flex;
-		gap: 6px;
-		margin: 10px 0 14px;
-		flex-wrap: wrap;
-	}
-	.tabs button {
+	.empty {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		gap: 10px;
+		padding: 48px 16px;
+		color: var(--muted);
+		text-align: center;
+	}
+	.empty :global(svg) {
+		opacity: 0.35;
+		filter: grayscale(0.4);
+	}
+	.empty p {
+		margin: 0;
+	}
+	.statuses {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-bottom: 12px;
+	}
+	/* Status: a plain line; only the small icon carries the meaning. */
+	.status {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		font-size: 0.88rem;
+		color: var(--text);
+	}
+	.status::before {
+		font-weight: 800;
+		width: 1em;
+		text-align: center;
+	}
+	.status.ok::before {
+		content: '✓';
+		color: var(--ok);
+	}
+	.status.warn::before {
+		content: '!';
+		color: var(--warn);
+	}
+	.status.bad::before {
+		content: '✗';
+		color: var(--ko);
+	}
+	/* Build picker: plain text, the chosen one in full white. */
+	.tabs .cmp-tab {
+		margin-left: auto;
+	}
+	.tabs {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px 22px;
+		margin: 2px 0 14px;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--border);
+	}
+	.tabs button {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		padding: 2px 0;
+		font-size: 0.9rem;
+	}
+	.tabs button:hover {
+		background: transparent;
+		color: var(--text);
+	}
+	.tabs strong {
+		font-weight: 700;
 	}
 	.tabs button.active {
-		border-color: var(--accent);
-		color: var(--accent);
+		color: var(--text);
+	}
+	.tabs button.active span {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--line);
 	}
 	.export {
 		display: flex;
-		gap: 0.75rem;
+		gap: 8px;
 		align-items: center;
 		flex-wrap: wrap;
-		margin: 0.5rem 0 0.75rem;
+		margin: 0 0 8px;
 	}
-	.button.primary {
-		display: inline-block;
-		background: var(--accent);
-		color: #1b1300;
-		border-radius: 6px;
-		font-weight: 700;
-		padding: 6px 14px;
-		text-decoration: none;
-	}
-	.button.primary:hover {
-		filter: brightness(1.1);
-	}
-	.muted {
+
+	.help {
+		margin: 0 0 8px;
+		font-size: 0.82rem;
 		color: var(--muted);
+		border-left: 2px solid var(--border);
+		padding: 2px 0 2px 10px;
+	}
+	.warn-text {
+		color: var(--warn);
 	}
 </style>

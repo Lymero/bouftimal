@@ -21,7 +21,7 @@ import {
 	type StatKey,
 	type StatVec
 } from './stats';
-import { SLOT_CAPACITY, type GameData, type Item, type ItemSet, type ItemVariant, type Spell } from './types';
+import { SLOT_CAPACITY, type GameData, type Item, type ItemSet, type ItemVariant, type Spell, type SpellDamageLine } from './types';
 
 /** +1: more is always better, -1: less is always better, 0: both directions matter. */
 export type Direction = 1 | -1 | 0;
@@ -297,7 +297,32 @@ export function resolveCombo(data: GameData, query: SolveQuery): Combo | undefin
 		if (same) same.casts += casts;
 		else combo.push({ spell, casts });
 	}
-	return combo.length ? combo : undefined;
+	return combo.length ? withElementGuesses(combo) : undefined;
+}
+
+/**
+ * "Best/worst element" lines need an element for the solver's linear model: best = the element
+ * the other spells of the combo use most (Terre if none), worst = a main element they don't use.
+ * The exact evaluation still picks the element from the build's stats.
+ */
+function withElementGuesses(combo: Combo): Combo {
+	const lines = (s: Spell) => [...s.normal, ...s.critical];
+	if (!combo.some(({ spell }) => lines(spell).some((l) => l.pick && l.pick !== 'random'))) return combo;
+	const use = new Map<Element, number>();
+	for (const { spell, casts } of combo)
+		for (const l of spell.normal) if (!l.pick && l.element !== 'neutral') use.set(l.element, (use.get(l.element) ?? 0) + casts);
+	const best = [...use].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'earth';
+	const worst = MAIN_ELEMENTS.find((e) => !use.has(e)) ?? 'water';
+	const fix = (l: SpellDamageLine): SpellDamageLine => {
+		if (!l.pick || l.pick === 'random') return l;
+		if (l.alts) {
+			// the alternative the rest of the combo uses most, else the first one
+			const el = [...l.alts].sort((a, b) => (use.get(b) ?? 0) - (use.get(a) ?? 0))[0];
+			return { ...l, element: l.pick === 'best' ? el : (l.alts.find((a) => !use.has(a)) ?? l.alts[0]) };
+		}
+		return { ...l, element: l.pick === 'best' ? best : worst };
+	};
+	return combo.map(({ spell, casts }) => ({ spell: { ...spell, normal: spell.normal.map(fix), critical: spell.critical.map(fix) }, casts }));
 }
 
 /** True when the query asks for spell damage. */
