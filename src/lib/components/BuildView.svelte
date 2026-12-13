@@ -8,7 +8,7 @@
 	import ItemImg from './ItemImg.svelte';
 	import SlotIcon from './SlotIcon.svelte';
 	import SpellImg from './SpellImg.svelte';
-	import type { RangeKind } from '#lib/core/damage.ts';
+	import { canCrit, type RangeKind } from '#lib/core/damage.ts';
 	import { relevantStats, statImpacts } from '#lib/statImpact.ts';
 
 	let { build, range = 'ranged' }: { build: SolvedBuild; range?: RangeKind } = $props();
@@ -203,8 +203,12 @@
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									<span class="sdetail">
 										<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
-										<span title={t.criticalHit} class="crit">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
-										<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
+										{#if canCrit(d.spell)}
+											<span title={t.criticalHit} class="crit">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+											<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
+										{:else}
+											<span>{t.noCrit}</span>
+										{/if}
 									</span>
 								</div>
 							{/each}

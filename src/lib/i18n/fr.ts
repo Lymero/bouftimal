@@ -131,6 +131,7 @@ export const fr = {
 	compareSame: 'Ces stuffs ont les mêmes objets.',
 	comboAp: 'PA du combo (un combo peut se faire sur plusieurs tours)',
 	turns: 'tours',
+	noCrit: 'pas de crit.',
 	advanced: 'Avancé',
 	itemsCard: 'Objets',
 	critExpectedShort: 'Crit. moyen',

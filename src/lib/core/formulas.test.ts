@@ -1,11 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { allocationCost, derivedStats, nakedStats, statPoints, valueForPoints } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
-import { critAt, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
+import { comboDamageStats, critAt, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
 import { evaluateBuild } from './evaluate';
 import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
 import type { StatVec } from './stats';
+
+describe('spells that cannot crit', () => {
+	const noCrit = { ...airSpell, critChance: 0 };
+	const noCritLine = { ...airSpell, critical: [] };
+	it('never use crit chance, crit damage or the crit modes', () => {
+		const stats: StatVec = { crit: 50, critDamage: 100, agility: 100 };
+		for (const sp of [noCrit, noCritLine]) {
+			const r = spellDamage(sp, stats, { range: 'ranged' });
+			expect(r.critChance).toBe(0);
+			expect(r.expected).toBe(r.normal.avg);
+			expect(critAt(sp, { critMin: 0, fixed: 1 })).toBe(0);
+			const stat = comboDamageStats([{ spell: sp, casts: 1 }], 'ranged');
+			expect(stat).not.toContain('crit');
+			expect(stat).not.toContain('critDamage');
+		}
+	});
+});
 
 describe('damage formula', () => {
 	const line = { element: 'air' as const, min: 20, max: 24, kind: 'damage' as const };

@@ -11,6 +11,7 @@
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { spellAtLevel, spellsForBreed } from '#lib/core/spells.ts';
+	import { canCrit } from '#lib/core/damage.ts';
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import type { GameData } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
@@ -440,7 +441,7 @@
 							class="spell-tile"
 							class:on={n > 0}
 							aria-pressed={n > 0}
-							title="{tr(s.name)}{g ? ` · ${g.apCost} PA · ${g.normal.map((l) => `${l.min}–${l.max} ${elementLabels[l.element]}`).join(', ')}` : ''}"
+							title="{tr(s.name)}{g ? ` · ${g.apCost} PA · ${g.normal.map((l) => `${l.min}–${l.max} ${elementLabels[l.element]}`).join(', ')} · ${canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}` : ''}"
 							onclick={() => toggleSpell(s.id)}
 						>
 							{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
@@ -461,6 +462,7 @@
 									{#each g.normal as l, j (j)}
 										<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
 									{/each}
+									<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>
 								</span>
 							{/if}
 						</div>
