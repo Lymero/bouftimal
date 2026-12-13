@@ -47,4 +47,10 @@ describe('combo with the same spell twice', () => {
 			[901, 1]
 		]);
 	});
+
+	it('gives old links (20 s, the former default) the current default time', () => {
+		const old = btoa(JSON.stringify({ ...defaultQuery(), timeLimit: 20 })).replace(/=+$/, '');
+		expect(decodeQuery(old)!.timeLimit).toBe(DEFAULT_TIME_LIMIT);
+		expect(decodeQuery(encodeQuery({ ...defaultQuery(), timeLimit: 20 }))!.timeLimit).toBe(20);
+	});
 });

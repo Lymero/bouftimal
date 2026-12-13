@@ -320,13 +320,6 @@
 						</div>
 					</details>
 				</fieldset>
-				<fieldset class="card" style:order="5">
-					{@render title(t.itemsCard)}
-					<span class="sub">{t.lockedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-					<span class="sub">{t.excludedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
-				</fieldset>
 
 				</div>
 				<div class="col">
@@ -466,6 +459,13 @@
 						<input type="number" step="0.1" bind:value={query.damageWeight} />
 					</label>
 				{/if}
+				</fieldset>
+				<fieldset class="card" style:order="5">
+					{@render title(t.itemsCard)}
+					<span class="sub">{t.lockedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
+					<span class="sub">{t.excludedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
 				</fieldset>
 
 				</div>
