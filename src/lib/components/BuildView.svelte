@@ -29,7 +29,19 @@
 	import { canCrit, type RangeKind } from '#lib/core/damage.ts';
 	import { relevantStats, statImpacts } from '#lib/statImpact.ts';
 
-	let { build, range = 'ranged', tools }: { build: SolvedBuild; range?: RangeKind; tools?: ItemTools } = $props();
+	let {
+		build,
+		range = 'ranged',
+		tools,
+		runeGains
+	}: {
+		build: SolvedBuild;
+		range?: RangeKind;
+		tools?: ItemTools;
+		/** What each Dracorune adds to the build (by variant key), shown on its slot. */
+		runeGains?: Map<string, { gain: number; needed: boolean }>;
+	} = $props();
+	const signed = (n: number) => `${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}`;
 
 	const ev = $derived(build.evaluation);
 
@@ -209,6 +221,7 @@
 	<li class="cell {side}" style:grid-row={side === 'bottom' ? undefined : c.row}>
 		{#if c.v}
 			{@const v = c.v}
+			{@const rg = runeGains?.get(v.key)}
 			<button
 				type="button"
 				class="slot"
@@ -224,7 +237,9 @@
 				onclick={(e) => onSlotClick(v, e, side)}
 			>
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
-				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
+				{#if rg}
+					<span class="rgain" class:needed={rg.needed}>{signed(rg.gain)}</span>
+				{:else if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
 			<span class="cap">
@@ -403,7 +418,12 @@
 				<div class="sub parts"><span>{slotLabels[v.item.slot]}</span><span>niv. {v.item.level}</span></div>
 			</div>
 		</div>
-		{#if runeText(v)}<div class="rune">{runeText(v)}</div>{/if}
+		{#if runeText(v)}
+			{@const rg = runeGains?.get(v.key)}
+			<div class="rune">
+				{runeText(v)}{#if rg}<b> {signed(rg.gain)}</b>{#if rg.needed}<span> ⚠ {t.runeNeeded}</span>{/if}{/if}
+			</div>
+		{/if}
 		{#if v.exo}<div class="rune">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
 		<ul class="tip-stats">
 			{#each statList(v.stats) as [k, val] (k)}
@@ -578,6 +598,23 @@
 		border-radius: 4px;
 		background: rgb(0 0 0 / 0.6);
 		color: var(--text);
+	}
+	/* What the Dracorune adds, on the slot's corner where its diamond would be. */
+	.rgain {
+		position: absolute;
+		top: -7px;
+		right: -8px;
+		padding: 1px 5px;
+		border-radius: 999px;
+		background: var(--sand);
+		color: #1a1a19;
+		font-size: 0.66rem;
+		font-weight: 700;
+		line-height: 1.3;
+		font-variant-numeric: tabular-nums;
+	}
+	.rgain.needed {
+		background: var(--warn);
 	}
 	.mark {
 		position: absolute;

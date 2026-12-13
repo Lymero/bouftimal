@@ -7,7 +7,7 @@
 	import SpellImg from '#lib/components/SpellImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
 	import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
-	import type { SolveResult } from '#lib/core/solve.ts';
+	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { spellAtLevel, spellsForBreed } from '#lib/core/spells.ts';
@@ -215,7 +215,7 @@
 	 * Same search without Dracorunes, run right after a search that used some, to show what they
 	 * are worth. Shorter budget: without runes the model is much smaller.
 	 */
-	let noRune = $state<{ running: boolean; score?: number } | null>(null);
+	let noRune = $state<{ running: boolean; build?: SolvedBuild } | null>(null);
 	let noRuneRun = 0;
 	async function compareWithoutRunes(q: SolveQuery) {
 		const run = ++noRuneRun;
@@ -223,7 +223,7 @@
 		const budget = Math.max(10, Math.round((q.timeLimit ?? DEFAULT_TIME_LIMIT) / 3));
 		try {
 			const r = await runSolve({ ...q, allowDracorunes: false, alternatives: 0, timeLimit: budget }, () => {});
-			if (run === noRuneRun) noRune = { running: false, score: r.builds[0]?.score };
+			if (run === noRuneRun) noRune = { running: false, build: r.builds[0] };
 		} catch {
 			if (run === noRuneRun) noRune = null;
 		}
@@ -274,9 +274,7 @@
 		cancelSolve();
 	}
 
-	async function exportBuild(index: number) {
-		const b = result?.builds[index];
-		if (!b) return;
+	async function exportBuild(b: SolvedBuild) {
 		const breed = data?.breeds.find((x) => x.id === query.character.breedId);
 		const link = `${location.origin}${location.pathname}#q=${encodeQuery($state.snapshot(query))}`;
 		await navigator.clipboard?.writeText(buildToText(b, { title: t.exportTitle(tr(breed?.name), query.character.level), link }));

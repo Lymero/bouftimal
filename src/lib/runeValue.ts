@@ -20,8 +20,8 @@ export interface RuneGain {
 
 export interface RuneValue {
 	runes: RuneGain[];
-	/** Same build with no rune at all: its score, and whether it still meets every constraint. */
-	stripped: { score: number; valid: boolean };
+	/** Same build with no rune at all, and whether it still meets every constraint. */
+	stripped: SolvedBuild & { valid: boolean };
 }
 
 /** The same item without its Dracorune, keeping its exo. */
@@ -49,10 +49,7 @@ export function runeValue(data: GameData, query: SolveQuery, build: SolvedBuild)
 			return { variant: v, gain: base.score - next.score, needed: !valid(next.evaluation) };
 		})
 		.sort((a, b) => b.gain - a.gain);
-	const all = evaluateVariants(
-		ctx,
-		build.variants.map((x) => withoutRune(x, query)),
-		build.allocation
-	);
-	return { runes, stripped: { score: all.score, valid: valid(all.evaluation) } };
+	const variants = build.variants.map((x) => withoutRune(x, query));
+	const all = evaluateVariants(ctx, variants, build.allocation);
+	return { runes, stripped: { variants, allocation: build.allocation, ...all, valid: valid(all.evaluation) } };
 }

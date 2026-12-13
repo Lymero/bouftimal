@@ -3,9 +3,8 @@
 	import type { SlotKind } from '#lib/core/types.ts';
 	import { dofusbookMissing, dofusbookUrl } from '#lib/dofusbook.ts';
 	import type { RollMode } from '#lib/core/types.ts';
-	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { slotLabels, statLabels, t } from '#lib/i18n/index.ts';
 	import { runeValue } from '#lib/runeValue.ts';
-	import type { ItemVariant } from '#lib/core/types.ts';
 	import BuildView, { type ItemTools } from './BuildView.svelte';
 	import CompareView from './CompareView.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
@@ -41,9 +40,9 @@
 		error: string;
 		onStop: () => void;
 		/** Same search without Dracorunes (running, or its best score). */
-		noRune?: { running: boolean; score?: number } | null;
+		noRune?: { running: boolean; build?: SolvedBuild } | null;
 		onStopNoRune?: () => void;
-		onExport: (buildIndex: number) => Promise<void>;
+		onExport: (build: SolvedBuild) => Promise<void>;
 		/** Character level, for the DofusBook import. */
 		level: number;
 		rollMode: RollMode;
@@ -53,10 +52,10 @@
 		range: RangeKind;
 	} = $props();
 
+	/** Shown build: index in result.builds, or -1 for the best build without Dracorunes. */
 	let active = $state(0);
 	let comparing = $state(false);
 	let exported = $state(false);
-	const missing = $derived(result?.builds[active] ? dofusbookMissing(result.builds[active], rollMode) : []);
 	let panel: HTMLElement | undefined = $state();
 
 	// A new search starts on the first build, and on phones the panel is below the form.
@@ -68,7 +67,7 @@
 		}
 	});
 	$effect(() => {
-		if (result && active >= result.builds.length) active = 0;
+		if (result && (active >= result.builds.length || (active === -1 && !noRuneBuild))) active = 0;
 	});
 
 	/** For each build after the first: the slots where it differs from Stuff 1 ("Bottes, Anneau"). */
@@ -97,28 +96,38 @@
 	/** Still improving near the end of the time budget: more time may find better. */
 	const lateGain = $derived(!!result && result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7);
 
-	/** What the active build's Dracorunes are worth (each alone), and the gap to no Dracorune. */
-	const runes = $derived.by(() => {
-		const b = result?.builds[active];
-		if (solving || !b || !tools || !b.variants.some((v) => v.rune)) return null;
-		const value = runeValue(tools.data, tools.query, b);
-		const best = Math.max(noRune?.score ?? -Infinity, value.stripped.valid ? value.stripped.score : -Infinity);
-		const gap = Number.isFinite(best) && !noRune?.running ? { abs: b.score - best, pct: best > 0 ? (b.score - best) / best : 0, best } : null;
-		return { ...value, gap };
+	/**
+	 * Dracorunes: the best build without them (the second search, or Stuff 1 with its runes taken
+	 * off when that is better), the gap to Stuff 1, and what each rune of the shown build adds.
+	 */
+	const stripped = $derived(!solving && tools && result?.builds[0]?.variants.some((v) => v.rune) ? runeValue(tools.data, tools.query, result.builds[0]).stripped : null);
+	const noRuneBuild = $derived.by(() => {
+		if (!noRune || noRune.running) return undefined;
+		const s = stripped?.valid ? stripped : undefined;
+		const b = noRune.build;
+		return !b ? s : s && s.score > b.score ? s : b;
+	});
+	const gap = $derived.by(() => {
+		const top = result?.builds[0];
+		if (!top || !noRuneBuild) return null;
+		const d = top.score - noRuneBuild.score;
+		return { abs: d, pct: noRuneBuild.score > 0 ? d / noRuneBuild.score : 0 };
+	});
+	const shown = $derived(active === -1 ? noRuneBuild : result?.builds[active]);
+	const missing = $derived(shown ? dofusbookMissing(shown, rollMode) : []);
+	const runeGains = $derived.by(() => {
+		if (solving || !shown || !tools || !shown.variants.some((v) => v.rune)) return undefined;
+		return new Map(runeValue(tools.data, tools.query, shown).runes.map((r) => [r.variant.key, r]));
 	});
 	const nf = (n: number) => Math.round(n).toLocaleString('fr-FR');
-	const runeTitle = (v: ItemVariant) =>
-		!v.rune
-			? ''
-			: v.rune.rune === 'ebene'
-				? runeLabels.ebene
-				: `${runeLabels[v.rune.rune]} : ${elementLabels[v.rune.from!]} → ${elementLabels[v.rune.to!]}`;
+	const signed = (n: number) => `${n >= 0 ? '+' : '−'}${nf(Math.abs(n))}`;
+	const pctText = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
 
 	const pct = $derived(Math.min(100, (elapsedMs / 1000 / Math.max(1, budgetS)) * 100));
 	const fmtS = (ms: number) => `${Math.floor(ms / 1000)} s`;
 
 	async function exportBuild() {
-		await onExport(active);
+		if (shown) await onExport(shown);
 		exported = true;
 		setTimeout(() => (exported = false), 1500);
 	}
@@ -176,15 +185,43 @@
 				{/if}
 			</div>
 		{/if}
-		{#if result.builds.length > 1}
+		{#snippet tab(b: SolvedBuild, i: number, label: string)}
+			<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
+				<span>{label}</span>
+				<strong>{nf(b.score)}</strong>
+				{#if i > 0 && diffs[i]}<small class="diff" title="{t.differsBy} : {diffs[i]?.full}">{diffs[i]?.short}</small>{/if}
+			</button>
+		{/snippet}
+		{#if noRune && !solving}
+			<!-- Dracorunes allowed: one row with them, one row without. -->
+			<div class="tabs rows" role="tablist">
+				<span class="rowlabel">{t.withRunes}</span>
+				<div class="row">
+					{#each result.builds as b, i (i)}{@render tab(b, i, `${t.build} ${i + 1}`)}{/each}
+					{#if result.builds.length > 1}
+						<button type="button" role="tab" aria-selected={comparing} class:active={comparing} class="cmp-tab" onclick={() => (comparing = true)}>
+							<span>{t.compare}</span>
+						</button>
+					{/if}
+				</div>
+				<span class="rowlabel">{t.withoutRunes}</span>
+				<div class="row">
+					{#if noRuneBuild}
+						{@render tab(noRuneBuild, -1, `${t.build} 1`)}
+						{#if gap && gap.abs > 0}
+							<span class="gap">{t.runesGain} <strong>{signed(gap.abs)}</strong> <span>({pctText(gap.pct)})</span><Hint text={t.runesHint} align="end" /></span>
+						{:else if gap}
+							<span class="gap warn-text">{t.runesNoGain}</span>
+						{/if}
+					{:else if noRune.running}
+						<span class="muted computing">{t.runesComputing}</span>
+						<button type="button" class="link" onclick={onStopNoRune}>{t.runesSkip}</button>
+					{/if}
+				</div>
+			</div>
+		{:else if result.builds.length > 1}
 			<div class="tabs" role="tablist">
-				{#each result.builds as b, i (i)}
-					<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
-						<span>{t.build} {i + 1}</span>
-						<strong>{Math.round(b.score).toLocaleString('fr-FR')}</strong>
-						{#if diffs[i]}<small class="diff" title="{t.differsBy} : {diffs[i]?.full}">{diffs[i]?.short}</small>{/if}
-					</button>
-				{/each}
+				{#each result.builds as b, i (i)}{@render tab(b, i, `${t.build} ${i + 1}`)}{/each}
 				{#if !solving}
 					<button type="button" role="tab" aria-selected={comparing} class:active={comparing} class="cmp-tab" onclick={() => (comparing = true)}>
 						<span>{t.compare}</span>
@@ -194,44 +231,19 @@
 		{/if}
 		{#if comparing && !solving && result.builds.length > 1}
 			<CompareView builds={result.builds} {range} onPick={(i) => ((active = i), (comparing = false))} />
-		{:else if result.builds[active]}
+		{:else if shown}
 			{#if !solving}
 				<div class="export">
-					<a class="btn" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
+					<a class="btn" href={dofusbookUrl(shown, level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
 						>{t.openDofusbook} ↗</a
 					>
 					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
 					<Hint text={t.hintExport} align="start" />
 				</div>
-				{#if runes}
-					<div class="runes">
-						<span class="rlabel">{t.runesTitle}</span>
-						{#if runes.gap && runes.gap.abs <= 0}
-							<span class="warn-text">{t.runesNoGain(nf(runes.gap.best))}</span>
-						{:else if runes.gap}
-							<strong class:pos={runes.gap.abs > 0}>{runes.gap.abs >= 0 ? '+' : '−'}{nf(Math.abs(runes.gap.abs))}</strong>
-							<span class="muted"
-								>({runes.gap.abs >= 0 ? '+' : '−'}{Math.abs(runes.gap.pct * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %) {t.runesVs(nf(runes.gap.best))}</span
-							>
-						{:else if noRune?.running}
-							<span class="muted">{t.runesComputing}</span>
-							<button type="button" class="link" onclick={onStopNoRune}>{t.runesSkip}</button>
-						{/if}
-						<ul>
-							{#each runes.runes as r (r.variant.key)}
-								<li title="{tr(r.variant.item.name)}, {runeTitle(r.variant)}{r.needed ? `, ${t.runeNeeded}` : ''}">
-									<span>{tr(r.variant.item.name)}</span>
-									<b>{r.gain >= 0 ? '+' : '−'}{nf(Math.abs(r.gain))}</b>{#if r.needed}<em>⚠</em>{/if}
-								</li>
-							{/each}
-						</ul>
-						<Hint text={t.runesHint} align="end" />
-					</div>
-				{/if}
 				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
-				<BuildView build={result.builds[active]} {range} tools={solving ? undefined : tools} />
+				<BuildView build={shown} {range} tools={solving ? undefined : tools} {runeGains} />
 			</div>
 		{/if}
 	{/if}
@@ -377,7 +389,10 @@
 		color: var(--text);
 	}
 	.tabs strong {
-		font-weight: 700;
+		font-weight: 600;
+	}
+	.tabs button.active strong {
+		font-weight: 800;
 	}
 	.tabs .diff {
 		color: var(--muted);
@@ -392,43 +407,40 @@
 		text-underline-offset: 4px;
 		text-decoration-color: var(--line);
 	}
-	.runes {
+	/* With / without Dracorunes: a label column and a row of builds each. */
+	.tabs.rows {
+		display: grid;
+		grid-template-columns: max-content 1fr;
+		align-items: baseline;
+		gap: 8px 18px;
+	}
+	.rowlabel {
+		color: var(--muted);
+		font-size: 0.75rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+	}
+	.row {
 		display: flex;
 		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px 10px;
-		margin: 0 0 10px;
+		align-items: baseline;
+		gap: 4px 22px;
+	}
+	.gap {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 6px;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.gap strong {
+		color: var(--ok);
+		font-size: 1rem;
+	}
+	.computing {
 		font-size: 0.85rem;
 	}
-	.runes .rlabel {
-		color: var(--muted);
-	}
-	.runes strong.pos {
-		color: var(--ok);
-	}
-	.runes ul {
-		display: contents;
-		list-style: none;
-	}
-	.runes li {
-		display: inline-flex;
-		gap: 6px;
-		align-items: baseline;
-		padding: 2px 8px;
-		border: 1px solid var(--border);
-		border-radius: 999px;
-		font-size: 0.78rem;
-		color: var(--muted);
-	}
-	.runes li b {
-		color: var(--text);
-		font-weight: 600;
-	}
-	.runes li em {
-		font-style: normal;
-		color: var(--warn);
-	}
-	.runes .link {
+	.link {
 		border: none;
 		background: transparent;
 		padding: 0;
