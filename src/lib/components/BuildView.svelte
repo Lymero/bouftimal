@@ -3,7 +3,7 @@
 	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
 	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
-	import { statClass } from '#lib/statStyle.ts';
+	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
 	import SlotIcon from './SlotIcon.svelte';
 
 	let { build }: { build: SolvedBuild } = $props();
@@ -27,9 +27,15 @@
 		return { left, right, rest: pool }; // rest: Dofus, trophies, anything else
 	});
 
-	/** The numbers people check first, shown as tiles. */
-	const KEY: StatKey[] = ['ap', 'mp', 'range', 'summons', 'vitality', 'crit', 'power', 'strength', 'intelligence', 'chance', 'agility'];
-	const keyStats = $derived(KEY.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const));
+	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
+	const tiles = $derived(TILE_STATS.map((k) => [k, ev.total[k] ?? 0] as const));
+	const groups = $derived.by(() => {
+		const shown = new Set<StatKey>([...TILE_STATS, ...STAT_GROUPS.flatMap((g) => g.keys)]);
+		const all = [...STAT_GROUPS, { label: 'Divers', keys: STAT_KEYS.filter((k) => !shown.has(k)) }];
+		return all
+			.map((g) => ({ label: g.label, rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const) }))
+			.filter((g) => g.rows.length);
+	});
 
 	function runeText(v: ItemVariant): string | null {
 		if (!v.rune) return null;
@@ -109,10 +115,10 @@
 		{/if}
 
 		<section class="keys">
-			{#each keyStats as [k, val] (k)}
+			{#each tiles as [k, val] (k)}
 				<div class="key" class:neg={val < 0}>
 					<strong>{fmt(val)}</strong>
-					<span class={statClass(k)}>{statLabels[k]}</span>
+					<span>{statLabels[k]}</span>
 				</div>
 			{/each}
 		</section>
@@ -135,10 +141,21 @@
 			<p class="alloc">
 				<span class="muted">{t.allocation} {ev.pointsUsed}/{ev.pointsAvailable}</span>
 				{#each statList(ev.allocation) as [k, val] (k)}
-					<span class={statClass(k)}><b>{fmt(val)}</b> {statLabels[k]}</span>
+					<span><b>{fmt(val)}</b> {statLabels[k]}</span>
 				{/each}
 			</p>
 		{/if}
+
+		{#each groups as g (g.label)}
+			<section class="group">
+				<h4>{g.label}</h4>
+				<div class="rows">
+					{#each g.rows as [k, val] (k)}
+						<div class:neg={val < 0}><span>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
+					{/each}
+				</div>
+			</section>
+		{/each}
 	</div>
 
 	<ul class="col right">
@@ -170,14 +187,6 @@
 			</ul>
 		</details>
 	{/if}
-	<details>
-		<summary>{t.totals}</summary>
-		<div class="totals">
-			{#each statList(ev.total) as [k, val] (k)}
-				<div class:neg={val < 0}><span class={statClass(k)}>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
-			{/each}
-		</div>
-	</details>
 </div>
 
 <style>
@@ -228,15 +237,8 @@
 			inset 0 0 0 1px rgb(0 0 0 / 0.5),
 			inset 0 -6px 12px rgb(0 0 0 / 0.35);
 	}
-	.item.runed {
-		border-color: color-mix(in srgb, var(--rune) 45%, var(--border));
-	}
 	.item.runed .slot-box {
-		color: #e4d6ff;
-		border-color: var(--rune);
-		box-shadow:
-			inset 0 0 14px rgb(176 140 255 / 0.45),
-			0 0 12px rgb(176 140 255 / 0.25);
+		border-color: var(--gold-dim);
 	}
 	.item.unmet {
 		border-color: var(--ko);
@@ -277,30 +279,23 @@
 		line-height: 1.2;
 		margin: 1px 0 2px;
 	}
+	/* Dracorune / exo note: a plain line with a small gold diamond. */
 	.rune {
-		display: inline-flex;
-		align-items: center;
+		display: flex;
+		align-items: baseline;
 		gap: 6px;
-		margin: 3px 0 1px;
-		padding: 2px 8px 2px 6px;
-		font-size: 0.76rem;
+		margin: 2px 0 0;
+		font-size: 0.78rem;
 		font-weight: 600;
-		color: var(--rune);
-		background: rgb(176 140 255 / 0.12);
-		border: 1px solid rgb(176 140 255 / 0.3);
-		border-radius: 4px;
+		color: var(--muted);
 	}
 	.rune::before {
 		content: '';
-		width: 8px;
-		height: 8px;
-		background: currentColor;
-		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-	}
-	.rune.exo {
-		color: var(--el-water);
-		background: color-mix(in srgb, var(--el-water) 12%, transparent);
-		border-color: color-mix(in srgb, var(--el-water) 35%, transparent);
+		flex: none;
+		width: 7px;
+		height: 7px;
+		background: var(--gold);
+		transform: translateY(-1px) rotate(45deg);
 	}
 	.item-stats {
 		display: flex;
@@ -392,7 +387,7 @@
 
 	.keys {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+		grid-template-columns: repeat(6, minmax(0, 1fr));
 		gap: 6px;
 	}
 	.key {
@@ -415,15 +410,35 @@
 		color: var(--muted);
 		text-align: center;
 	}
-	.key span[class*='el-'] {
-		color: inherit;
-	}
-	.key .el-earth { color: var(--el-earth); }
-	.key .el-fire { color: var(--el-fire); }
-	.key .el-water { color: var(--el-water); }
-	.key .el-air { color: var(--el-air); }
-	.key .el-key { color: var(--text); }
 
+	.group h4 {
+		margin: 4px 0 4px;
+		font-size: 0.7rem;
+		font-weight: 700;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+	.rows {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 0 16px;
+		font-size: 0.85rem;
+	}
+	.rows div {
+		display: flex;
+		justify-content: space-between;
+		gap: 8px;
+		padding: 3px 0;
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+	}
+	.rows span {
+		color: var(--muted);
+	}
+	.rows .neg {
+		background: none;
+		padding: 3px 0;
+	}
 	.targets {
 		display: flex;
 		flex-wrap: wrap;
@@ -513,24 +528,6 @@
 	.set-name {
 		font-size: 0.9rem;
 	}
-	.totals {
-		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		gap: 0 18px;
-		font-size: 0.85rem;
-		padding-bottom: 8px;
-	}
-	.totals div {
-		display: flex;
-		justify-content: space-between;
-		gap: 8px;
-		border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
-		padding: 4px 0;
-	}
-	.totals div span:not([class*='el-']) {
-		color: var(--muted);
-	}
-
 	/* Medium screens: summary on top, gear in two columns. */
 	@media (max-width: 1100px) {
 		.sheet {
@@ -544,6 +541,9 @@
 	@media (max-width: 640px) {
 		.sheet {
 			grid-template-columns: minmax(0, 1fr);
+		}
+		.keys {
+			grid-template-columns: repeat(3, minmax(0, 1fr));
 		}
 		.big {
 			font-size: 2.8rem;

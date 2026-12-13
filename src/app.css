@@ -1,7 +1,7 @@
 /*
  * Dracorune Solver: a modern fantasy-game interface. Deep slate panels over a dusk
- * gradient, thin gold hairlines, leaf-green actions, glowing inventory slots,
- * element colours for stats.
+ * gradient, thin gold hairlines, leaf-green actions, inventory-style slots;
+ * otherwise neutral so the numbers stand out.
  */
 :root {
 	--bg: #0f141b;
@@ -18,17 +18,9 @@
 	--accent: #8ccf3f; /* leaf green: main actions */
 	--accent-2: #5f9e1f;
 	--accent-ink: #11200a;
-	--rune: #b08cff; /* Dracorunes */
 	--ok: #7fd65a;
-	--ko: #ff6a5c;
+	--ko: #f0857a;
 	--warn: #e8c26a;
-
-	/* Dofus elements */
-	--el-neutral: #c6c0b6;
-	--el-earth: #d7a35e;
-	--el-fire: #ff8a4c;
-	--el-water: #62b8ff;
-	--el-air: #82dc6c;
 
 	--display: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
 	--body: 'Nunito Variable', system-ui, sans-serif;
@@ -183,33 +175,10 @@ input[type='radio'] {
 	border-color: transparent;
 }
 
-/* Element colours, used on stat names everywhere. */
-.el-neutral {
-	color: var(--el-neutral);
-}
-.el-earth {
-	color: var(--el-earth);
-}
-.el-fire {
-	color: var(--el-fire);
-}
-.el-water {
-	color: var(--el-water);
-}
-.el-air {
-	color: var(--el-air);
-}
 .el-key {
 	color: var(--text);
 	font-weight: 800;
 }
-.neg,
-.neg[class*='el-'] {
-	color: var(--ko);
-}
-/* Maluses stand out from fire-coloured stats. */
 .neg {
-	background: color-mix(in srgb, var(--ko) 14%, transparent);
-	border-radius: 4px;
-	padding: 0 5px;
+	color: var(--ko);
 }

@@ -3,7 +3,6 @@
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemPicker from '#lib/components/ItemPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
-	import { statClass } from '#lib/statStyle.ts';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
 	import { defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult } from '#lib/core/solve.ts';
@@ -218,7 +217,7 @@
 					<div class="alloc">
 						{#each CHARACTERISTICS as c (c)}
 							<label>
-								<span class={statClass(c)}>{statLabels[c]}</span>
+								{statLabels[c]}
 								<input type="number" min="0" bind:value={query.character.allocation[c]} placeholder="0" />
 							</label>
 						{/each}
@@ -339,7 +338,7 @@
 								<span class="tag">{g.apCost} PA</span>
 								<span class="tag">{g.critChance} % crit.</span>
 								{#each g.normal as l, j (j)}
-									<span class="tag el-{l.element}">{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
+									<span class="tag">{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
 								{/each}
 							</div>
 						{/if}
@@ -745,11 +744,6 @@
 		padding: 1px 7px;
 		color: var(--muted);
 	}
-	.tag.el-neutral { color: var(--el-neutral); }
-	.tag.el-earth { color: var(--el-earth); }
-	.tag.el-fire { color: var(--el-fire); }
-	.tag.el-water { color: var(--el-water); }
-	.tag.el-air { color: var(--el-air); }
 	.center {
 		text-align: center;
 	}

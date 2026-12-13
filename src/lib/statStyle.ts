@@ -1,33 +1,59 @@
 import type { StatKey } from '#lib/core/stats.ts';
 
-const ELEMENT_OF: Partial<Record<StatKey, string>> = {
-	strength: 'earth',
-	earthDamage: 'earth',
-	earthResPct: 'earth',
-	earthRes: 'earth',
-	intelligence: 'fire',
-	fireDamage: 'fire',
-	fireResPct: 'fire',
-	fireRes: 'fire',
-	chance: 'water',
-	waterDamage: 'water',
-	waterResPct: 'water',
-	waterRes: 'water',
-	agility: 'air',
-	airDamage: 'air',
-	airResPct: 'air',
-	airRes: 'air',
-	neutralDamage: 'neutral',
-	neutralResPct: 'neutral',
-	neutralRes: 'neutral'
-};
-
-/** The stats people look for first on an item. */
+/** The stats people look for first on an item: shown in bold. */
 const KEY_STATS = new Set<StatKey>(['ap', 'mp', 'range', 'summons']);
 
-/** CSS class colouring a stat by its Dofus element (see app.css). */
+/** CSS class for a stat name (see app.css). */
 export function statClass(k: StatKey): string {
-	const el = ELEMENT_OF[k];
-	if (el) return `el-${el}`;
 	return KEY_STATS.has(k) ? 'el-key' : '';
 }
+
+/** Totals summary: big tiles first, then every other stat in groups. */
+export const TILE_STATS: StatKey[] = ['ap', 'mp', 'range', 'summons', 'vitality', 'crit'];
+
+export const STAT_GROUPS: Array<{ label: string; keys: StatKey[] }> = [
+	{ label: 'Caractéristiques', keys: ['strength', 'intelligence', 'chance', 'agility', 'wisdom', 'power'] },
+	{
+		label: 'Dommages',
+		keys: [
+			'damage',
+			'critDamage',
+			'neutralDamage',
+			'earthDamage',
+			'fireDamage',
+			'waterDamage',
+			'airDamage',
+			'pushDamage',
+			'spellDmgPct',
+			'weaponDmgPct',
+			'rangedDmgPct',
+			'meleeDmgPct',
+			'weaponPower',
+			'trapDamage',
+			'trapPower',
+			'heals'
+		]
+	},
+	{
+		label: 'Résistances',
+		keys: [
+			'neutralResPct',
+			'earthResPct',
+			'fireResPct',
+			'waterResPct',
+			'airResPct',
+			'neutralRes',
+			'earthRes',
+			'fireRes',
+			'waterRes',
+			'airRes',
+			'critRes',
+			'pushRes',
+			'spellResPct',
+			'weaponResPct',
+			'rangedResPct',
+			'meleeResPct',
+			'reflect'
+		]
+	}
+];
