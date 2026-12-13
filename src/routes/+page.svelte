@@ -859,17 +859,16 @@
 		gap: 10px;
 	}
 
-	/* Three cards on top (Personnage, Contraintes, Objectif), two wider ones below (Objets,
-	   Exos), so no corner is left empty. Cards in a row share its height. */
+	/* Same-size cells: Personnage, Contraintes, Objets and Exos on a 2×2 grid, Objectif down the
+	   right over both rows. Cards in a row share its height. */
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(6, minmax(0, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		grid-template-areas:
-			'perso perso cons cons obj obj'
-			'items items items exos exos exos';
+			'perso cons obj'
+			'items exos obj';
 		gap: 10px;
-		/* cards keep their own height: an open "Avancé" doesn't stretch its neighbours */
-		align-items: start;
+		align-items: stretch;
 	}
 	.quad {
 		display: contents;
@@ -882,14 +881,12 @@
 	}
 	.a-exos {
 		grid-area: exos;
-		align-self: stretch;
 	}
 	.a-obj {
 		grid-area: obj;
 	}
 	.a-items {
 		grid-area: items;
-		align-self: stretch;
 	}
 	.card {
 		min-width: 0;
