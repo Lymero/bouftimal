@@ -47,7 +47,7 @@
 	$effect(() => {
 		if (solving) {
 			active = 0;
-			if (panel && window.matchMedia('(max-width: 900px)').matches) panel.scrollIntoView({ behavior: 'smooth' });
+			if (panel && window.matchMedia('(max-width: 900px)').matches) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		}
 	});
 	$effect(() => {
@@ -157,17 +157,6 @@
 	}
 	.info {
 		font-size: 0.75rem;
-	}
-	/* Two columns: results stay in view while scrolling the long form. */
-	@media (min-width: 901px) {
-		.results {
-			position: sticky;
-			top: 10px;
-			max-height: calc(100vh - 20px);
-			overflow-y: auto;
-			scrollbar-width: thin;
-			scrollbar-color: var(--border) transparent;
-		}
 	}
 	.progress {
 		position: relative;

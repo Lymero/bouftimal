@@ -1,18 +1,34 @@
 <script lang="ts">
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
-	import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
+	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
 	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { statClass } from '#lib/statStyle.ts';
 
 	let { build }: { build: SolvedBuild } = $props();
 
 	const ev = $derived(build.evaluation);
-	const sorted = $derived(
-		[...build.variants].sort(
-			(a, b) => SLOT_KINDS.indexOf(a.item.slot) - SLOT_KINDS.indexOf(b.item.slot) || a.item.id - b.item.id
-		)
-	);
+
+	/** Character-sheet layout: gear on both sides of the summary, Dofus and trophies below. */
+	const LEFT: SlotKind[] = ['hat', 'amulet', 'ring', 'ring', 'belt'];
+	const RIGHT: SlotKind[] = ['cape', 'weapon', 'shield', 'boots', 'pet'];
+
+	function fill(slots: SlotKind[], pool: ItemVariant[]): Array<{ slot: SlotKind; v?: ItemVariant }> {
+		return slots.map((slot) => {
+			const i = pool.findIndex((v) => v.item.slot === slot);
+			return { slot, v: i >= 0 ? pool.splice(i, 1)[0] : undefined };
+		});
+	}
+	const layout = $derived.by(() => {
+		const pool = [...build.variants].sort((a, b) => a.item.id - b.item.id);
+		const left = fill(LEFT, pool);
+		const right = fill(RIGHT, pool);
+		return { left, right, rest: pool }; // rest: Dofus, trophies, anything else
+	});
+
+	/** The numbers people check first, shown as tiles. */
+	const KEY: StatKey[] = ['ap', 'mp', 'range', 'summons', 'vitality', 'crit', 'power', 'strength', 'intelligence', 'chance', 'agility'];
+	const keyStats = $derived(KEY.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const));
 
 	function runeText(v: ItemVariant): string | null {
 		if (!v.rune) return null;
@@ -29,40 +45,72 @@
 	const unmet = $derived(new Set(ev.unmetConditions));
 </script>
 
-<div class="build">
-	{#if ev.damage}
-		{@const dmg = ev.damage}
-		{@const single = dmg.spells.length === 1}
-		<section class="hero">
-			<div class="big">
-				<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
-				<strong>{fmt(dmg.expected)}</strong>
-				<span class="label">{t.damage}</span>
+{#snippet item(slot: SlotKind, v: ItemVariant | undefined)}
+	{#if v}
+		<li class="item" class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
+			<div class="item-head">
+				<span class="slot">{slotLabels[slot]}</span>
+				<span class="lvl">{v.item.level}</span>
 			</div>
-			<div class="spells" role="table">
-				<div class="srow shead" role="row">
-					<span role="columnheader"></span>
-					<span role="columnheader">{t.normalHit}</span>
-					<span role="columnheader">{t.criticalHit}</span>
-					<span role="columnheader">Crit.</span>
-					<span role="columnheader">{t.expected}</span>
-				</div>
-				{#each dmg.spells as d, i (i)}
-					<div class="srow" role="row">
-						<span class="sname" role="cell">{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
-						<span role="cell" data-l="Normal">{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
-						<span role="cell" data-l="Critique">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
-						<span role="cell" data-l="Crit.">{Math.round(d.result.critChance * 100)} %</span>
-						<span role="cell" data-l="Moy." class="avg">{fmt(d.result.expected * d.casts)}</span>
-					</div>
+			<div class="name">{tr(v.item.name)}</div>
+			{#if runeText(v)}
+				<div class="rune">{runeText(v)}</div>
+			{/if}
+			{#if v.exo}
+				<div class="rune exo">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
+			{/if}
+			<div class="item-stats">
+				{#each statList(v.stats) as [k, val] (k)}
+					<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
 				{/each}
 			</div>
-		</section>
+			{#if unmet.has(v.item.id)}
+				<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
+			{/if}
+		</li>
+	{:else}
+		<li class="item empty"><span class="slot">{slotLabels[slot]}</span><span class="muted">—</span></li>
 	{/if}
+{/snippet}
 
-	{#if ev.targets.length}
-		<section>
-			<h3>{t.targets}</h3>
+<div class="sheet">
+	<ul class="col left">
+		{#each layout.left as e, i (i)}{@render item(e.slot, e.v)}{/each}
+	</ul>
+
+	<div class="core">
+		{#if ev.damage}
+			{@const dmg = ev.damage}
+			{@const single = dmg.spells.length === 1}
+			<section class="hero">
+				<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
+				<strong class="big">{fmt(dmg.expected)}</strong>
+				<div class="spells">
+					{#each dmg.spells as d, i (i)}
+						<div class="srow">
+							<span class="sname">{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
+							<span class="savg">{fmt(d.result.expected * d.casts)}</span>
+							<span class="sdetail">
+								<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
+								<span title={t.criticalHit} class="crit">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+								<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
+							</span>
+						</div>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
+		<section class="keys">
+			{#each keyStats as [k, val] (k)}
+				<div class="key" class:neg={val < 0}>
+					<strong>{fmt(val)}</strong>
+					<span class={statClass(k)}>{statLabels[k]}</span>
+				</div>
+			{/each}
+		</section>
+
+		{#if ev.targets.length}
 			<ul class="targets">
 				{#each ev.targets as tg, i (i)}
 					<li class:ok={tg.met} class:ko={!tg.met}>
@@ -74,41 +122,33 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
-	{/if}
+		{/if}
 
-	<section>
-		<h3>{t.items}</h3>
-		<ul class="items">
-			{#each sorted as v, i (v.key + i)}
-				<li class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
-					<div class="item-head">
-						<span class="slot">{slotLabels[v.item.slot]}</span>
-						<span class="lvl">{v.item.level}</span>
-					</div>
-					<div class="name">{tr(v.item.name)}</div>
-					{#if runeText(v)}
-						<div class="rune">{runeText(v)}</div>
-					{/if}
-					{#if v.exo}
-						<div class="rune exo">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
-					{/if}
-					<div class="item-stats">
-						{#each statList(v.stats) as [k, val] (k)}
-							<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
-						{/each}
-					</div>
-					{#if unmet.has(v.item.id)}
-						<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
-					{/if}
-				</li>
-			{/each}
-		</ul>
-	</section>
+		{#if Object.keys(ev.allocation).length}
+			<p class="alloc">
+				<span class="muted">{t.allocation} {ev.pointsUsed}/{ev.pointsAvailable}</span>
+				{#each statList(ev.allocation) as [k, val] (k)}
+					<span class={statClass(k)}><b>{fmt(val)}</b> {statLabels[k]}</span>
+				{/each}
+			</p>
+		{/if}
+	</div>
 
+	<ul class="col right">
+		{#each layout.right as e, i (i)}{@render item(e.slot, e.v)}{/each}
+	</ul>
+</div>
+
+{#if layout.rest.length}
+	<ul class="dofus">
+		{#each layout.rest as v (v.key)}{@render item(v.item.slot, v)}{/each}
+	</ul>
+{/if}
+
+<div class="more">
 	{#if ev.setCounts.length}
-		<section>
-			<h3>{t.sets}</h3>
+		<details>
+			<summary>{t.sets} <span class="count">{ev.setCounts.length}</span></summary>
 			<ul class="sets">
 				{#each ev.setCounts as s (s.set.id)}
 					<li>
@@ -121,183 +161,59 @@
 					</li>
 				{/each}
 			</ul>
-		</section>
+		</details>
 	{/if}
-
-	{#if Object.keys(ev.allocation).length}
-		<section>
-			<h3>{t.allocation} <span class="h-count">{ev.pointsUsed}/{ev.pointsAvailable}</span></h3>
-			<div class="alloc">
-				{#each statList(ev.allocation) as [k, val] (k)}
-					<span class={statClass(k)}><b>{fmt(val)}</b> {statLabels[k]}</span>
-				{/each}
-			</div>
-		</section>
-	{/if}
-
-	<section>
-		<h3>{t.totals}</h3>
+	<details>
+		<summary>{t.totals}</summary>
 		<div class="totals">
 			{#each statList(ev.total) as [k, val] (k)}
 				<div class:neg={val < 0}><span class={statClass(k)}>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
 			{/each}
 		</div>
-	</section>
+	</details>
 </div>
 
 <style>
-	.build section {
-		margin-bottom: 1.4rem;
-	}
-	h3 {
-		display: flex;
-		align-items: center;
-		gap: 10px;
-		font-family: var(--display);
-		font-weight: 600;
-		font-size: 1rem;
-		color: var(--text);
-		margin: 0 0 0.6rem;
-	}
-	h3::after {
-		content: '';
-		flex: 1;
-		height: 1px;
-		background: linear-gradient(90deg, var(--border), transparent);
-	}
-	.h-count {
-		font-family: var(--body);
-		font-size: 0.8rem;
-		color: var(--muted);
-		font-weight: 400;
-	}
-	b {
-		font-weight: 700;
-	}
 	ul {
 		list-style: none;
 		padding: 0;
 		margin: 0;
 	}
-
-	/* Damage: one big number, then the detail per spell. */
-	.hero {
-		display: grid;
-		grid-template-columns: auto minmax(0, 1fr);
-		gap: 18px;
-		align-items: center;
-		padding: 16px 18px;
-		background:
-			linear-gradient(120deg, rgb(179 157 255 / 0.10), transparent 55%),
-			var(--panel-2);
-		border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
-		border-radius: 12px;
-	}
-	.big {
-		display: flex;
-		flex-direction: column;
-		padding-right: 18px;
-		border-right: 1px solid var(--border);
-	}
-	.big strong {
-		font-family: var(--display);
-		font-size: 2.6rem;
-		line-height: 1;
-		font-weight: 650;
-		color: var(--accent);
-		letter-spacing: -0.02em;
-		margin: 4px 0;
-	}
-	.label {
-		font-size: 0.72rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--muted);
-	}
-	.spells {
-		display: flex;
-		flex-direction: column;
-		font-size: 0.9rem;
-	}
-	.srow {
-		display: grid;
-		grid-template-columns: minmax(0, 1.5fr) 1fr 1fr 0.6fr 0.8fr;
-		gap: 8px;
-		padding: 5px 0;
-		border-bottom: 1px solid var(--border);
-		align-items: baseline;
-	}
-	.srow:last-child {
-		border-bottom: none;
-	}
-	.srow > span:not(.sname) {
-		text-align: right;
-		white-space: nowrap;
-	}
-	.shead {
-		font-size: 0.7rem;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: var(--muted);
-		padding-top: 0;
-	}
-	.sname {
+	b {
 		font-weight: 700;
 	}
-	.sname em {
-		color: var(--muted);
-		font-style: normal;
-		font-weight: 400;
-	}
-	.avg {
-		font-weight: 700;
-	}
-
-	/* Constraints: pills. */
-	.targets {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-	}
-	.targets li {
-		display: inline-flex;
-		align-items: baseline;
-		gap: 8px;
-		padding: 5px 12px;
-		border-radius: 999px;
-		background: var(--panel-2);
-		border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
-		font-size: 0.88rem;
-	}
-	.tname {
-		color: var(--text);
-	}
-	.ok {
-		color: var(--ok);
-	}
-	.ko {
-		color: var(--ko);
-	}
-
-	/* Items: cards. */
-	.items {
+	.sheet {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		grid-template-columns: minmax(0, 1fr) minmax(300px, 1.15fr) minmax(0, 1fr);
+		gap: 10px;
+		align-items: start;
+	}
+	.col {
+		display: flex;
+		flex-direction: column;
 		gap: 8px;
 	}
-	.items li {
-		position: relative;
-		padding: 10px 12px 12px;
+
+	/* Gear cards */
+	.item {
+		padding: 9px 12px 11px;
 		background: var(--panel-2);
 		border: 1px solid var(--border);
 		border-radius: 10px;
 	}
-	.items li.runed {
+	.item.runed {
 		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 	}
-	.items li.unmet {
+	.item.unmet {
 		border-color: var(--ko);
 		background: color-mix(in srgb, var(--ko) 8%, var(--panel-2));
+	}
+	.item.empty {
+		display: flex;
+		justify-content: space-between;
+		background: transparent;
+		border-style: dashed;
+		padding: 8px 12px;
 	}
 	.item-head {
 		display: flex;
@@ -319,44 +235,39 @@
 		content: 'niv. ';
 	}
 	.name {
-		font-family: var(--display);
 		font-weight: 600;
-		font-size: 1rem;
+		font-size: 0.98rem;
 		margin: 1px 0 2px;
 	}
 	.rune {
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		margin: 4px 0 2px;
+		margin: 3px 0 1px;
 		padding: 2px 8px 2px 6px;
-		font-size: 0.78rem;
-		font-weight: 700;
+		font-size: 0.76rem;
+		font-weight: 600;
 		color: var(--accent);
 		background: color-mix(in srgb, var(--accent) 12%, transparent);
 		border-radius: 4px;
 	}
 	.rune::before {
 		content: '';
-		width: 9px;
-		height: 9px;
-		background: var(--accent);
+		width: 8px;
+		height: 8px;
+		background: currentColor;
 		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
 	}
 	.rune.exo {
 		color: var(--el-water);
 		background: color-mix(in srgb, var(--el-water) 12%, transparent);
 	}
-	.rune.exo::before {
-		background: var(--el-water);
-	}
 	.item-stats {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2px 12px;
-		font-size: 0.82rem;
-		margin-top: 6px;
-		color: var(--text);
+		gap: 1px 10px;
+		font-size: 0.8rem;
+		margin-top: 5px;
 	}
 	.warn {
 		color: var(--ko);
@@ -364,43 +275,200 @@
 		margin-top: 6px;
 	}
 
-	.sets {
+	/* Centre column: score, key stats, constraints. */
+	.core {
+		display: flex;
+		flex-direction: column;
+		gap: 10px;
+	}
+	.hero {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		text-align: center;
+		padding: 18px 16px 12px;
+		border-radius: 14px;
+		background:
+			radial-gradient(120% 90% at 50% 0%, rgb(179 157 255 / 0.16), transparent 70%),
+			var(--panel-2);
+		border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+	}
+	.label {
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+	.big {
+		font-size: 3.2rem;
+		line-height: 1;
+		font-weight: 650;
+		letter-spacing: -0.03em;
+		color: var(--accent);
+		margin: 6px 0 12px;
+	}
+	.spells {
+		width: 100%;
+		display: flex;
+		flex-direction: column;
+		border-top: 1px solid var(--border);
+	}
+	.srow {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		grid-template-columns: minmax(0, 1fr) auto;
+		gap: 0 10px;
+		padding: 7px 2px;
+		border-bottom: 1px solid var(--border);
+		text-align: left;
+	}
+	.srow:last-child {
+		border-bottom: none;
+	}
+	.sname {
+		font-weight: 600;
+		font-size: 0.9rem;
+	}
+	.sname em {
+		color: var(--muted);
+		font-style: normal;
+		font-weight: 400;
+	}
+	.savg {
+		font-weight: 700;
+		text-align: right;
+	}
+	.sdetail {
+		grid-column: 1 / -1;
+		display: flex;
+		gap: 12px;
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	.sdetail .crit {
+		color: var(--text);
+	}
+
+	.keys {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+		gap: 6px;
+	}
+	.key {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		padding: 8px 4px;
+		background: var(--panel-2);
+		border-radius: 8px;
+		border: 1px solid var(--border);
+	}
+	.key strong {
+		font-size: 1.15rem;
+		font-weight: 650;
+		color: var(--text);
+	}
+	.key span {
+		font-size: 0.68rem;
+		color: var(--muted);
+		text-align: center;
+	}
+	.key span[class*='el-'] {
+		color: inherit;
+	}
+	.key .el-earth { color: var(--el-earth); }
+	.key .el-fire { color: var(--el-fire); }
+	.key .el-water { color: var(--el-water); }
+	.key .el-air { color: var(--el-air); }
+	.key .el-key { color: var(--text); }
+
+	.targets {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 6px;
+	}
+	.targets li {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 7px;
+		padding: 4px 11px;
+		border-radius: 999px;
+		background: var(--panel-2);
+		border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+		font-size: 0.84rem;
+	}
+	.tname {
+		color: var(--text);
+	}
+	.ok {
+		color: var(--ok);
+	}
+	.ko {
+		color: var(--ko);
+	}
+	.alloc {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 2px 10px;
+		margin: 0;
+		font-size: 0.8rem;
+	}
+
+	.dofus {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
 		gap: 8px;
+		margin-top: 10px;
 	}
-	.sets li {
-		padding: 8px 12px 10px;
-		border-left: 2px solid var(--border);
+
+	.more {
+		margin-top: 16px;
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
 	}
-	.set-name {
+	details {
+		border-top: 1px solid var(--border);
+		padding-top: 8px;
+	}
+	summary {
+		cursor: pointer;
+		font-weight: 600;
 		font-size: 0.92rem;
+		padding: 2px 0 6px;
+	}
+	summary::marker {
+		color: var(--muted);
 	}
 	.count {
-		font-size: 0.75rem;
+		font-size: 0.72rem;
+		font-weight: 500;
 		color: var(--muted);
 		background: var(--chip);
 		border-radius: 4px;
 		padding: 0 6px;
 		margin-left: 4px;
 	}
-	.alloc {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px;
-		font-size: 0.88rem;
+	.sets {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 8px;
+		padding-bottom: 8px;
 	}
-	.alloc span {
-		background: var(--panel-2);
-		border-radius: 6px;
-		padding: 4px 10px;
+	.sets li {
+		padding: 4px 12px 6px;
+		border-left: 2px solid var(--border);
 	}
-
+	.set-name {
+		font-size: 0.9rem;
+	}
 	.totals {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 		gap: 0 18px;
-		font-size: 0.86rem;
+		font-size: 0.85rem;
+		padding-bottom: 8px;
 	}
 	.totals div {
 		display: flex;
@@ -413,46 +481,22 @@
 		color: var(--muted);
 	}
 
+	/* Medium screens: summary on top, gear in two columns. */
+	@media (max-width: 1100px) {
+		.sheet {
+			grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+		}
+		.core {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+	}
 	@media (max-width: 640px) {
-		.hero {
+		.sheet {
 			grid-template-columns: minmax(0, 1fr);
-			gap: 12px;
 		}
 		.big {
-			border-right: none;
-			padding-right: 0;
-			border-bottom: 1px solid var(--border);
-			padding-bottom: 12px;
-		}
-		.shead {
-			display: none;
-		}
-		.srow {
-			grid-template-columns: repeat(4, minmax(0, 1fr));
-			gap: 2px 8px;
-			padding: 8px 0;
-		}
-		.sname {
-			grid-column: 1 / -1;
-		}
-		.srow > span:not(.sname) {
-			text-align: left;
-			display: flex;
-			flex-direction: column;
-			font-size: 0.85rem;
-		}
-		.srow > span[data-l]::before {
-			content: attr(data-l);
-			font-size: 0.62rem;
-			text-transform: uppercase;
-			letter-spacing: 0.04em;
-			color: var(--muted);
-			font-weight: 400;
-			white-space: normal;
-		}
-		.items,
-		.sets {
-			grid-template-columns: minmax(0, 1fr);
+			font-size: 2.8rem;
 		}
 	}
 </style>
