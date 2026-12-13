@@ -288,6 +288,7 @@
 	const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English', es: 'Español', pt: 'Português' };
 	const linkHash = () => `#q=${encodeQuery($state.snapshot(query))}&l=${getLang()}`;
 
+	let langOpen = $state(false);
 	function pickLang(l: Lang) {
 		setLang(l);
 		// Keep an existing link in step with the language shown.
@@ -376,7 +377,7 @@
 	</legend>
 {/snippet}
 
-<svelte:window onscroll={() => (spellTip = null)} />
+<svelte:window onscroll={() => (spellTip = null)} onclick={() => (langOpen = false)} onkeydown={(e) => e.key === 'Escape' && (langOpen = false)} />
 
 <svelte:head>
 	<title>{t.appTitle}</title>
@@ -390,14 +391,26 @@
 			<p>{t.appSubtitle}</p>
 		</div>
 	</div>
-	<label class="langs" title={t.language}>
-		<span aria-hidden="true">{getLang().toUpperCase()} <svg width="9" height="9" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></span>
-		<select aria-label={t.language} value={getLang()} onchange={(e) => pickLang(e.currentTarget.value as Lang)}>
-			{#each LANGS as l (l)}
-				<option value={l} lang={l}>{LANG_NAMES[l]}</option>
-			{/each}
-		</select>
-	</label>
+	<!-- Language menu: "FR ▾" opens a small styled list (Escape or a click outside closes it). -->
+	<div class="langs">
+		<button type="button" class="lang-btn" aria-haspopup="menu" aria-expanded={langOpen} aria-label={t.language} title={t.language} onclick={(e) => (e.stopPropagation(), (langOpen = !langOpen))}>
+			{getLang().toUpperCase()}
+			<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+		</button>
+		{#if langOpen}
+			<ul class="lang-menu" role="menu">
+				{#each LANGS as l (l)}
+					<li role="none">
+						<button type="button" role="menuitemradio" aria-checked={getLang() === l} class:on={getLang() === l} lang={l} onclick={() => ((langOpen = false), pickLang(l))}>
+							<span class="code">{l.toUpperCase()}</span>
+							<span>{LANG_NAMES[l]}</span>
+							{#if getLang() === l}<svg class="check" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+						</button>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</div>
 </header>
 
 {#if loadError}
@@ -771,37 +784,70 @@
 		color: var(--muted);
 		font-weight: 500;
 	}
-	/* Language: a small "FR ▾" over a native select (keyboard and phones get the real list). */
+	/* Language menu */
 	.langs {
 		position: relative;
+	}
+	.lang-btn {
 		display: inline-flex;
-		flex: none;
-		flex-direction: row;
 		align-items: center;
-		padding: 4px 8px;
-		border-radius: 6px;
+		gap: 5px;
+		padding: 5px 9px;
+		border: 1px solid transparent;
+		border-radius: 8px;
+		background: transparent;
 		color: var(--muted);
 		font-size: 0.75rem;
 		font-weight: 600;
 		letter-spacing: 0.04em;
-		cursor: pointer;
 	}
-	.langs:hover,
-	.langs:focus-within {
+	.lang-btn:hover,
+	.lang-btn[aria-expanded='true'] {
 		color: var(--text);
 		background: var(--chip);
+		border-color: var(--border);
 	}
-	.langs span {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-	}
-	.langs select {
+	.lang-menu {
 		position: absolute;
-		inset: 0;
-		opacity: 0;
-		cursor: pointer;
+		right: 0;
+		top: calc(100% + 6px);
+		z-index: 30;
+		min-width: 168px;
+		margin: 0;
+		padding: 4px;
+		list-style: none;
+		background: var(--panel);
+		border: 1px solid var(--line);
+		border-radius: 10px;
+		box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+	}
+	.lang-menu button {
+		display: flex;
+		align-items: center;
+		gap: 10px;
 		width: 100%;
+		padding: 7px 10px;
+		border: none;
+		border-radius: 7px;
+		background: transparent;
+		color: var(--text);
+		font-size: 0.85rem;
+		text-align: left;
+	}
+	.lang-menu button:hover,
+	.lang-menu button:focus-visible {
+		background: var(--chip);
+	}
+	.lang-menu .code {
+		width: 20px;
+		font-size: 0.7rem;
+		font-weight: 700;
+		letter-spacing: 0.04em;
+		color: var(--muted);
+	}
+	.lang-menu .check {
+		margin-left: auto;
+		color: var(--ok);
 	}
 	header p {
 		margin: 1px 0 0;
