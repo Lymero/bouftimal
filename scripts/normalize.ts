@@ -75,6 +75,7 @@ export interface RawSpellLevel {
 export interface RawSpell {
 	id: number;
 	name: RawText;
+	iconId?: number;
 }
 
 /** effectId -> characteristicOperator ('+' or '-') from the DofusDB effects table. */
@@ -227,7 +228,9 @@ export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellL
 			critical: spellDamageLines(l.criticalEffect ?? [])
 		}));
 	if (!grades.some((g) => g.normal.length > 0)) return null; // not a damage spell
-	return { id: raw.id, name: text(raw.name), breedId, grades };
+	const spell: SpellData = { id: raw.id, name: text(raw.name), breedId, grades };
+	if (raw.iconId) spell.iconId = raw.iconId;
+	return spell;
 }
 
 export function normalizeBreed(raw: { id: number; shortName?: RawText; name?: RawText }): Breed {

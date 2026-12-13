@@ -5,7 +5,9 @@
 	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
 	import RuneMark from './RuneMark.svelte';
+	import ItemImg from './ItemImg.svelte';
 	import SlotIcon from './SlotIcon.svelte';
+	import SpellImg from './SpellImg.svelte';
 
 	let { build }: { build: SolvedBuild } = $props();
 
@@ -102,7 +104,7 @@
 				onfocus={() => pick(v.key, false)}
 				onclick={() => pick(v.key, true)}
 			>
-				<SlotIcon slot={c.slot} size={side === 'bottom' ? 24 : 26} />
+				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
 			</button>
 			<span class="cap">
@@ -133,7 +135,7 @@
 						<div class="spells">
 							{#each dmg.spells as d, i (i)}
 								<div class="srow">
-									<span class="sname">{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
+									<span class="sname"><SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									<span class="sdetail">
 										<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
@@ -177,7 +179,7 @@
 			{@const v = selected}
 			<div class="detail" class:unmet={unmet.has(v.item.id)} aria-live="polite" bind:this={detailEl}>
 				<div class="detail-head">
-					<span class="slot small"><SlotIcon slot={v.item.slot} size={22} /></span>
+					<span class="slot small"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={34} /></span>
 					<div>
 						<div class="name">{tr(v.item.name)}</div>
 						<div class="sub">{slotLabels[v.item.slot]} · niv. {v.item.level}</div>
@@ -320,6 +322,10 @@
 			inset 0 0 0 1px rgb(0 0 0 / 0.5),
 			inset 0 -6px 12px rgb(0 0 0 / 0.35);
 	}
+	.slot :global(img) {
+		width: 78%;
+		height: 78%;
+	}
 	button.slot:hover {
 		filter: none;
 		border-color: #6a6862;
@@ -449,6 +455,9 @@
 		border-bottom: none;
 	}
 	.sname {
+		display: flex;
+		align-items: center;
+		gap: 6px;
 		font-weight: 600;
 		font-size: 0.88rem;
 	}

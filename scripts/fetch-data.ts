@@ -172,7 +172,7 @@ async function main() {
 	for (const v of variants) for (const id of v.spellIds) breedOfSpell.set(id, v.breedId);
 	const spellIds = [...breedOfSpell.keys()];
 	const rawSpells = (
-		await pool(chunks(spellIds, 40), (c) => fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'name')], 'spells'))
+		await pool(chunks(spellIds, 40), (c) => fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'name', 'iconId')], 'spells'))
 	).flat();
 	const rawLevels = (
 		await pool(chunks(spellIds, 20), (c) =>

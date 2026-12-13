@@ -4,6 +4,7 @@
 	import ItemPicker from '#lib/components/ItemPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
 	import Hint from '#lib/components/Hint.svelte';
+	import SpellImg from '#lib/components/SpellImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
 	import { defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult } from '#lib/core/solve.ts';
@@ -358,6 +359,7 @@
 					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
 					<div class="spell">
 						<div class="target">
+							<SpellImg iconId={sd?.iconId} size={32} />
 							<select bind:value={entry.spellId} aria-label={t.spell}>
 								{#each spells as s (s.id)}
 									<option value={s.id}>{tr(s.name)}</option>
@@ -643,7 +645,7 @@
 		gap: 6px;
 		align-items: center;
 	}
-	.target select:first-child,
+	.target > select:first-of-type,
 	.target .grow {
 		flex: 1;
 		min-width: 0;

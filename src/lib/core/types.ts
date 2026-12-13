@@ -86,6 +86,8 @@ export interface Spell {
 	critical: SpellDamageLine[];
 	/** A weapon hit: Puissance (armes) adds to Puissance, % dommages d'armes replaces % dommages sorts. */
 	weapon?: boolean;
+	/** DofusDB picture id (see #lib/icons.ts). */
+	iconId?: number;
 }
 
 export interface Breed {
