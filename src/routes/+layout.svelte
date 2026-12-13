@@ -1,6 +1,5 @@
 <script lang="ts">
-	import '@fontsource-variable/fraunces';
-	import '@fontsource-variable/atkinson-hyperlegible-next';
+	import '@fontsource-variable/geist';
 	import '../app.css';
 
 	let { children } = $props();

@@ -441,9 +441,8 @@
 		line-height: 1.1;
 	}
 	h1 span {
-		color: var(--accent);
-		font-style: italic;
-		font-weight: 500;
+		color: var(--muted);
+		font-weight: 400;
 	}
 	header p {
 		margin: 2px 0 0;
@@ -501,17 +500,16 @@
 		clear: both;
 	}
 	.num-tag {
-		font-family: var(--display);
-		font-style: italic;
+		font-size: 0.75rem;
 		font-weight: 600;
-		font-size: 0.85rem;
-		color: var(--accent);
+		color: var(--muted);
 		min-width: 1.4em;
 	}
 	.title {
 		font-family: var(--display);
-		font-weight: 650;
-		font-size: 1.12rem;
+		font-weight: 600;
+		font-size: 1.05rem;
+		letter-spacing: -0.01em;
 		flex: 1;
 	}
 	.help-btn {
@@ -525,9 +523,9 @@
 		background: transparent;
 	}
 	.help-btn.on {
-		color: var(--accent-ink);
-		background: var(--accent);
-		border-color: var(--accent);
+		color: var(--bg);
+		background: var(--text);
+		border-color: var(--text);
 	}
 	label {
 		display: flex;
@@ -651,12 +649,13 @@
 		align-self: flex-start;
 		background: transparent;
 		border: 1px dashed var(--border);
-		color: var(--accent);
+		color: var(--muted);
 		font-size: 0.85rem;
 		padding: 5px 12px;
 	}
 	.add:hover {
-		border-color: var(--accent);
+		border-color: var(--muted);
+		color: var(--text);
 	}
 	.presets {
 		display: flex;
@@ -671,8 +670,7 @@
 		background: var(--chip);
 	}
 	.presets button:hover {
-		border-color: var(--accent);
-		color: var(--accent);
+		border-color: var(--muted);
 	}
 	.presets button::before {
 		content: '+ ';
@@ -689,7 +687,7 @@
 		margin: 0;
 		font-size: 0.82rem;
 		color: var(--muted);
-		border-left: 2px solid var(--accent);
+		border-left: 2px solid var(--border);
 		padding: 2px 0 2px 10px;
 	}
 	.spell {

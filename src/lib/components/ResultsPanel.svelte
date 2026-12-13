@@ -151,8 +151,9 @@
 	h2 {
 		margin: 0;
 		font-family: var(--display);
-		font-weight: 650;
-		font-size: 1.35rem;
+		font-weight: 600;
+		font-size: 1.25rem;
+		letter-spacing: -0.01em;
 	}
 	.info {
 		font-size: 0.75rem;
@@ -294,17 +295,13 @@
 		min-width: 80px;
 	}
 	.tabs strong {
-		font-family: var(--display);
-		font-size: 1.05rem;
-		font-weight: 650;
+		font-size: 1rem;
+		font-weight: 600;
 	}
 	.tabs button.active {
 		background: var(--chip);
 		color: var(--text);
 		box-shadow: inset 0 -2px 0 var(--accent);
-	}
-	.tabs button.active strong {
-		color: var(--accent);
 	}
 	.export {
 		display: flex;
@@ -327,15 +324,15 @@
 		background: transparent;
 	}
 	.help-btn.on {
-		color: var(--accent-ink);
-		background: var(--accent);
-		border-color: var(--accent);
+		color: var(--bg);
+		background: var(--text);
+		border-color: var(--text);
 	}
 	.help {
 		margin: 0 0 8px;
 		font-size: 0.82rem;
 		color: var(--muted);
-		border-left: 2px solid var(--accent);
+		border-left: 2px solid var(--border);
 		padding: 2px 0 2px 10px;
 	}
 	.warn-text {

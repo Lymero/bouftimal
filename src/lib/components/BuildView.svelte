@@ -188,9 +188,9 @@
 		align-items: center;
 		padding: 16px 18px;
 		background:
-			linear-gradient(120deg, rgb(245 165 36 / 0.12), transparent 55%),
+			linear-gradient(120deg, rgb(179 157 255 / 0.10), transparent 55%),
 			var(--panel-2);
-		border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+		border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
 		border-radius: 12px;
 	}
 	.big {
@@ -201,9 +201,9 @@
 	}
 	.big strong {
 		font-family: var(--display);
-		font-size: 2.8rem;
+		font-size: 2.6rem;
 		line-height: 1;
-		font-weight: 700;
+		font-weight: 650;
 		color: var(--accent);
 		letter-spacing: -0.02em;
 		margin: 4px 0;
@@ -251,7 +251,6 @@
 	}
 	.avg {
 		font-weight: 700;
-		color: var(--accent);
 	}
 
 	/* Constraints: pills. */
@@ -321,8 +320,8 @@
 	}
 	.name {
 		font-family: var(--display);
-		font-weight: 650;
-		font-size: 1.05rem;
+		font-weight: 600;
+		font-size: 1rem;
 		margin: 1px 0 2px;
 	}
 	.rune {
@@ -379,8 +378,8 @@
 	}
 	.count {
 		font-size: 0.75rem;
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		color: var(--muted);
+		background: var(--chip);
 		border-radius: 4px;
 		padding: 0 6px;
 		margin-left: 4px;
