@@ -184,47 +184,63 @@
 				{/if}
 			</div>
 		{/if}
-		{#snippet tab(b: SolvedBuild, i: number, label: string)}
-			<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
-				<span>{label}</span>
-				<strong>{nf(b.score)}</strong>
-				{#if i > 0 && diffs[i]}<small class="diff" title="{t.differsBy}{t.sep}{diffs[i]?.full}">{diffs[i]?.short}</small>{/if}
-			</button>
-		{/snippet}
-		{#if noRune && !solving}
-			<!-- Dracorunes allowed: one row with them, one row without. -->
-			<div class="tabs rows" role="tablist">
-				<span class="rowlabel">{t.withRunes}</span>
-				<div class="row">
-					{#each result.builds as b, i (i)}{@render tab(b, i, `${t.build} ${i + 1}`)}{/each}
-					{#if result.builds.length > 1}
-						<button type="button" role="tab" aria-selected={comparing} class:active={comparing} class="cmp-tab" onclick={() => (comparing = true)}>
-							<span>{t.compare}</span>
+		{@const withRunes = !!noRune && !solving}
+		{#if withRunes || result.builds.length > 1}
+			<div class="picker">
+				{#if noRune && !solving}
+					<!-- With / without Dracorunes: a switch, the gap on the "without" side. -->
+					<div class="rseg" role="tablist" aria-label={t.withRunes}>
+						<button type="button" role="tab" aria-selected={active !== -1} class:on={active !== -1} onclick={() => ((active = 0), (comparing = false))}>
+							{t.withRunes} <strong>{nf(result.builds[0].score)}</strong>
 						</button>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={active === -1}
+							class:on={active === -1}
+							disabled={!noRuneBuild}
+							title={gap && gap.abs <= 0 ? t.runesNoGain : undefined}
+							onclick={() => ((active = -1), (comparing = false))}
+						>
+							{t.withoutShort}
+							{#if noRuneBuild}
+								<strong>{nf(noRuneBuild.score)}</strong>
+								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title={pctText(-gap.pct)}>({signed(-gap.abs)})</small>{/if}
+							{:else}
+								<span class="spinner" aria-label={t.solving}></span>
+							{/if}
+						</button>
+					</div>
+					{#if noRune.running}
+						<button type="button" class="skip" title={t.runesSkip} aria-label={t.runesSkip} onclick={onStopNoRune}>×</button>
+					{:else}
+						<Hint text={t.runesHint} align="start" />
 					{/if}
-				</div>
-				<span class="rowlabel">{t.withoutRunes}</span>
-				<div class="row">
-					{#if noRuneBuild}
-						{@render tab(noRuneBuild, -1, `${t.build} 1`)}
-						{#if gap && gap.abs > 0}
-							<span class="gap">{t.runesGain} <strong>{signed(gap.abs)}</strong> <span>({pctText(gap.pct)})</span><Hint text={t.runesHint} align="end" /></span>
-						{:else if gap}
-							<span class="gap warn-text">{t.runesNoGain}</span>
+				{/if}
+				{#if active !== -1 && result.builds.length > 1}
+					<div class="pills" role="tablist" aria-label={t.build}>
+						{#each result.builds as b, i (i)}
+							<button
+								type="button"
+								role="tab"
+								class="pill"
+								aria-selected={!comparing && i === active}
+								class:on={!comparing && i === active}
+								title={i > 0 && diffs[i] ? `${t.differsBy}${t.sep}${diffs[i]?.full}` : undefined}
+								onclick={() => ((active = i), (comparing = false))}
+							>
+								{t.build} {i + 1} <strong>{nf(b.score)}</strong>
+							</button>
+						{/each}
+						{#if !solving}
+							<button type="button" role="tab" class="pill cmp" aria-selected={comparing} class:on={comparing} onclick={() => (comparing = true)}>
+								<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
+									><path d="M2 3h5v10H2zM9 3h5v10H9z" fill="none" stroke="currentColor" stroke-width="1.4" /></svg
+								>
+								{t.compare}
+							</button>
 						{/if}
-					{:else if noRune.running}
-						<span class="muted computing">{t.runesComputing}</span>
-						<button type="button" class="link" onclick={onStopNoRune}>{t.runesSkip}</button>
-					{/if}
-				</div>
-			</div>
-		{:else if result.builds.length > 1}
-			<div class="tabs" role="tablist">
-				{#each result.builds as b, i (i)}{@render tab(b, i, `${t.build} ${i + 1}`)}{/each}
-				{#if !solving}
-					<button type="button" role="tab" aria-selected={comparing} class:active={comparing} class="cmp-tab" onclick={() => (comparing = true)}>
-						<span>{t.compare}</span>
-					</button>
+					</div>
 				{/if}
 			</div>
 		{/if}
@@ -361,91 +377,111 @@
 		content: '✗';
 		color: var(--ko);
 	}
-	/* Build picker: plain text, the chosen one in full white. */
-	.tabs .cmp-tab {
-		margin-left: auto;
-	}
-	.tabs {
+	/* Build picker: the with / without Dracorunes switch, then one pill per build. */
+	.picker {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 22px;
+		align-items: center;
+		gap: 8px 14px;
 		margin: 2px 0 14px;
-		padding-bottom: 10px;
+		padding-bottom: 12px;
 		border-bottom: 1px solid var(--border);
 	}
-	.tabs button {
+	.rseg {
 		display: flex;
-		align-items: baseline;
-		gap: 8px;
-		border: none;
-		background: transparent;
-		color: var(--muted);
-		padding: 2px 0;
-		font-size: 0.9rem;
+		gap: 3px;
+		padding: 3px;
+		border-radius: 8px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
 	}
-	.tabs button:hover {
-		background: transparent;
-		color: var(--text);
-	}
-	.tabs strong {
-		font-weight: 600;
-	}
-	.tabs button.active strong {
-		font-weight: 800;
-	}
-	.tabs .diff {
-		color: var(--muted);
-		font-size: 0.75rem;
-		white-space: nowrap;
-	}
-	.tabs button.active {
-		color: var(--text);
-	}
-	.tabs button.active span {
-		text-decoration: underline;
-		text-underline-offset: 4px;
-		text-decoration-color: var(--line);
-	}
-	/* With / without Dracorunes: a label column and a row of builds each. */
-	.tabs.rows {
-		display: grid;
-		grid-template-columns: max-content 1fr;
-		align-items: baseline;
-		gap: 8px 18px;
-	}
-	.rowlabel {
-		color: var(--muted);
-		font-size: 0.75rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-	}
-	.row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 4px 22px;
-	}
-	.gap {
+	.rseg button {
 		display: inline-flex;
 		align-items: baseline;
 		gap: 6px;
-		font-size: 0.85rem;
-		color: var(--muted);
-	}
-	.gap strong {
-		color: var(--ok);
-		font-size: 1rem;
-	}
-	.computing {
-		font-size: 0.85rem;
-	}
-	.link {
+		padding: 6px 12px;
 		border: none;
+		border-radius: 6px;
 		background: transparent;
-		padding: 0;
-		text-decoration: underline;
 		color: var(--muted);
-		font-size: 0.8rem;
+		font-size: 0.85rem;
+	}
+	.rseg button:hover:not(:disabled) {
+		background: transparent;
+		color: var(--text);
+	}
+	.rseg button.on {
+		background: var(--chip);
+		color: var(--text);
+		box-shadow: inset 0 0 0 1px var(--line);
+	}
+	.rseg button:disabled {
+		cursor: default;
+		opacity: 1;
+	}
+	.rseg strong {
+		font-weight: 700;
+	}
+	.gapv {
+		color: var(--muted);
+		font-size: 0.78rem;
+	}
+	.gapv.warn {
+		color: var(--warn);
+	}
+	.spinner {
+		width: 12px;
+		height: 12px;
+		align-self: center;
+		border: 2px solid var(--line);
+		border-top-color: var(--text);
+		border-radius: 50%;
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
+	}
+	.skip {
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border-radius: 50%;
+		font-size: 1rem;
+		line-height: 1;
+		color: var(--muted);
+	}
+	.pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 4px 11px;
+		border-radius: 999px;
+		border: 1px solid var(--border);
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.82rem;
+	}
+	.pill:hover {
+		background: transparent;
+		color: var(--text);
+	}
+	.pill.on {
+		color: var(--text);
+		border-color: var(--line);
+		background: var(--chip);
+	}
+	.pill strong {
+		font-weight: 600;
+	}
+	.pill.on strong {
+		font-weight: 800;
 	}
 	.export {
 		display: flex;

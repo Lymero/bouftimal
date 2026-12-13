@@ -37,9 +37,7 @@ const t: Messages = {
 	workerError: 'Erro do worker',
 	solveMsgs,
 	withRunes: 'Com Dracorrunas',
-	withoutRunes: 'Sem Dracorrunas',
-	runesGain: 'Ganho das Dracorrunas',
-	runesComputing: 'calculando…',
+	withoutShort: 'Sem',
 	runesHint:
 		'Diferença entre o melhor equipamento com Dracorrunas e o melhor sem. Em cada item, o número da Dracorruna é o que ela traz a este equipamento (retirada sozinha, o resto igual).',
 	runeNeeded: 'necessária para uma restrição',

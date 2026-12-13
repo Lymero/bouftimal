@@ -37,9 +37,7 @@ const t: Messages = {
 	workerError: 'Worker error',
 	solveMsgs,
 	withRunes: 'With Dracorunes',
-	withoutRunes: 'Without Dracorunes',
-	runesGain: 'Dracorune gain',
-	runesComputing: 'computing…',
+	withoutShort: 'Without',
 	runesHint:
 		'Gap between the best build with Dracorunes and the best without. On each item, the Dracorune’s number is what it brings to this build (removed alone, the rest unchanged).',
 	runeNeeded: 'needed for a constraint',

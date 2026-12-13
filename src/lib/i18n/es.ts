@@ -37,9 +37,7 @@ const t: Messages = {
 	workerError: 'Error del worker',
 	solveMsgs,
 	withRunes: 'Con Dracorrunas',
-	withoutRunes: 'Sin Dracorrunas',
-	runesGain: 'Ganancia de las Dracorrunas',
-	runesComputing: 'calculando…',
+	withoutShort: 'Sin',
 	runesHint:
 		'Diferencia entre el mejor equipo con Dracorrunas y el mejor sin ellas. En cada objeto, la cifra de la Dracorruna es lo que aporta a este equipo (quitada sola, el resto sin cambios).',
 	runeNeeded: 'necesaria para una restricción',

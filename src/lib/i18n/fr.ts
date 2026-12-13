@@ -238,9 +238,7 @@ export const fr = {
 	lockedItem: '✓ Imposé',
 	imposedItem: 'Objet imposé',
 	withRunes: 'Avec Dracorunes',
-	withoutRunes: 'Sans Dracorunes',
-	runesGain: 'Gain des Dracorunes',
-	runesComputing: 'calcul…',
+	withoutShort: 'Sans',
 	runesHint:
 		'Écart entre le meilleur stuff avec Dracorunes et le meilleur sans. Sur chaque objet, le chiffre de la Dracorune est ce qu’elle apporte à ce stuff (retirée seule, le reste inchangé).',
 	runeNeeded: 'nécessaire pour une contrainte',
