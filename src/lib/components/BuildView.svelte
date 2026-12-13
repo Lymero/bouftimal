@@ -1,4 +1,22 @@
+<script lang="ts" module>
+	import type { SolveQuery } from '#lib/core/query.ts';
+	import type { GameData } from '#lib/core/types.ts';
+	/** Tools on result items: lock or exclude them for the next search, compare swaps. */
+	export interface ItemTools {
+		data: GameData;
+		/** Query of the search that produced the build. */
+		query: SolveQuery;
+		/** Current locked / excluded items (next search). */
+		locked: number[];
+		excluded: number[];
+		onLock: (itemId: number) => void;
+		onExclude: (itemId: number) => void;
+		onRerun: () => void;
+	}
+</script>
+
 <script lang="ts">
+	import { slotAlternatives } from '#lib/alternatives.ts';
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
@@ -11,7 +29,7 @@
 	import { canCrit, type RangeKind } from '#lib/core/damage.ts';
 	import { relevantStats, statImpacts } from '#lib/statImpact.ts';
 
-	let { build, range = 'ranged' }: { build: SolvedBuild; range?: RangeKind } = $props();
+	let { build, range = 'ranged', tools }: { build: SolvedBuild; range?: RangeKind; tools?: ItemTools } = $props();
 
 	const ev = $derived(build.evaluation);
 
@@ -57,22 +75,32 @@
 	 * Mouse: hover. Keyboard: focus. Touch: tap to open, tap elsewhere to close.
 	 */
 	type Side = 'left' | 'right' | 'bottom';
-	let tip = $state<{ v: ItemVariant; anchor: HTMLElement; side: Side } | null>(null);
+	/** pinned: opened by a click, with the item tools; stays open until a click elsewhere. */
+	let tip = $state<{ v: ItemVariant; anchor: HTMLElement; side: Side; pinned?: boolean } | null>(null);
+	let changed = $state(false);
 	let tipEl: HTMLElement | undefined = $state();
 	let tipPos = $state({ left: 0, top: 0, ready: false });
 	let lastPointer = 'mouse';
-	function show(v: ItemVariant, anchor: HTMLElement, side: Side) {
-		if (tip?.v.key !== v.key) tipPos = { left: 0, top: 0, ready: false };
-		tip = { v, anchor, side };
+	function show(v: ItemVariant, anchor: HTMLElement, side: Side, pinned = false) {
+		if (tip?.pinned && !pinned) return;
+		if (tip?.v.key !== v.key || tip.pinned !== pinned) tipPos = { left: 0, top: 0, ready: false };
+		if (tip?.v.key !== v.key) changed = false;
+		tip = { v, anchor, side, pinned };
 	}
 	function hide(key: string) {
-		if (tip?.v.key === key) tip = null;
+		if (tip?.v.key === key && !tip.pinned) tip = null;
 	}
 	function onSlotClick(v: ItemVariant, e: MouseEvent, side: Side) {
-		if (lastPointer === 'mouse') return;
+		if (lastPointer === 'mouse' && !tools) return;
 		e.stopPropagation();
-		if (tip?.v.key === v.key) tip = null;
-		else show(v, e.currentTarget as HTMLElement, side);
+		if (tip?.v.key === v.key && (tip.pinned || lastPointer !== 'mouse')) tip = null;
+		else show(v, e.currentTarget as HTMLElement, side, !!tools);
+	}
+	/** Top 5 swaps for the pinned slot (computed only when pinned). */
+	const alternatives = $derived(tip?.pinned && tools ? slotAlternatives(tools.data, tools.query, build, tip.v) : []);
+	function act(fn: (id: number) => void, id: number) {
+		fn(id);
+		changed = true;
 	}
 	$effect(() => {
 		if (!tip || !tipEl) return;
@@ -100,8 +128,9 @@
 		top = Math.min(Math.max(pad, top), vh - pad - h);
 		tipPos = { left, top, ready: true };
 	});
-	function closeOnOutside() {
-		if (lastPointer !== 'mouse') tip = null;
+	function closeOnOutside(e: MouseEvent) {
+		if (tipEl?.contains(e.target as Node)) return;
+		if (lastPointer !== 'mouse' || tip?.pinned) tip = null;
 	}
 
 	/** Stats this build cares about (damage and targets), and what more of each would add. */
@@ -327,6 +356,7 @@
 		id="item-tip"
 		role="tooltip"
 		class="tip"
+		class:pinned={tip.pinned}
 		class:unmet={unmet.has(v.item.id)}
 		style:left="{tipPos.left}px"
 		style:top="{tipPos.top}px"
@@ -356,6 +386,45 @@
 		{/if}
 		{#if unmet.has(v.item.id)}
 			<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
+		{/if}
+		{#if tools && !tip.pinned}
+			<div class="tip-hint">{t.clickForTools}</div>
+		{/if}
+		{#if tools && tip.pinned}
+			{@const locked = tools.locked.includes(v.item.id)}
+			{@const excluded = tools.excluded.includes(v.item.id)}
+			<div class="tools">
+				<button type="button" class:on={locked} aria-pressed={locked} onclick={() => act(tools.onLock, v.item.id)}>
+					{locked ? t.lockedItem : t.lockItem}
+				</button>
+				<button type="button" class:on={excluded} aria-pressed={excluded} onclick={() => act(tools.onExclude, v.item.id)}>
+					{excluded ? t.excludedItem : t.excludeItem}
+				</button>
+				{#if changed}
+					<button type="button" class="rerun" onclick={() => { tip = null; tools.onRerun(); }}>{t.rerun}</button>
+				{/if}
+			</div>
+			{#if alternatives.length}
+				<div class="alts">
+					<div class="alts-title">{t.swapTitle}</div>
+					<ul>
+						{#each alternatives as a (a.item.id)}
+							{@const d = a.deltaDamage ?? a.deltaScore}
+							<li class:breaks={a.breaks}>
+								<ItemImg iconId={a.item.iconId} slot={a.item.slot} size={24} />
+								<span class="alt-name" title={tr(a.item.name)}>{tr(a.item.name)}</span>
+								<span class="alt-delta" class:up={d > 0.5} class:down={d < -0.5} title={a.breaks ? t.swapBreaks : undefined}>
+									{a.breaks ? '⚠ ' : ''}{d > 0 ? '+' : ''}{fmt(d)}{a.deltaDamage !== undefined ? ` ${t.dmgShort}` : ''}
+								</span>
+								<button type="button" class="alt-lock" title={t.lockItem} aria-label="{t.lockItem} : {tr(a.item.name)}" onclick={() => act(tools.onLock, a.item.id)}>
+									{tools.locked.includes(a.item.id) ? '✓' : '+'}
+								</button>
+							</li>
+						{/each}
+					</ul>
+					<div class="alts-note">{t.swapNote}</div>
+				</div>
+			{/if}
 		{/if}
 	</div>
 {/if}
@@ -846,6 +915,108 @@
 		display: grid;
 		gap: 3px;
 		font-size: 0.86rem;
+	}
+	.tip.pinned {
+		pointer-events: auto;
+		width: 300px;
+		max-height: calc(100vh - 16px);
+		overflow-y: auto;
+	}
+	.tip-hint {
+		margin-top: 8px;
+		font-size: 0.72rem;
+		color: var(--muted);
+	}
+	.tools {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 10px;
+		padding-top: 10px;
+		border-top: 1px solid var(--border);
+	}
+	.tools button {
+		flex: 1;
+		padding: 6px 10px;
+		border: 1px solid var(--line);
+		border-radius: 8px;
+		background: var(--panel-2);
+		color: var(--text);
+		font-size: 0.8rem;
+		font-weight: 600;
+	}
+	.tools button:hover {
+		background: var(--chip);
+	}
+	.tools button.on {
+		border-color: var(--accent);
+		box-shadow: inset 0 0 0 1px var(--accent);
+	}
+	.tools .rerun {
+		flex-basis: 100%;
+		background: var(--accent);
+		color: var(--accent-ink);
+		border-color: var(--accent);
+	}
+	.tools .rerun:hover {
+		background: #fffdf8;
+	}
+	.alts {
+		margin-top: 10px;
+	}
+	.alts-title {
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+		margin-bottom: 4px;
+	}
+	.alts li {
+		display: flex;
+		align-items: center;
+		gap: 7px;
+		padding: 3px 0;
+		font-size: 0.8rem;
+	}
+	.alts li.breaks {
+		opacity: 0.6;
+	}
+	.alt-name {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.alt-delta {
+		font-variant-numeric: tabular-nums;
+		color: var(--muted);
+		white-space: nowrap;
+	}
+	.alt-delta.up {
+		color: var(--ok);
+	}
+	.alt-delta.down {
+		color: var(--ko);
+	}
+	.alt-lock {
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border: 1px solid var(--line);
+		border-radius: 6px;
+		background: transparent;
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.alt-lock:hover {
+		color: var(--text);
+		background: var(--chip);
+	}
+	.alts-note {
+		margin-top: 4px;
+		font-size: 0.7rem;
+		color: var(--muted);
 	}
 	.tip-others {
 		margin-top: 8px;

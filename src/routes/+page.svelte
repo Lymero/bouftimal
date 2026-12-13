@@ -189,6 +189,19 @@
 	/** A combo can span several turns: how many, with the PA the constraints ask for (else 12). */
 	const turns = $derived(comboAp > 0 ? Math.ceil(comboAp / (Number(apGoal) || 12)) : 0);
 
+	/** The query of the last search: result items are evaluated against it. */
+	let solvedQuery = $state<SolveQuery | null>(null);
+	/** Result item tools: lock (impose) or exclude an item, toggling it off if already set. */
+	function lockItem(id: number) {
+		const on = query.lockedItems.includes(id);
+		query.lockedItems = on ? query.lockedItems.filter((x) => x !== id) : [...query.lockedItems, id];
+		query.excludedItems = query.excludedItems.filter((x) => x !== id);
+	}
+	function excludeItem(id: number) {
+		const on = query.excludedItems.includes(id);
+		query.excludedItems = on ? query.excludedItems.filter((x) => x !== id) : [...query.excludedItems, id];
+		query.lockedItems = query.lockedItems.filter((x) => x !== id);
+	}
 	/** Settings of the last search, to flag changes made during or after it. */
 	let searchedKey = $state('');
 	const settingsKey = () => JSON.stringify([$state.snapshot(query), $state.snapshot(weightRows)]);
@@ -202,6 +215,7 @@
 		history.replaceState(null, '', `#q=${encodeQuery($state.snapshot(query))}`);
 		await tick();
 		searchedKey = settingsKey();
+		solvedQuery = $state.snapshot(query);
 		solving = true;
 		stopped = false;
 		solveError = '';
@@ -624,6 +638,17 @@
 			rollMode={query.rollMode}
 			scrolls={query.character.scrolls}
 			range={query.range}
+			tools={data && solvedQuery
+				? {
+						data,
+						query: solvedQuery,
+						locked: query.lockedItems,
+						excluded: query.excludedItems,
+						onLock: lockItem,
+						onExclude: excludeItem,
+						onRerun: solve
+					}
+				: undefined}
 		/>
 	</main>
 {/if}
