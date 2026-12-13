@@ -257,6 +257,22 @@ describe('other item effects', () => {
 		]);
 	});
 
+	it('shows the passive spell of Dofus and legendary items, not their lore', () => {
+		const raw = {
+			id: 20360, name: { fr: 'Diadème de Ganymède' }, level: 200, typeId: 16,
+			description: { fr: '« Quand une jeune âme quitte le temple... »' },
+			effects: [{ effectId: 984, characteristic: 0, category: 0, from: 0, to: 0 }],
+			possibleEffects: [{ effectId: 1175, diceNum: 11361, diceSide: 1 }]
+		} as RawItem;
+		const passive = (id: number) =>
+			id === 11361
+				? { fr: '{{spell,11361,1::Sagesse de Ganymède}} :\n• Le porteur gagne 2 PA les tours pairs, mais perd 1 PA et 1 PM les tours impairs.' }
+				: undefined;
+		expect(otherEffects(raw, new Map([[984, { description: {} }]]), undefined, passive).map((o) => o.fr)).toEqual([
+			'Sagesse de Ganymède :\n• Le porteur gagne 2 PA les tours pairs, mais perd 1 PA et 1 PM les tours impairs.'
+		]);
+	});
+
 	it('shows the description for any tooltip effect without text of its own', () => {
 		const infos = new Map([
 			[2800, { description: { fr: '' }, showInTooltip: true }],

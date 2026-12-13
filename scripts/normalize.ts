@@ -52,6 +52,8 @@ export interface RawItem {
 	twoHanded?: boolean;
 	etheral?: boolean;
 	description?: RawText;
+	/** Effects as templates (dice): where the item's passive spell is named (effect 1175). */
+	possibleEffects?: Array<{ effectId: number; diceNum: number; diceSide?: number }>;
 }
 
 export interface RawItemSet {
@@ -176,11 +178,23 @@ const WEAPON_HIT = 2;
 const SPELL_BONUS = 3;
 /** "Effet spécial": the effect is told by the item's description (Dofus, legendary items). */
 export const SPECIAL_EFFECT = 984;
+/** Passive spell of the item (Dofus, legendary items): diceNum = spell id, diceSide = grade. */
+export const PASSIVE_SPELL = 1175;
+
+/** Spell ids of an item's passives. */
+export const passiveSpellIds = (raw: RawItem) =>
+	(raw.possibleEffects ?? []).filter((e) => e.effectId === PASSIVE_SPELL && e.diceNum > 0).map((e) => e.diceNum);
 /** Shown as is although not a weapon hit or a spell bonus. */
 const SHOWN_EFFECTS = new Set([4280]); // Dracorune impossible
 
 /** Description text without markup. */
-const plain = (s: string) => s.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1').replace(/<[^>]+>/g, '').replace(/[ \t]+/g, ' ').trim();
+const plain = (s: string) =>
+	s
+		.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1')
+		.replace(/<[^>]+>/g, '')
+		.replace(/[ \t]+/g, ' ')
+		.replace(/ *\n */g, '\n')
+		.trim();
 
 /**
  * Effects shown in game that are not stats the solver reads: weapon hits, class-spell bonuses
@@ -190,20 +204,27 @@ const plain = (s: string) => s.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1').
 export function otherEffects(
 	raw: RawItem,
 	infos?: Map<number, EffectInfo>,
-	spellName?: (id: number) => RawText | undefined
+	spellName?: (id: number) => RawText | undefined,
+	/** Description of an item's passive spell (effect 1175). */
+	passiveText?: (spellId: number) => RawText | undefined
 ): I18nText[] {
 	if (!infos) return [];
 	const out: I18nText[] = [];
 	const push = (t: I18nText) => {
 		if (t.fr && !out.some((o) => o.fr === t.fr)) out.push(t);
 	};
+	for (const id of passiveSpellIds(raw)) {
+		const d = passiveText?.(id);
+		if (d?.fr) push({ fr: plain(d.fr), ...(d.en ? { en: plain(d.en) } : {}) });
+	}
 	for (const e of raw.effects) {
 		if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
 		// The item's own effect (legendary passives and the like): its text is the item description.
 		// 984 is the usual marker; any other tooltip effect with no text of its own means the same.
 		const info = infos.get(e.effectId);
 		if (e.effectId === SPECIAL_EFFECT || (info?.showInTooltip && !info.description?.fr?.trim())) {
-			if (raw.description?.fr) push({ fr: plain(raw.description.fr), ...(raw.description.en ? { en: plain(raw.description.en) } : {}) });
+			// with a passive spell, the description is lore: the spell already tells the effect
+			if (raw.description?.fr && !passiveSpellIds(raw).length) push({ fr: plain(raw.description.fr), ...(raw.description.en ? { en: plain(raw.description.en) } : {}) });
 			continue;
 		}
 		if (e.category !== WEAPON_HIT && e.category !== SPELL_BONUS && !SHOWN_EFFECTS.has(e.effectId)) continue;

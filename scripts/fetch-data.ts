@@ -16,6 +16,7 @@ import {
 	normalizeBreed,
 	normalizeItem,
 	otherEffects,
+	passiveSpellIds,
 	normalizeSet,
 	normalizeSpell,
 	CAST_SPELL_EFFECT,
@@ -123,7 +124,7 @@ function writeOtherEffectsReport(rawItems: RawItem[], infos: Map<number, EffectI
 		}
 	// Items with a description but no effect shown: lore text, or a passive we fail to detect.
 	const described = rawItems
-		.filter((r) => r.description?.fr?.trim() && !otherEffects(r, infos).length)
+		.filter((r) => r.description?.fr?.trim() && !passiveSpellIds(r).length && !otherEffects(r, infos).length)
 		.map((r) => ({ id: r.id, item: r.name?.fr, level: r.level, description: r.description?.fr, effects: r.effects.filter((e) => !CHARACTERISTIC_TO_STAT[e.characteristic]) }));
 	const out = resolve('data-cache/other-effects.json');
 	mkdirSync(dirname(out), { recursive: true });
@@ -169,7 +170,7 @@ async function main() {
 		'items',
 		[
 			...inList('typeId', typeIds),
-			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral', 'description')
+			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral', 'description', 'possibleEffects')
 		],
 		'items'
 	);
@@ -248,8 +249,14 @@ async function main() {
 	// Item effects that name a class spell need the spell names: fill them in now.
 	const spellNames = new Map(rawSpells.map((sp) => [sp.id, sp.name]));
 	const rawById = new Map(rawItems.map((r) => [r.id, r]));
+	// Passives of Dofus and legendary items are spells: their description is the effect's text.
+	const passiveIds = [...new Set(items.flatMap((i) => passiveSpellIds(rawById.get(i.id)!)))];
+	const passiveSpells = (
+		await pool(chunks(passiveIds, 40), (c) => fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'description')], 'passifs'))
+	).flat();
+	const passiveTexts = new Map(passiveSpells.map((sp) => [sp.id, sp.description]));
 	for (const item of items) {
-		const others = otherEffects(rawById.get(item.id)!, infos, (id) => spellNames.get(id));
+		const others = otherEffects(rawById.get(item.id)!, infos, (id) => spellNames.get(id), (id) => passiveTexts.get(id));
 		if (others.length) item.others = others;
 		else delete item.others;
 	}

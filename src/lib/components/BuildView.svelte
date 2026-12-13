@@ -1076,6 +1076,8 @@
 		gap: 3px;
 		font-size: 0.78rem;
 		color: var(--warn);
+		/* passives come as several lines ("• ...") */
+		white-space: pre-line;
 	}
 	.tip .warn {
 		margin-top: 8px;
