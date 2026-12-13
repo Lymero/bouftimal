@@ -95,7 +95,7 @@
 		return out;
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
-	/** Spell tiles: a click adds one cast, a right-click or the small − removes one. */
+	/** Spell tiles: a click picks a spell or removes one cast, the small + adds one. */
 	function addCast(id: number) {
 		const list = query.combo ?? [];
 		const e = list.find((x) => x.spellId === id);
@@ -599,7 +599,7 @@
 						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
 					{/if}
 				</div>
-				<!-- Spell picker: a click adds a cast, a right-click or the small − removes one; the badge shows counts above 1. -->
+				<!-- Spell picker: a click picks a spell or removes one cast, the small + adds one; the badge shows counts above 1. -->
 				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
 					{#each spells as s (s.id)}
 						{@const g = spellAtLevel(s, query.character.level)}
@@ -611,15 +611,11 @@
 								class="spell-tile"
 								class:on={n > 0}
 								aria-label="{tr(s.name)}{n > 0 ? ` × ${n}` : ''}"
-								onclick={() => addCast(s.id)}
-								oncontextmenu={(e) => {
-									e.preventDefault();
-									removeCast(s.id);
-								}}
+								onclick={() => (n > 0 ? removeCast(s.id) : addCast(s.id))}
 								onkeydown={(e) => {
-									if (e.key === '-' || e.key === 'Backspace' || e.key === 'Delete') {
+									if (e.key === '+' && n > 0) {
 										e.preventDefault();
-										removeCast(s.id);
+										addCast(s.id);
 									}
 								}}
 								onpointerenter={tip}
@@ -631,7 +627,7 @@
 								{#if n > 1}<span class="badge">{n}</span>{/if}
 							</button>
 							{#if n > 0}
-								<button type="button" class="minus" aria-label="{t.removeCast}{t.sep}{tr(s.name)}" onclick={() => removeCast(s.id)}>−</button>
+								<button type="button" class="plus-btn" aria-label="{t.addCastLabel}{t.sep}{tr(s.name)}" onclick={() => addCast(s.id)}>+</button>
 							{/if}
 						</div>
 					{/each}
@@ -641,7 +637,7 @@
 					<div class="spell-tip" class:below={spellTip.below} role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
 						<b>{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}</b>
 						<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
-						<small>{t.spellTileHelp}</small>
+						<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
 					</div>
 				{/if}
 				{#if (query.combo ?? []).length > LIST_MAX}
@@ -1295,8 +1291,8 @@
 		border-color: var(--accent);
 		box-shadow: 0 0 0 1px var(--accent);
 	}
-	/* Remove one cast: shown on picked tiles, at the opposite corner from the count. */
-	.minus {
+	/* Add one cast: shown on picked tiles, at the opposite corner from the count. */
+	.plus-btn {
 		position: absolute;
 		top: -6px;
 		left: -6px;
@@ -1315,17 +1311,18 @@
 		opacity: 0;
 		transition: opacity 0.12s;
 	}
-	.spell-cell:hover .minus,
-	.spell-cell:has(:focus-visible) .minus {
+	.spell-cell:hover .plus-btn,
+	.spell-cell:has(:focus-visible) .plus-btn {
 		opacity: 1;
 	}
-	.minus:hover {
-		background: #8f4740;
+	.plus-btn:hover {
+		background: var(--accent);
+		color: var(--accent-ink);
 		border-color: transparent;
 	}
 	/* Touch screens have no hover: keep it visible. */
 	@media (hover: none) {
-		.minus {
+		.plus-btn {
 			opacity: 1;
 		}
 	}
