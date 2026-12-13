@@ -48,9 +48,10 @@ const g = (s: StatVec, k: StatKey) => s[k] ?? 0;
 
 /** A line's element: for "best/worst element" lines, the caster's highest/lowest characteristic. */
 export function elementOf(line: SpellDamageLine, stats?: StatVec): Element {
-	if (!line.pick || !stats) return line.element;
-	let pick: Element = MAIN_ELEMENTS[0];
-	for (const el of MAIN_ELEMENTS) {
+	if (!line.pick || line.pick === 'random' || !stats) return line.element;
+	const choices = line.alts ?? MAIN_ELEMENTS;
+	let pick: Element = choices[0];
+	for (const el of choices) {
 		const v = g(stats, ELEMENT_STAT[el]);
 		const cur = g(stats, ELEMENT_STAT[pick]);
 		if (line.pick === 'best' ? v > cur : v < cur) pick = el;
@@ -66,6 +67,12 @@ export function lineHit(
 	opts: DamageOptions,
 	weapon = false
 ): number {
+	if (line.pick === 'random' && line.alts?.length) {
+		// random element: average of the hit in each element
+		let sum = 0;
+		for (const el of line.alts) sum += lineHit({ ...line, element: el, pick: undefined }, base, stats, crit, opts, weapon);
+		return sum / line.alts.length;
+	}
 	if (line.kind === 'hp') return Math.floor((base * (baseLife(opts.level) + g(stats, 'vitality'))) / 100 + 1e-9);
 	const element = elementOf(line, stats);
 	const carac = g(stats, ELEMENT_STAT[element]);
@@ -125,6 +132,11 @@ function addCoef(e: LinearExpr, k: StatKey, v: number) {
 
 function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e: LinearExpr, weapon = false) {
 	for (const l of lines) {
+		if (l.pick === 'random' && l.alts?.length) {
+			const share = weight / l.alts.length;
+			linesLinear(l.alts.map((el) => ({ ...l, element: el, pick: undefined })), crit, share, e, weapon);
+			continue;
+		}
 		const avg = (l.min + l.max) / 2;
 		if (l.kind === 'hp') {
 			e.constant += (weight * avg * baseLife()) / 100;
@@ -178,7 +190,7 @@ export function damageStats(spell: Spell, range: RangeKind): StatKey[] {
 			set.add('vitality');
 			continue;
 		}
-		for (const el of l.pick ? MAIN_ELEMENTS : [l.element]) {
+		for (const el of l.pick ? (l.alts ?? MAIN_ELEMENTS) : [l.element]) {
 			set.add(ELEMENT_STAT[el]);
 			if (l.kind !== 'poison') set.add(ELEMENT_DAMAGE[el]);
 		}

@@ -81,7 +81,9 @@ export interface SpellDamageLine {
 	 * characteristic among Force, Intelligence, Chance, Agilité. `element` is then only a guess
 	 * used by the solver's linear model; the exact evaluation picks it from the build's stats.
 	 */
-	pick?: 'best' | 'worst';
+	pick?: 'best' | 'worst' | 'random';
+	/** Elements the line can take (default: the four main ones). 'random' averages over them. */
+	alts?: Element[];
 }
 
 /** A spell at one grade, ready for damage computations. */
