@@ -9,6 +9,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { GameData } from '../src/lib/core/types';
+import { CHARACTERISTIC_TO_STAT } from '../src/lib/core/stats';
 import type { SpellData } from '../src/lib/core/spells';
 import {
 	SUPER_TYPE_SLOT,
@@ -17,6 +18,7 @@ import {
 	normalizeSet,
 	normalizeSpell,
 	CAST_SPELL_EFFECT,
+	type EffectInfo,
 	type EffectOperators,
 	type RawItem,
 	type RawItemSet,
@@ -103,6 +105,27 @@ function chunks<T>(arr: T[], n: number): T[][] {
 	return out;
 }
 
+/**
+ * data-cache/other-effects.json: every item effect that is not a stat the solver reads, grouped by
+ * effect id with its template, its characteristic and a few items, to decide what to model next.
+ */
+function writeOtherEffectsReport(rawItems: RawItem[], infos: Map<number, EffectInfo>) {
+	const groups = new Map<number, { effectId: number; characteristic: number; template?: string; shown?: boolean; count: number; examples: unknown[] }>();
+	for (const r of rawItems)
+		for (const e of r.effects) {
+			if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
+			const info = infos.get(e.effectId);
+			const g = groups.get(e.effectId) ?? { effectId: e.effectId, characteristic: e.characteristic, template: info?.description?.fr, shown: info?.showInTooltip, count: 0, examples: [] };
+			g.count++;
+			if (g.examples.length < 5) g.examples.push({ item: r.name?.fr, id: r.id, level: r.level, effect: e });
+			groups.set(e.effectId, g);
+		}
+	const out = resolve('data-cache/other-effects.json');
+	mkdirSync(dirname(out), { recursive: true });
+	writeFileSync(out, JSON.stringify([...groups.values()].sort((a, b) => b.count - a.count), null, 1));
+	console.log(`   effets hors stats : ${groups.size} types -> ${out}`);
+}
+
 async function main() {
 	console.log(`DofusDB: ${API}`);
 	const t0 = Date.now();
@@ -117,12 +140,13 @@ async function main() {
 	const superTypeOf = new Map(types.map((t) => [t.id, t.superTypeId]));
 
 	console.log('2/6 Effets (signe des malus)');
-	const effects = await fetchAll<{ id: number; characteristicOperator?: string }>(
+	const effects = await fetchAll<{ id: number; characteristicOperator?: string } & EffectInfo>(
 		'effects',
-		select('id', 'characteristicOperator'),
+		select('id', 'characteristicOperator', 'description', 'showInTooltip'),
 		'effects'
 	);
 	const ops: EffectOperators = new Map(effects.map((e) => [e.id, e.characteristicOperator ?? '']));
+	const infos = new Map<number, EffectInfo>(effects.map((e) => [e.id, { description: e.description, showInTooltip: e.showInTooltip }]));
 
 	console.log('3/6 Panoplies');
 	const rawSets = await fetchAll<RawItemSet>(
@@ -145,10 +169,11 @@ async function main() {
 	);
 	if (sets.length === 0) throw new Error('aucune panoplie lue : le format de DofusDB a-t-il changé ?');
 	const items = rawItems
-		.map((r) => normalizeItem(r, superTypeOf, setNames, ops))
+		.map((r) => normalizeItem(r, superTypeOf, setNames, ops, infos))
 		.filter((i) => !!i)
 		.sort((a, b) => a.id - b.id);
 	const itemIds = new Set(items.map((i) => i.id));
+	writeOtherEffectsReport(rawItems.filter((r) => itemIds.has(r.id)), infos);
 	const usedSets = sets
 		.map((s) => ({ ...s, items: s.items.filter((id) => itemIds.has(id)) }))
 		.filter((s) => s.items.length > 0)

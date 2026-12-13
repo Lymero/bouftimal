@@ -55,6 +55,11 @@ export interface Item {
 	noDracorune?: boolean;
 	iconId?: number;
 	lines: StatLine[];
+	/**
+	 * Effects shown in game that are not stats the solver counts (legendary items' passives,
+	 * weapon hits, spells cast…), as display text.
+	 */
+	others?: I18nText[];
 }
 
 export interface ItemSet {

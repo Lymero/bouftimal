@@ -267,6 +267,14 @@
 		clearTimeout(undoTimer);
 	}
 	const budgetS = $derived(query.timeLimit ?? DEFAULT_TIME_LIMIT);
+	/** What Optimiser will run: "Huppermage 200 · 8 sorts · 60 s". */
+	const runSummary = $derived.by(() => {
+		const breed = data?.breeds.find((b) => b.id === query.character.breedId);
+		const n = (query.combo ?? []).length;
+		const w = weightRows.filter((r) => Number(r.value)).length;
+		const goal = n ? t.spellCount(n) : t.weightCount(w);
+		return [breed ? `${tr(breed.name)} ${query.character.level}` : '', goal, `${budgetS} s`].filter(Boolean).join(' · ');
+	});
 
 </script>
 
@@ -308,9 +316,6 @@
 			<p>{t.appSubtitle}</p>
 		</div>
 	</div>
-	{#if data}
-		<small class="muted data-info">{t.data(data.items.length, new Date(data.fetchedAt).toLocaleDateString('fr-FR'))}</small>
-	{/if}
 </header>
 
 {#if loadError}
@@ -562,7 +567,7 @@
 			</div>
 
 			<div class="actions" class:busy={solving}>
-				<button type="button" class="btn-ghost quiet" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
+				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
 					<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" /></svg>
 					<span class="lbl">{t.reset}</span>
 				</button>
@@ -577,10 +582,12 @@
 					{:else if changedSinceSearch}
 						<span class="changed">{t.changedAfter}</span>
 					{:else if noObjective}
-						<span class="hint">{t.noObjective}</span>
+						<span class="hint" title={t.noObjective}>{t.noObjectiveShort}</span>
+					{:else}
+						<span class="summary">{runSummary}</span>
 					{/if}
 				</div>
-				<button type="button" class="secondary" onclick={share} aria-label={t.share} title={t.share}>
+				<button type="button" class="bar-btn" onclick={share} aria-label={t.share} title={t.share}>
 					{#if copied}
 						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
 					{:else}
@@ -649,9 +656,6 @@
 		margin: 1px 0 0;
 		color: var(--muted);
 		font-size: 0.8rem;
-	}
-	.data-info {
-		font-size: 0.75rem;
 	}
 	main {
 		display: flex;
@@ -730,15 +734,19 @@
 		clear: both;
 	}
 
-	/* The actions: one bar under the settings, stuck to the bottom while scrolling them. */
+	/* The actions: a compact bar sized to its content, on the right under the settings, stuck to
+	   the bottom while scrolling them. All buttons share one height. */
 	.actions {
 		position: sticky;
 		bottom: 10px;
 		z-index: 4;
+		width: fit-content;
+		max-width: 100%;
+		margin-left: auto;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 10px;
+		padding: 8px;
 		background: rgb(27 27 26 / 0.92);
 		backdrop-filter: blur(10px);
 		border: 1px solid var(--border);
@@ -750,10 +758,12 @@
 		align-items: center;
 		justify-content: center;
 		gap: 7px;
+		height: 40px;
+		box-sizing: border-box;
 	}
 	.go {
-		min-width: 180px;
-		padding: 11px 22px;
+		min-width: 150px;
+		padding: 0 22px;
 		font-size: 0.95rem;
 	}
 	.go.stop {
@@ -765,28 +775,32 @@
 	.go.stop:hover {
 		background: color-mix(in srgb, var(--ko) 12%, transparent);
 	}
-	.secondary {
-		min-width: 150px;
-	}
-	.quiet {
-		color: var(--muted);
-	}
-	.quiet:hover:not(:disabled) {
+	.bar-btn {
+		padding: 0 14px;
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		background: var(--panel-2);
 		color: var(--text);
+		font-size: 0.88rem;
 	}
-	.quiet:disabled {
+	.bar-btn:hover:not(:disabled) {
+		background: var(--chip);
+	}
+	.bar-btn:disabled {
 		opacity: 0.4;
 	}
 	.status-line {
-		flex: 1;
 		min-width: 0;
 		display: flex;
 		align-items: center;
-		justify-content: flex-end;
 		gap: 8px;
 		font-size: 0.82rem;
 		color: var(--muted);
-		padding-right: 6px;
+		padding: 0 8px;
+		white-space: nowrap;
+	}
+	.summary {
+		color: var(--muted);
 	}
 	.status-line .hint {
 		margin: 0;
@@ -1280,6 +1294,8 @@
 			display: contents;
 		}
 		.actions {
+			width: auto;
+			max-width: none;
 			bottom: 0;
 			margin: 0 -10px;
 			border-radius: 0;
@@ -1296,7 +1312,7 @@
 		.lbl {
 			display: none;
 		}
-		.secondary {
+		.bar-btn {
 			min-width: 0;
 		}
 		.status-line {

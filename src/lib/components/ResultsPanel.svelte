@@ -214,7 +214,8 @@
 			opacity: 0.25;
 		}
 	}
-	.dim {
+	/* Provisional build while searching: dim the build, not its (fixed) item tooltip. */
+	.dim :global(.layout) {
 		opacity: 0.8;
 	}
 	.empty {

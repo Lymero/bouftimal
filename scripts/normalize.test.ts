@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, resolveOptions, maskTokens, type RawItem, type RawSpellEffect } from './normalize';
+import { effectText, otherEffects, isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, resolveOptions, maskTokens, type RawItem, type RawSpellEffect } from './normalize';
 
 // Trimmed copy of the DofusDB document for "Anneau du Comte Harebourg" (id 14077).
 const harebourgRing: RawItem = {
@@ -220,5 +220,31 @@ describe('spell conditions (target masks, random, tooltip-only lines)', () => {
 					? [fx(98, 31, 'A,e5309')]
 					: undefined;
 		expect(spellDamageLines([fx(1160, 2, 'a,A', { diceSide: 1 })], sub)).toEqual([{ element: 'air', min: 31, max: 34, kind: 'damage' }]);
+	});
+});
+
+describe('other item effects', () => {
+	it('fills effect templates', () => {
+		expect(effectText('#1{{~1~2 à }}#2 Force', { from: 10, to: 15 })).toBe('10 à 15 Force');
+		expect(effectText('#1{{~1~2 à }}#2 Force', { from: 10, to: 0 })).toBe('10 Force');
+		expect(effectText('Lance {{spell,24510,1::<color=#ebc304>Téléfrag</color>}} (#3 tours)', { from: 0, value: 2 })).toBe('Lance Téléfrag (2 tours)');
+	});
+
+	it('keeps shown effects that are not solver stats, once each', () => {
+		const infos = new Map([
+			[118, { description: { fr: '#1{{~1~2 à }}#2 Force' } }],
+			[2794, { description: { fr: 'Effet légendaire : #3 % de chances de lancer un sort' } }],
+			[999, { description: { fr: 'caché' }, showInTooltip: false }]
+		]);
+		const raw = {
+			id: 1, name: { fr: 'X' }, level: 200, typeId: 1,
+			effects: [
+				{ effectId: 118, characteristic: 10, from: 50, to: 0 },
+				{ effectId: 2794, characteristic: 0, from: 0, to: 0, value: 15 },
+				{ effectId: 2794, characteristic: 0, from: 0, to: 0, value: 15 },
+				{ effectId: 999, characteristic: 0, from: 1, to: 0 }
+			]
+		} as RawItem;
+		expect(otherEffects(raw, infos)).toEqual([{ fr: 'Effet légendaire : 15 % de chances de lancer un sort' }]);
 	});
 });

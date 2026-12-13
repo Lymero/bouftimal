@@ -28,6 +28,14 @@ export interface RawEffect {
 	to: number;
 	characteristic: number;
 	effectId: number;
+	/** Third parameter (e.g. a spell id or a state id). */
+	value?: number;
+}
+
+/** Text and display flag of an effect, from the DofusDB effects table. */
+export interface EffectInfo {
+	description?: RawText;
+	showInTooltip?: boolean;
 }
 
 export interface RawItem {
@@ -140,11 +148,49 @@ export function isGameMasterItem(raw: { name?: { en?: string }; criterions?: str
 	return /\(GMs?( Only)?\)|^GM |\bGM$|Ankarton/i.test(raw.name?.en ?? '');
 }
 
+/**
+ * Fills a DofusDB effect template: "#1{{~1~2 à }}#2 Force" -> "10 à 15 Force". #1/#2/#3 are the
+ * effect's parameters; "{{~1~2 text}}" shows text only when the 2nd parameter is set; spell links
+ * "{{spell,id,grade::name}}" keep their name; markup tags and other "{…}" switches are dropped.
+ */
+export function effectText(template: string, e: { from: number; to?: number; value?: number }): string {
+	const p = [e.from, e.to ?? 0, e.value ?? 0];
+	const has = (n: number) => !!p[n - 1];
+	return template
+		.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1')
+		.replace(/\{\{?~(\d)(?:~(\d))?([^}]*)\}\}?/g, (_, a: string, b: string | undefined, txt: string) =>
+			(b ? has(Number(a)) && has(Number(b)) : has(Number(a))) ? txt : ''
+		)
+		.replace(/\{[^}]*\}/g, '')
+		.replace(/<[^>]+>/g, '')
+		.replace(/#([123])/g, (_, n: string) => (n !== '1' && !p[Number(n) - 1] ? '' : String(Math.abs(p[Number(n) - 1]))))
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** Effects shown in game that are not stats the solver reads (legendary passives, weapon hits…). */
+export function otherEffects(raw: RawItem, infos?: Map<number, EffectInfo>): I18nText[] {
+	if (!infos) return [];
+	const out: I18nText[] = [];
+	for (const e of raw.effects) {
+		if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
+		const info = infos.get(e.effectId);
+		if (!info || info.showInTooltip === false || !info.description?.fr) continue;
+		const fr = effectText(info.description.fr, e);
+		if (!fr) continue;
+		const t: I18nText = { fr };
+		if (info.description.en) t.en = effectText(info.description.en, e);
+		if (!out.some((o) => o.fr === fr)) out.push(t);
+	}
+	return out;
+}
+
 export function normalizeItem(
 	raw: RawItem,
 	superTypeOf: Map<number, number>,
 	setNames: Map<number, string>,
-	ops: EffectOperators
+	ops: EffectOperators,
+	infos?: Map<number, EffectInfo>
 ): Item | null {
 	const superType = superTypeOf.get(raw.typeId);
 	const slot = superType !== undefined ? SUPER_TYPE_SLOT[superType] : undefined;
@@ -163,6 +209,8 @@ export function normalizeItem(
 	if (raw.twoHanded) item.twoHanded = true;
 	if (raw.typeId === PRYSMARADITE_TYPE_ID) item.prysmaradite = true;
 	if (raw.iconId) item.iconId = raw.iconId;
+	const others = otherEffects(raw, infos);
+	if (others.length) item.others = others;
 	if (item.setId && isDracoruneForbiddenSetName(setNames.get(item.setId))) item.noDracorune = true;
 	return item;
 }

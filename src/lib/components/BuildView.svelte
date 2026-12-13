@@ -347,6 +347,13 @@
 				<li class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</li>
 			{/each}
 		</ul>
+		{#if v.item.others?.length}
+			<ul class="tip-others" aria-label={t.otherEffects}>
+				{#each v.item.others as o, i (i)}
+					<li>{tr(o)}</li>
+				{/each}
+			</ul>
+		{/if}
 		{#if unmet.has(v.item.id)}
 			<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
 		{/if}
@@ -839,6 +846,15 @@
 		display: grid;
 		gap: 3px;
 		font-size: 0.86rem;
+	}
+	.tip-others {
+		margin-top: 8px;
+		padding-top: 7px;
+		border-top: 1px solid var(--border);
+		display: grid;
+		gap: 3px;
+		font-size: 0.78rem;
+		color: var(--warn);
 	}
 	.tip .warn {
 		margin-top: 8px;
