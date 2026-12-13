@@ -28,6 +28,16 @@ export interface RawEffect {
 	to: number;
 	characteristic: number;
 	effectId: number;
+	/** Third parameter (e.g. a spell id or a state id). */
+	value?: number;
+	/** DofusDB effect category (2 = weapon hit, 3 = class-spell bonus). */
+	category?: number;
+}
+
+/** Text and display flag of an effect, from the DofusDB effects table. */
+export interface EffectInfo {
+	description?: RawText;
+	showInTooltip?: boolean;
 }
 
 export interface RawItem {
@@ -41,6 +51,7 @@ export interface RawItem {
 	iconId?: number;
 	twoHanded?: boolean;
 	etheral?: boolean;
+	description?: RawText;
 }
 
 export interface RawItemSet {
@@ -59,6 +70,13 @@ export interface RawSpellEffect {
 	targetMask?: string;
 	triggers?: string;
 	duration?: number;
+	/** Tooltip-only effect, never applied. */
+	forClientOnly?: boolean;
+	/** Effect parameter, e.g. the state id of "add state" effects. */
+	value?: number;
+	/** Chance (%) of a random effect; effects with the same group > 0 roll together. */
+	random?: number;
+	group?: number;
 }
 
 export interface RawSpellLevel {
@@ -75,6 +93,8 @@ export interface RawSpellLevel {
 export interface RawSpell {
 	id: number;
 	name: RawText;
+	description?: RawText;
+	iconId?: number;
 }
 
 /** effectId -> characteristicOperator ('+' or '-') from the DofusDB effects table. */
@@ -131,11 +151,82 @@ export function isGameMasterItem(raw: { name?: { en?: string }; criterions?: str
 	return /\(GMs?( Only)?\)|^GM |\bGM$|Ankarton/i.test(raw.name?.en ?? '');
 }
 
+/**
+ * Fills a DofusDB effect template: "#1{{~1~2 à }}#2 Force" -> "10 à 15 Force". #1/#2/#3 are the
+ * effect's parameters; "{{~1~2 text}}" shows text only when the 2nd parameter is set; spell links
+ * "{{spell,id,grade::name}}" keep their name; markup tags and other "{…}" switches are dropped.
+ */
+export function effectText(template: string, e: { from: number; to?: number; value?: number }): string {
+	const p = [e.from, e.to ?? 0, e.value ?? 0];
+	const has = (n: number) => !!p[n - 1];
+	return template
+		.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1')
+		.replace(/\{\{?~(\d)(?:~(\d))?([^}]*)\}\}?/g, (_, a: string, b: string | undefined, txt: string) =>
+			(b ? has(Number(a)) && has(Number(b)) : has(Number(a))) ? txt : ''
+		)
+		.replace(/\{[^}]*\}/g, '')
+		.replace(/<[^>]+>/g, '')
+		.replace(/#([123])/g, (_, n: string) => (n !== '1' && !p[Number(n) - 1] ? '' : String(Math.abs(p[Number(n) - 1]))))
+		.replace(/\s+/g, ' ')
+		.trim();
+}
+
+/** Item effect categories: 2 = weapon hit, 3 = bonus to one class spell. */
+const WEAPON_HIT = 2;
+const SPELL_BONUS = 3;
+/** "Effet spécial": the effect is told by the item's description (Dofus, legendary items). */
+export const SPECIAL_EFFECT = 984;
+/** Shown as is although not a weapon hit or a spell bonus. */
+const SHOWN_EFFECTS = new Set([4280]); // Dracorune impossible
+
+/** Description text without markup. */
+const plain = (s: string) => s.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1').replace(/<[^>]+>/g, '').replace(/[ \t]+/g, ' ').trim();
+
+/**
+ * Effects shown in game that are not stats the solver reads: weapon hits, class-spell bonuses
+ * (with the spell's name), the special effect of Dofus and legendary items (their description),
+ * "Dracorune impossible". Mount, cosmetic and bookkeeping effects are left out.
+ */
+export function otherEffects(
+	raw: RawItem,
+	infos?: Map<number, EffectInfo>,
+	spellName?: (id: number) => RawText | undefined
+): I18nText[] {
+	if (!infos) return [];
+	const out: I18nText[] = [];
+	const push = (t: I18nText) => {
+		if (t.fr && !out.some((o) => o.fr === t.fr)) out.push(t);
+	};
+	for (const e of raw.effects) {
+		if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
+		if (e.effectId === SPECIAL_EFFECT) {
+			if (raw.description?.fr) push({ fr: plain(raw.description.fr), ...(raw.description.en ? { en: plain(raw.description.en) } : {}) });
+			continue;
+		}
+		if (e.category !== WEAPON_HIT && e.category !== SPELL_BONUS && !SHOWN_EFFECTS.has(e.effectId)) continue;
+		const tpl = infos.get(e.effectId)?.description;
+		if (!tpl?.fr) continue;
+		const render = (lang: 'fr' | 'en') => {
+			let t = tpl[lang] ?? tpl.fr!;
+			if (e.category === SPELL_BONUS) {
+				const name = spellName?.(e.from)?.[lang] ?? spellName?.(e.from)?.fr ?? `#${e.from}`;
+				t = t.replace('#1', name);
+				// The bonus amount (#3) is not in DofusDB's item data: name the bonus only.
+				if (e.value === undefined) t = t.replace(/[+-]?#3\s*%?\s*/g, '');
+			}
+			return effectText(t, e);
+		};
+		push({ fr: render('fr'), ...(tpl.en ? { en: render('en') } : {}) });
+	}
+	return out;
+}
+
 export function normalizeItem(
 	raw: RawItem,
 	superTypeOf: Map<number, number>,
 	setNames: Map<number, string>,
-	ops: EffectOperators
+	ops: EffectOperators,
+	infos?: Map<number, EffectInfo>
 ): Item | null {
 	const superType = superTypeOf.get(raw.typeId);
 	const slot = superType !== undefined ? SUPER_TYPE_SLOT[superType] : undefined;
@@ -154,6 +245,8 @@ export function normalizeItem(
 	if (raw.twoHanded) item.twoHanded = true;
 	if (raw.typeId === PRYSMARADITE_TYPE_ID) item.prysmaradite = true;
 	if (raw.iconId) item.iconId = raw.iconId;
+	const others = otherEffects(raw, infos);
+	if (others.length) item.others = others;
 	if (item.setId && isDracoruneForbiddenSetName(setNames.get(item.setId))) item.noDracorune = true;
 	return item;
 }
@@ -180,7 +273,7 @@ export function normalizeSet(raw: RawItemSet, ops: EffectOperators): ItemSet | n
 }
 
 /** effectId -> element, for spell damage ("dommages") and life steal ("vol") effects. */
-export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' | 'steal' }> = {
+export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' | 'steal' | 'hp'; pick?: 'best' | 'worst' }> = {
 	96: { element: 'water', kind: 'damage' },
 	97: { element: 'earth', kind: 'damage' },
 	98: { element: 'air', kind: 'damage' },
@@ -190,32 +283,265 @@ export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' |
 	92: { element: 'earth', kind: 'steal' },
 	93: { element: 'air', kind: 'steal' },
 	94: { element: 'fire', kind: 'steal' },
-	95: { element: 'neutral', kind: 'steal' }
+	95: { element: 'neutral', kind: 'steal' },
+	// element chosen from the caster's characteristics
+	2822: { element: 'neutral', kind: 'damage', pick: 'best' },
+	2828: { element: 'neutral', kind: 'steal', pick: 'best' },
+	2832: { element: 'neutral', kind: 'damage', pick: 'worst' },
+	// % of the caster's life (Transfusion, Châtiment, Mascarade, Épée Opaline, Piliers de la Terre)
+	89: { element: 'neutral', kind: 'hp' },
+	86: { element: 'earth', kind: 'hp' },
+	// scaled by the caster's remaining MP (Zénith, Flèche du Jugement): counted with all MP left
+	1013: { element: 'air', kind: 'damage' },
+	1016: { element: 'earth', kind: 'damage' }
 };
 
 /**
- * Immediate damage lines that hit enemies. Damage over time (duration > 0) and lines that only
- * target allies are skipped.
+ * One damage line of a spell before its conditions are resolved: the line, plus what the
+ * target mask says about when it applies.
  */
-export function spellDamageLines(effects: RawSpellEffect[]): SpellDamageLine[] {
-	const out: SpellDamageLine[] = [];
-	for (const e of effects) {
+export interface DamageCandidate {
+	line: SpellDamageLine;
+	/** Tooltip-only effect (forClientOnly): shown in game, never applied. */
+	client: boolean;
+	/** Conditions that need a state or a counter: "E#" target in state, "*E#" caster in state, "Ct…", "V#", "ICH{…}". */
+	pos: string[];
+	/** Conditions that need a state to be absent ("e#", "*e#", "v#"). */
+	neg: string[];
+	/** Random outcome: lines with the same key are applied together, one key per cast. */
+	random?: string;
+}
+
+/** Splits a target mask on commas outside braces ("A,ICH{11,12},F5" -> A, ICH{11,12}, F5). */
+export function maskTokens(mask: string | undefined): string[] {
+	return (mask ?? '').match(/[^,{]+(\{[^}]*\})?/g)?.map((t) => t.trim()) ?? [];
+}
+
+const hitsEnemies = (tokens: string[]) => tokens.length === 0 || tokens.includes('A') || tokens.includes('*');
+/** "R": cast through an Eliotrope portal. */
+const POSITIVE = /^\*?(E\d+|Ct\d+|V\d+|ICH\{|R$)/;
+/** Effect "add state" (value = state id). */
+export const ADD_STATE_EFFECT = 950;
+/** "r": not cast through a portal. */
+const NEGATIVE = /^\*?(e\d+|v\d+|r)$/;
+
+function conditions(tokens: string[]) {
+	return { pos: tokens.filter((t) => POSITIVE.test(t)), neg: tokens.filter((t) => NEGATIVE.test(t)) };
+}
+
+/**
+ * Every damage line that can hit enemies, in effect order, with the effects of the spells cast
+ * right away on enemies (effect 1160) added in, inheriting the cast's conditions. Lines cast on a
+ * condition (critical hit, end of turn, …) are left out, but damage at the start or end of a turn
+ * (triggers TB / TE) and damage with a duration count as poison.
+ */
+export function damageCandidates(
+	effects: RawSpellEffect[],
+	sub?: SubSpellEffects,
+	inherited: Omit<DamageCandidate, 'line'> = { client: false, pos: [], neg: [] },
+	depth = 0,
+	applied: Set<number> = new Set()
+): DamageCandidate[] {
+	const out: DamageCandidate[] = [];
+	applied = new Set(applied);
+	effects.forEach((e, i) => {
+		const tokens = maskTokens(e.targetMask);
+		const c = conditions(tokens);
+		const immediate = !e.triggers || e.triggers === 'I';
+		if (e.effectId === ADD_STATE_EFFECT && immediate && hitsEnemies(tokens) && !e.forClientOnly && e.value) applied.add(e.value);
+		const ctx = {
+			client: inherited.client || !!e.forClientOnly,
+			pos: [...inherited.pos, ...c.pos],
+			neg: [...inherited.neg, ...c.neg],
+			random: inherited.random ?? ((e.random ?? 0) > 0 ? (e.group ? `d${depth}g${e.group}` : `d${depth}i${i}`) : undefined)
+		};
+		if (e.effectId === CAST_SPELL_EFFECT) {
+			if (!sub || depth > 2 || (e.triggers && e.triggers !== 'I') || !hitsEnemies(tokens)) return;
+			const inner = sub(e.diceNum, e.diceSide || 1);
+			if (inner) out.push(...damageCandidates(inner, sub, ctx, depth + 1, applied));
+			return;
+		}
 		const d = DAMAGE_EFFECTS[e.effectId];
-		if (!d) continue;
-		if ((e.duration ?? 0) > 0) continue;
-		if (e.triggers && e.triggers !== 'I') continue;
-		const mask = (e.targetMask ?? '').split(',').map((t) => t.trim());
-		const hitsEnemies = mask.length === 0 || mask.includes('') || mask.includes('A') || mask.includes('*');
-		if (!hitsEnemies) continue;
+		if (!d) return;
+		const duration = e.duration ?? 0;
+		// Damage at the start or end of a turn (triggers TB / TE) is one tick of poison.
+		const turnTrigger = /(^|\|)T[BE]/.test(e.triggers ?? '');
+		const poison = duration > 0 || turnTrigger;
+		if (duration < 0) return; // unlimited duration: no sensible total
+		if (!poison && e.triggers && e.triggers !== 'I') return;
+		if (!hitsEnemies(tokens)) return;
+		// Needs the target without a state this spell has just put on it: the line hits other
+		// entities (Harmattan rebounds), not the target.
+		if (ctx.neg.some((t) => /^e\d+$/.test(t) && applied.has(Number(t.slice(1))))) return;
 		const min = e.diceNum;
 		const max = e.diceSide > 0 ? e.diceSide : e.diceNum;
-		if (max <= 0) continue;
-		out.push({ element: d.element, min, max, kind: d.kind });
+		if (max <= 0) return;
+		const line: SpellDamageLine =
+			poison && d.kind !== 'hp'
+				? { element: d.element, min, max, kind: 'poison', turns: Math.max(1, duration) }
+				: { element: d.element, min, max, kind: d.kind };
+		if (d.pick) line.pick = d.pick;
+		const cand: DamageCandidate = { line, client: ctx.client, pos: ctx.pos, neg: ctx.neg };
+		if (ctx.random) cand.random = ctx.random;
+		out.push(cand);
+	});
+	return out;
+}
+
+/** How a spell's alternatives are chosen. */
+export interface ResolveOptions {
+	/** The outcome is random (Ecaflip, "aléatoire"): average over the outcomes instead of the best. */
+	random?: boolean;
+	/**
+	 * Lines with the same roll in 3+ elements hit once, in one of them ("selon l'élément de la
+	 * rune"): Huppermage runes. Without this, such lines all hit (Glas, Torrent Arcanique, Appui).
+	 */
+	oneElement?: boolean;
+}
+
+const avgRoll = (l: SpellDamageLine) => ((l.min + l.max) / 2) * (l.share ?? 1) * (l.kind === 'poison' ? (l.turns ?? 1) : 1);
+const shape = (l: SpellDamageLine) => `${l.kind}|${l.min}|${l.max}|${l.turns ?? ''}|${l.pick ?? ''}`;
+
+/**
+ * Turns a spell's damage candidates into the lines one cast deals, reading the conditions in
+ * the target masks:
+ * - tooltip-only lines are dropped (kept only if the spell has no other line);
+ * - lines that need a state or counter are bonuses for a set-up the solver can't assume
+ *   (Flèche Dévorante stacks, Tempête de Puissance, Lance Azur in the Bellaura…), so they are
+ *   dropped when the spell also has lines without such a condition: one fresh cast;
+ * - when every line needs one, each condition is one outcome and one of them applies:
+ *   the same lines in different elements become one line on the best element (Drain
+ *   Élémentaire, Traversée), otherwise the best outcome is kept (Pandawa Saoul vs Sobre,
+ *   Forgelance Bellaura size), or, if random, every outcome counts with its chance
+ *   (Tromperie, Rekop);
+ * - random lines (Topkaj, Boomerang Perfide) count with their chance.
+ */
+export function resolveDamage(cands: DamageCandidate[], opts: ResolveOptions = {}): SpellDamageLine[] {
+	const real = cands.filter((c) => !c.client);
+	// No applied line (damage hidden in effects not read here): fall back to the tooltip lines,
+	// once each.
+	const use = real.length ? real : cands.filter((c, i) => cands.findIndex((o) => JSON.stringify(o) === JSON.stringify(c)) === i);
+	const base = use.filter((c) => c.pos.length === 0);
+	let lines: SpellDamageLine[];
+	if (base.length) {
+		lines = withRandomShares(base);
+	} else {
+		const groups = new Map<string, DamageCandidate[]>();
+		for (const c of use) {
+			const key = [...new Set(c.pos)].sort().join('&');
+			if (!groups.has(key)) groups.set(key, []);
+			groups.get(key)!.push(c);
+		}
+		const outcomes = [...groups.values()].map(withRandomShares);
+		lines = combineOutcomes(outcomes, opts.random ?? false);
+	}
+	if (opts.oneElement) lines = oneOfElements(lines, opts.random ?? false);
+	return compact(lines);
+}
+
+/** Lines of random outcomes get the chance of their outcome (all outcomes equally likely). */
+function withRandomShares(cands: DamageCandidate[]): SpellDamageLine[] {
+	const keys = new Set(cands.filter((c) => c.random).map((c) => c.random));
+	return cands.map((c) => (c.random && keys.size > 1 ? { ...c.line, share: (c.line.share ?? 1) / keys.size } : { ...c.line }));
+}
+
+function combineOutcomes(outcomes: SpellDamageLine[][], random: boolean): SpellDamageLine[] {
+	if (outcomes.length <= 1) return outcomes[0] ?? [];
+	// Same lines, only the element changes: one line with the element as an alternative.
+	const [first] = outcomes;
+	const sameShape = outcomes.every((o) => o.length === first.length && o.every((l, i) => shape(l) === shape(first[i]) && !l.pick));
+	if (sameShape) {
+		return first.map((l, i) => {
+			const alts = [...new Set(outcomes.map((o) => o[i].element))];
+			return alts.length > 1 ? { ...l, pick: random ? 'random' : 'best', alts } : l;
+		});
+	}
+	if (random) {
+		const share = 1 / outcomes.length;
+		return outcomes.flatMap((o) => o.map((l) => ({ ...l, share: (l.share ?? 1) * share })));
+	}
+	const total = (o: SpellDamageLine[]) => o.reduce((s, l) => s + avgRoll(l), 0);
+	return outcomes.reduce((best, o) => (total(o) > total(best) ? o : best));
+}
+
+/** Same-roll lines in 3+ elements: ceil(n / elements) hits on one of the elements. */
+function oneOfElements(lines: SpellDamageLine[], random: boolean): SpellDamageLine[] {
+	const groups = new Map<string, SpellDamageLine[]>();
+	lines.forEach((l, i) => {
+		const key = l.pick ? `#${i}` : `${shape(l)}|${l.share ?? 1}`;
+		if (!groups.has(key)) groups.set(key, []);
+		groups.get(key)!.push(l);
+	});
+	const out: SpellDamageLine[] = [];
+	for (const group of groups.values()) {
+		const els = [...new Set(group.map((l) => l.element))];
+		if (els.length < 3) {
+			out.push(...group);
+			continue;
+		}
+		const hits = Math.ceil(group.length / els.length);
+		for (let i = 0; i < hits; i++) out.push({ ...group[0], pick: random ? 'random' : 'best', alts: els });
 	}
 	return out;
 }
 
-export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellLevel[]): SpellData | null {
+/**
+ * Shorter, equivalent lists for random outcomes: the same line in several elements with the same
+ * chance becomes one random-element line, and identical lines add up their chances.
+ */
+function compact(lines: SpellDamageLine[]): SpellDamageLine[] {
+	let out = lines;
+	if (out.some((l) => (l.share ?? 1) < 1)) {
+		const groups = new Map<string, SpellDamageLine[]>();
+		out.forEach((l, i) => {
+			const key = (l.share ?? 1) < 1 && !l.pick ? `${shape(l)}|${l.share}` : `#${i}`;
+			if (!groups.has(key)) groups.set(key, []);
+			groups.get(key)!.push(l);
+		});
+		out = [];
+		for (const g of groups.values()) {
+			const els = [...new Set(g.map((l) => l.element))];
+			if (g.length > 1 && els.length === g.length) out.push({ ...g[0], pick: 'random', alts: els, share: g[0].share! * g.length });
+			else out.push(...g);
+		}
+	}
+	const merged: SpellDamageLine[] = [];
+	for (const l of out) {
+		const same = (l.share ?? 1) < 1 && merged.find((m) => (m.share ?? 1) < 1 && JSON.stringify({ ...m, share: 0 }) === JSON.stringify({ ...l, share: 0 }));
+		if (same) same.share = (same.share ?? 1) + (l.share ?? 1);
+		else merged.push({ ...l });
+	}
+	for (const l of merged) {
+		if (l.share !== undefined) l.share = Math.round(l.share * 1e6) / 1e6;
+		if (l.share !== undefined && l.share >= 1 - 1e-9) delete l.share;
+	}
+	return merged;
+}
+
+/** Description phrases of spells that hit in one of their elements only. */
+const ONE_ELEMENT = /élément (de la|des) runes?|selon l'élément|un ou plusieurs éléments/i;
+const RANDOM_SPELL = /aléatoire/i;
+/** Ecaflip: outcomes of its spells are random. */
+const RANDOM_BREEDS = new Set([6]);
+
+export function resolveOptions(raw: { description?: RawText }, breedId: number): ResolveOptions {
+	const desc = raw.description?.fr ?? '';
+	return { random: RANDOM_BREEDS.has(breedId) || RANDOM_SPELL.test(desc), oneElement: ONE_ELEMENT.test(desc) };
+}
+
+/** Damage lines one cast deals (see damageCandidates and resolveDamage). */
+export function spellDamageLines(effects: RawSpellEffect[], sub?: SubSpellEffects, opts: ResolveOptions = {}): SpellDamageLine[] {
+	return resolveDamage(damageCandidates(effects, sub), opts);
+}
+
+/** Effect "cast spell X at grade Y" (diceNum = spell id, diceSide = grade). */
+export const CAST_SPELL_EFFECT = 1160;
+
+/** Looks up the effects of a spell at a grade (for spells cast by other spells). */
+export type SubSpellEffects = (spellId: number, grade: number) => RawSpellEffect[] | undefined;
+
+export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellLevel[], sub?: SubSpellEffects): SpellData | null {
+	const opts = resolveOptions(raw, breedId);
 	const grades: SpellGrade[] = levels
 		.slice()
 		.sort((a, b) => a.grade - b.grade)
@@ -223,11 +549,13 @@ export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellL
 			level: l.minPlayerLevel,
 			apCost: l.apCost,
 			critChance: l.criticalHitProbability,
-			normal: spellDamageLines(l.effects),
-			critical: spellDamageLines(l.criticalEffect ?? [])
+			normal: spellDamageLines(l.effects, sub, opts),
+			critical: spellDamageLines(l.criticalEffect ?? [], sub, opts)
 		}));
 	if (!grades.some((g) => g.normal.length > 0)) return null; // not a damage spell
-	return { id: raw.id, name: text(raw.name), breedId, grades };
+	const spell: SpellData = { id: raw.id, name: text(raw.name), breedId, grades };
+	if (raw.iconId) spell.iconId = raw.iconId;
+	return spell;
 }
 
 export function normalizeBreed(raw: { id: number; shortName?: RawText; name?: RawText }): Breed {

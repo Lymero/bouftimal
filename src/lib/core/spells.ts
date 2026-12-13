@@ -16,6 +16,8 @@ export interface SpellData {
 	breedId: number;
 	grades: SpellGrade[];
 	weapon?: boolean;
+	/** DofusDB picture id (see #lib/icons.ts). */
+	iconId?: number;
 }
 
 /** Highest grade usable at `level`, flattened into a Spell. */
@@ -23,7 +25,7 @@ export function spellAtLevel(s: SpellData, level: number): Spell | undefined {
 	const usable = s.grades.filter((g) => g.level <= level && g.normal.length > 0);
 	const g = usable[usable.length - 1];
 	if (!g) return undefined;
-	return { id: s.id, name: s.name, breedId: s.breedId, ...g, ...(s.weapon ? { weapon: true } : {}) };
+	return { id: s.id, name: s.name, breedId: s.breedId, ...g, ...(s.weapon ? { weapon: true } : {}), ...(s.iconId ? { iconId: s.iconId } : {}) };
 }
 
 export function spellsForBreed(all: SpellData[], breedId: number, level: number): SpellData[] {

@@ -1,4 +1,4 @@
-import type { SolveQuery } from '#lib/core/query.ts';
+import { DEFAULT_TIME_LIMIT, type SolveQuery } from '#lib/core/query.ts';
 import type { SolveResult } from '#lib/core/solve.ts';
 import { dataUrl } from '#lib/data.ts';
 import type { WorkerRequest, WorkerResponse } from '#lib/worker/solver.worker.ts';
@@ -55,7 +55,7 @@ export function runSolve(
 			finish(snapshot ?? new Error('Arrêté avant d’avoir trouvé un stuff.'));
 		};
 		stopCurrent = stop;
-		const budgetMs = ((query.timeLimit ?? 20) + 3) * 1000;
+		const budgetMs = ((query.timeLimit ?? DEFAULT_TIME_LIMIT) + 3) * 1000;
 		const timer = setTimeout(stop, budgetMs);
 		const onMessage = (ev: MessageEvent<WorkerResponse>) => {
 			const m = ev.data;

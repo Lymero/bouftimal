@@ -1,0 +1,150 @@
+/*
+ * Dracorune Solver: calm graphite theme. Warm neutral greys, one soft sand tone for the few
+ * things that need marking (Dracorunes), a light main button. Colour is kept for meaning only:
+ * a malus or an unmet constraint.
+ */
+:root {
+	--bg: #131312;
+	--panel: #1b1b1a;
+	--panel-2: #151514; /* recessed: inputs, slots */
+	--chip: #252523;
+	--border: #2d2d2b;
+	--line: #3a3a37;
+	--frame: #0b0b0a;
+	--text: #ecebe7;
+	--muted: #9a9890;
+	--sand: #c9b98f; /* Dracorune marks only */
+	--accent: #e6e3dc; /* main button, focus, progress */
+	--accent-ink: #171716;
+	--ok: #a9c4a0;
+	--ko: #e38f84;
+	--warn: #d6c08e;
+
+	--display: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
+	--body: 'Nunito Variable', system-ui, sans-serif;
+	color-scheme: dark;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background: var(--bg);
+	color: var(--text);
+	font-family: var(--body);
+	font-size: 15px;
+	font-weight: 500;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+	-webkit-font-smoothing: antialiased;
+}
+
+input,
+select,
+button,
+.btn {
+	font: inherit;
+	color: inherit;
+	background: var(--panel-2);
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	padding: 6px 10px;
+	min-width: 0;
+	max-width: 100%;
+	transition:
+		border-color 0.15s,
+		background 0.15s;
+}
+button,
+.btn {
+	cursor: pointer;
+	background: var(--chip);
+	border-color: var(--line);
+	text-decoration: none;
+}
+input:hover,
+select:hover,
+button:hover,
+.btn:hover {
+	border-color: #55544f;
+}
+button:hover,
+.btn:hover {
+	background: #2c2c2a;
+}
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible,
+[tabindex]:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: #cfcbc2;
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+.panel {
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	padding: 16px 18px;
+}
+.window-title {
+	font-family: var(--display);
+	font-weight: 600;
+	font-size: 1.05rem;
+	letter-spacing: 0.01em;
+	color: var(--text);
+}
+.muted {
+	color: var(--muted);
+}
+.btn-primary {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: var(--accent);
+	color: var(--accent-ink);
+	border: 1px solid var(--accent);
+	border-radius: 10px;
+	font-family: var(--display);
+	font-weight: 600;
+	font-size: 1rem;
+	padding: 9px 22px;
+	text-decoration: none;
+}
+.btn-primary:hover {
+	background: #fffdf8;
+	border-color: #fffdf8;
+}
+.btn-ghost {
+	background: transparent;
+	border-color: transparent;
+	color: var(--muted);
+}
+.btn-ghost:hover {
+	color: var(--text);
+	background: var(--chip);
+	border-color: transparent;
+}
+.el-key {
+	color: var(--text);
+	font-weight: 800;
+}
+.neg {
+	color: var(--ko);
+}

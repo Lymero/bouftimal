@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultQuery, sanitizeQuery } from './query';
+import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery } from './query';
 import { decodeQuery, encodeQuery } from '../share';
 
 describe('sanitizeQuery', () => {
@@ -25,7 +25,7 @@ describe('sanitizeQuery', () => {
 		expect(q.targets).toEqual([{ stat: 'mp', op: '>=', value: 6, weight: undefined }]);
 		expect(q.combo).toEqual([{ spellId: 1, casts: 1 }]);
 		expect(q.exos).toEqual([{ stat: 'ap', value: 1, count: 1 }]);
-		expect(q.timeLimit).toBe(20);
+		expect(q.timeLimit).toBe(DEFAULT_TIME_LIMIT);
 		expect(q.alternatives).toBe(5);
 	});
 
@@ -46,5 +46,11 @@ describe('combo with the same spell twice', () => {
 			[900, 3],
 			[901, 1]
 		]);
+	});
+
+	it('gives old links (20 s, the former default) the current default time', () => {
+		const old = btoa(JSON.stringify({ ...defaultQuery(), timeLimit: 20 })).replace(/=+$/, '');
+		expect(decodeQuery(old)!.timeLimit).toBe(DEFAULT_TIME_LIMIT);
+		expect(decodeQuery(encodeQuery({ ...defaultQuery(), timeLimit: 20 }))!.timeLimit).toBe(20);
 	});
 });
