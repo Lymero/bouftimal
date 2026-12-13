@@ -59,11 +59,15 @@
 	);
 
 	/** Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile. */
-	let spellTip = $state<{ id: number; name: string; ap: string; info: string; x: number; y: number } | null>(null);
+	let spellTip = $state<{ id: number; name: string; ap: string; info: string; x: number; y: number; below: boolean } | null>(null);
 	function showSpellTip(e: Event, id: number, name: string, ap: string, info: string) {
-		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		const el = e.currentTarget as HTMLElement;
+		const r = el.getBoundingClientRect();
 		const x = Math.min(Math.max(r.left + r.width / 2, 120), window.innerWidth - 120);
-		spellTip = { id, name, ap, info, x, y: r.top };
+		// First row: open below the tile, so the card's title stays visible.
+		const gridTop = el.closest('.spell-grid')?.getBoundingClientRect().top ?? 0;
+		const below = r.top - gridTop < r.height / 2;
+		spellTip = { id, name, ap, info, x, y: below ? r.bottom : r.top, below };
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
@@ -634,7 +638,7 @@
 				</div>
 				{#if spellTip}
 					{@const n = castsOf(spellTip.id)}
-					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
+					<div class="spell-tip" class:below={spellTip.below} role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
 						<b>{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}</b>
 						<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
 						<small>{t.spellTileHelp}</small>
@@ -1312,7 +1316,7 @@
 		transition: opacity 0.12s;
 	}
 	.spell-cell:hover .minus,
-	.spell-cell:focus-within .minus {
+	.spell-cell:has(:focus-visible) .minus {
 		opacity: 1;
 	}
 	.minus:hover {
@@ -1437,6 +1441,9 @@
 		flex-direction: column;
 		gap: 1px;
 		text-align: center;
+	}
+	.spell-tip.below {
+		transform: translate(-50%, 8px);
 	}
 	.spell-tip b {
 		color: var(--text);
