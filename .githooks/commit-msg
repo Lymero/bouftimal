@@ -1,0 +1,21 @@
+#!/bin/sh
+# Refuse commits that credit Claude: no Claude co-author or session trailers,
+# and no Claude / anthropic.com author or committer. Enabled by
+# `git config core.hooksPath .githooks` (npm install does it via "prepare").
+msg_file="$1"
+fail=0
+
+if grep -qiE '^(co-authored-by:.*(claude|anthropic)|claude-session:)' "$msg_file"; then
+  echo "commit-msg: remove the Claude Co-authored-by / Claude-Session trailer (project rule)." >&2
+  fail=1
+fi
+
+for ident in "$(git var GIT_AUTHOR_IDENT)" "$(git var GIT_COMMITTER_IDENT)"; do
+  if echo "$ident" | grep -qiE 'claude|anthropic'; then
+    echo "commit-msg: commit identity is '$ident'. Commit as Lymero:" >&2
+    echo "  git config user.name Lymero && git config user.email christopher@christophercastel.com" >&2
+    fail=1
+  fi
+done
+
+exit $fail

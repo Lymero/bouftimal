@@ -1,0 +1,23 @@
+name: Commit attribution
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  no-claude-attribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: No Claude author, committer or co-author trailer
+        run: |
+          bad=$(git log --format='%H %an <%ae> | %cn <%ce>' | grep -iE 'claude|anthropic' || true)
+          trailers=$(git log --format='%H%n%B' | grep -iE '^(co-authored-by:.*(claude|anthropic)|claude-session:)' || true)
+          if [ -n "$bad$trailers" ]; then
+            echo "Commits must not credit Claude (see CLAUDE.md)."
+            [ -n "$bad" ] && echo "Claude identity:" && echo "$bad"
+            [ -n "$trailers" ] && echo "Claude trailers:" && git log --format='%h %s' -i -E --grep='^(co-authored-by:.*(claude|anthropic)|claude-session:)'
+            exit 1
+          fi
