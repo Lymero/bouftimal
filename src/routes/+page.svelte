@@ -165,6 +165,9 @@
 
 	/** Priority fields stay hidden until asked for, or when a target already has one. */
 	let showPriority = $state(false);
+	$effect(() => {
+		if (query.targets.length < 2) showPriority = false;
+	});
 	const priorityShown = $derived(
 		showPriority || query.targets.some((tg) => typeof tg.weight === 'number' && Number.isFinite(tg.weight) && tg.weight !== 1)
 	);
@@ -251,6 +254,7 @@
 		undo = { query: $state.snapshot(query), weightRows: $state.snapshot(weightRows), result, hash: location.hash };
 		query = defaultQuery();
 		weightRows = [];
+		showPriority = false;
 		result = null;
 		solveError = '';
 		history.replaceState(null, '', location.pathname);
@@ -567,10 +571,6 @@
 			</div>
 
 			<div class="actions" class:busy={solving}>
-				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
-					<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" /></svg>
-					<span class="lbl">{t.reset}</span>
-				</button>
 				<div class="status-line" aria-live="polite">
 					{#if undo}
 						<span>{t.resetDone}</span>
@@ -587,6 +587,10 @@
 						<span class="summary">{runSummary}</span>
 					{/if}
 				</div>
+				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
+					<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" /></svg>
+					<span class="lbl">{t.reset}</span>
+				</button>
 				<button type="button" class="bar-btn" onclick={share} aria-label={t.share} title={t.share}>
 					{#if copied}
 						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
@@ -740,14 +744,11 @@
 		position: sticky;
 		bottom: 10px;
 		z-index: 4;
-		width: fit-content;
-		max-width: 100%;
-		margin-left: auto;
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 8px;
-		background: rgb(27 27 26 / 0.92);
+		padding: 10px 12px 10px 18px;
+		background: color-mix(in srgb, var(--panel) 94%, transparent);
 		backdrop-filter: blur(10px);
 		border: 1px solid var(--border);
 		border-radius: 14px;
@@ -758,13 +759,13 @@
 		align-items: center;
 		justify-content: center;
 		gap: 7px;
-		height: 40px;
+		height: 42px;
 		box-sizing: border-box;
+		font-size: 0.92rem;
 	}
 	.go {
-		min-width: 150px;
+		min-width: 160px;
 		padding: 0 22px;
-		font-size: 0.95rem;
 	}
 	.go.stop {
 		background: transparent;
@@ -776,12 +777,13 @@
 		background: color-mix(in srgb, var(--ko) 12%, transparent);
 	}
 	.bar-btn {
-		padding: 0 14px;
-		border: 1px solid var(--border);
+		padding: 0 16px;
+		border: 1px solid var(--line);
 		border-radius: 10px;
 		background: var(--panel-2);
 		color: var(--text);
-		font-size: 0.88rem;
+		font-family: var(--display);
+		font-weight: 600;
 	}
 	.bar-btn:hover:not(:disabled) {
 		background: var(--chip);
@@ -790,7 +792,10 @@
 		opacity: 0.4;
 	}
 	.status-line {
+		flex: 1;
 		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		display: flex;
 		align-items: center;
 		gap: 8px;
