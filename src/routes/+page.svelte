@@ -106,6 +106,8 @@
 			.catch(() => (loadError = t.dataMissing));
 	});
 
+	/** Points of a stat worth 1 damage, from its weight (shown rounded). */
+	const perDamage = (w: number | undefined) => (w ? Math.round((1 / Number(w)) * 100) / 100 : (undefined as unknown as number));
 	function syncWeights() {
 		const w: Partial<Record<StatKey, number>> = {};
 		for (const r of weightRows) if (r.value) w[r.stat] = (w[r.stat] ?? 0) + Number(r.value);
@@ -645,7 +647,19 @@
 								</select>
 								<!-- the unit sits inside the field: what one point is worth -->
 								<label class="unit-input">
-									<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
+									{#if hasCombo}
+										<!-- typed as "N points for 1 damage", stored as the weight 1 / N -->
+										<input
+											type="number"
+											step="1"
+											min="0"
+											bind:value={() => perDamage(w.value), (v) => (w.value = v ? 1 / Number(v) : EMPTY)}
+											aria-label={t.weight}
+											placeholder="—"
+										/>
+									{:else}
+										<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
+									{/if}
 									<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
 								</label>
 								<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
@@ -1385,11 +1399,11 @@
 		position: relative;
 		flex: none;
 		flex-direction: row;
-		width: 128px;
+		width: 160px;
 	}
 	.unit-input input {
 		width: 100%;
-		padding-right: 56px;
+		padding-right: 84px;
 		box-sizing: border-box;
 	}
 	.unit-input span {
