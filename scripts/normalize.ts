@@ -181,7 +181,7 @@ export function normalizeSet(raw: RawItemSet, ops: EffectOperators): ItemSet | n
 }
 
 /** effectId -> element, for spell damage ("dommages") and life steal ("vol") effects. */
-export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' | 'steal' }> = {
+export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' | 'steal' | 'hp'; pick?: 'best' | 'worst' }> = {
 	96: { element: 'water', kind: 'damage' },
 	97: { element: 'earth', kind: 'damage' },
 	98: { element: 'air', kind: 'damage' },
@@ -191,7 +191,17 @@ export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' |
 	92: { element: 'earth', kind: 'steal' },
 	93: { element: 'air', kind: 'steal' },
 	94: { element: 'fire', kind: 'steal' },
-	95: { element: 'neutral', kind: 'steal' }
+	95: { element: 'neutral', kind: 'steal' },
+	// element chosen from the caster's characteristics
+	2822: { element: 'neutral', kind: 'damage', pick: 'best' },
+	2828: { element: 'neutral', kind: 'steal', pick: 'best' },
+	2832: { element: 'neutral', kind: 'damage', pick: 'worst' },
+	// % of the caster's life (Transfusion, Châtiment, Mascarade, Épée Opaline, Piliers de la Terre)
+	89: { element: 'neutral', kind: 'hp' },
+	86: { element: 'earth', kind: 'hp' },
+	// scaled by the caster's remaining MP (Zénith, Flèche du Jugement): counted with all MP left
+	1013: { element: 'air', kind: 'damage' },
+	1016: { element: 'earth', kind: 'damage' }
 };
 
 /**
@@ -204,7 +214,9 @@ export function spellDamageLines(effects: RawSpellEffect[]): SpellDamageLine[] {
 		const d = DAMAGE_EFFECTS[e.effectId];
 		if (!d) continue;
 		const duration = e.duration ?? 0;
-		const poison = duration > 0;
+		// Damage at the start or end of a turn (triggers TB / TE) is one tick of poison.
+		const turnTrigger = /(^|\|)T[BE]/.test(e.triggers ?? '');
+		const poison = duration > 0 || turnTrigger;
 		if (duration < 0) continue; // unlimited duration: no sensible total
 		if (!poison && e.triggers && e.triggers !== 'I') continue;
 		const mask = (e.targetMask ?? '').split(',').map((t) => t.trim());
@@ -213,12 +225,43 @@ export function spellDamageLines(effects: RawSpellEffect[]): SpellDamageLine[] {
 		const min = e.diceNum;
 		const max = e.diceSide > 0 ? e.diceSide : e.diceNum;
 		if (max <= 0) continue;
-		out.push(poison ? { element: d.element, min, max, kind: 'poison', turns: duration } : { element: d.element, min, max, kind: d.kind });
+		const line: SpellDamageLine =
+			poison && d.kind !== 'hp'
+				? { element: d.element, min, max, kind: 'poison', turns: Math.max(1, duration) }
+				: { element: d.element, min, max, kind: d.kind };
+		if (d.pick) line.pick = d.pick;
+		out.push(line);
 	}
 	return out;
 }
 
-export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellLevel[]): SpellData | null {
+/** Effect "cast spell X at grade Y" (diceNum = spell id, diceSide = grade). */
+export const CAST_SPELL_EFFECT = 1160;
+
+/** Looks up the effects of a spell at a grade (for spells cast by other spells). */
+export type SubSpellEffects = (spellId: number, grade: number) => RawSpellEffect[] | undefined;
+
+/**
+ * A spell's effects with the effects of the spells it casts right away on enemies added in
+ * (e.g. Ecaflip and Eniripsa spells whose damage sits in a hidden sub-spell). Sub-spells cast on
+ * a condition (critical hit, end of turn, …) are left out.
+ */
+export function withSubSpells(effects: RawSpellEffect[], sub?: SubSpellEffects, depth = 0): RawSpellEffect[] {
+	if (!sub || depth > 2) return effects;
+	const out: RawSpellEffect[] = [];
+	for (const e of effects) {
+		out.push(e);
+		if (e.effectId !== CAST_SPELL_EFFECT) continue;
+		if (e.triggers && e.triggers !== 'I') continue;
+		const mask = (e.targetMask ?? '').split(',').map((t) => t.trim());
+		if (!(mask.length === 0 || mask.includes('') || mask.includes('A') || mask.includes('*'))) continue;
+		const inner = sub(e.diceNum, e.diceSide || 1);
+		if (inner) out.push(...withSubSpells(inner, sub, depth + 1));
+	}
+	return out;
+}
+
+export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellLevel[], sub?: SubSpellEffects): SpellData | null {
 	const grades: SpellGrade[] = levels
 		.slice()
 		.sort((a, b) => a.grade - b.grade)
@@ -226,8 +269,8 @@ export function normalizeSpell(raw: RawSpell, breedId: number, levels: RawSpellL
 			level: l.minPlayerLevel,
 			apCost: l.apCost,
 			critChance: l.criticalHitProbability,
-			normal: spellDamageLines(l.effects),
-			critical: spellDamageLines(l.criticalEffect ?? [])
+			normal: spellDamageLines(withSubSpells(l.effects, sub)),
+			critical: spellDamageLines(withSubSpells(l.criticalEffect ?? [], sub))
 		}));
 	if (!grades.some((g) => g.normal.length > 0)) return null; // not a damage spell
 	const spell: SpellData = { id: raw.id, name: text(raw.name), breedId, grades };

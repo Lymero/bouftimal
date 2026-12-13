@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, type RawItem } from './normalize';
+import { isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, withSubSpells, type RawItem } from './normalize';
 
 // Trimmed copy of the DofusDB document for "Anneau du Comte Harebourg" (id 14077).
 const harebourgRing: RawItem = {
@@ -106,6 +106,33 @@ describe('spells', () => {
 			{ element: 'air', min: 25, max: 28, kind: 'damage' },
 			{ element: 'fire', min: 10, max: 12, kind: 'poison', turns: 2 }
 		]);
+	});
+
+	it('reads best/worst element damage and start/end of turn damage', () => {
+		expect(
+			spellDamageLines([
+				{ effectId: 2822, diceNum: 30, diceSide: 34, targetMask: 'A', triggers: 'I' },
+				{ effectId: 2832, diceNum: 10, diceSide: 0, targetMask: 'A', triggers: 'I' },
+				{ effectId: 97, diceNum: 15, diceSide: 18, targetMask: 'A', triggers: 'TE' }
+			])
+		).toEqual([
+			{ element: 'neutral', min: 30, max: 34, kind: 'damage', pick: 'best' },
+			{ element: 'neutral', min: 10, max: 10, kind: 'damage', pick: 'worst' },
+			{ element: 'earth', min: 15, max: 18, kind: 'poison', turns: 1 }
+		]);
+	});
+
+	it('adds the damage of sub-spells cast right away on enemies', () => {
+		const sub = (id: number, grade: number) =>
+			id === 500 && grade === 2 ? [{ effectId: 99, diceNum: 20, diceSide: 22, targetMask: 'A', triggers: 'I' }] : undefined;
+		const effects = withSubSpells(
+			[
+				{ effectId: 1160, diceNum: 500, diceSide: 2, targetMask: 'A', triggers: 'I' },
+				{ effectId: 1160, diceNum: 500, diceSide: 2, targetMask: 'A', triggers: 'CC' }
+			],
+			sub
+		);
+		expect(spellDamageLines(effects)).toEqual([{ element: 'fire', min: 20, max: 22, kind: 'damage' }]);
 	});
 
 	it('keeps grades ordered and drops non-damage spells', () => {

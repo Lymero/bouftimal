@@ -6,6 +6,8 @@
  *   hit = floor( hit * (100 + %Dommages sorts) / 100 )
  *   hit = floor( hit * (100 + %Dommages distance | %Dommages mêlée) / 100 )
  * Carac_e is Force for Neutre and Terre, Intelligence for Feu, Chance for Eau, Agilité for Air.
+ * Life-based lines ('hp', e.g. Châtiment): floor( pct * (base life + Vitalité) / 100 ), at full
+ * life, with no other bonus.
  * Poison lines (damage over time, e.g. Sadida infections) count each turn of their duration:
  *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 ), total = tick * turns
  * with no fixed damage, no crit damage and no % multipliers.
@@ -15,14 +17,19 @@
  * Everything before the % multipliers is linear in item stats, which is what lets the solver
  * maximize damage exactly (see model.ts for how crit chance and % multipliers are handled).
  */
-import { ELEMENT_DAMAGE, ELEMENT_STAT, type StatKey, type StatVec } from './stats';
+import { ELEMENT_DAMAGE, ELEMENT_STAT, MAIN_ELEMENTS, type Element, type StatKey, type StatVec } from './stats';
 import type { Spell, SpellDamageLine } from './types';
 
 export type RangeKind = 'ranged' | 'melee';
 
 export interface DamageOptions {
 	range: RangeKind;
+	/** Character level, for spells based on the caster's life (default 200). */
+	level?: number;
 }
+
+/** Life of a character without Vitalité. */
+export const baseLife = (level = 200) => 55 + 5 * (level - 1);
 
 export interface HitRange {
 	min: number;
@@ -39,6 +46,18 @@ export interface SpellDamageResult {
 
 const g = (s: StatVec, k: StatKey) => s[k] ?? 0;
 
+/** A line's element: for "best/worst element" lines, the caster's highest/lowest characteristic. */
+export function elementOf(line: SpellDamageLine, stats?: StatVec): Element {
+	if (!line.pick || !stats) return line.element;
+	let pick: Element = MAIN_ELEMENTS[0];
+	for (const el of MAIN_ELEMENTS) {
+		const v = g(stats, ELEMENT_STAT[el]);
+		const cur = g(stats, ELEMENT_STAT[pick]);
+		if (line.pick === 'best' ? v > cur : v < cur) pick = el;
+	}
+	return pick;
+}
+
 export function lineHit(
 	line: SpellDamageLine,
 	base: number,
@@ -47,11 +66,13 @@ export function lineHit(
 	opts: DamageOptions,
 	weapon = false
 ): number {
-	const carac = g(stats, ELEMENT_STAT[line.element]);
+	if (line.kind === 'hp') return Math.floor((base * (baseLife(opts.level) + g(stats, 'vitality'))) / 100 + 1e-9);
+	const element = elementOf(line, stats);
+	const carac = g(stats, ELEMENT_STAT[element]);
 	const scale = Math.max(0, 100 + carac + g(stats, 'power') + (weapon ? g(stats, 'weaponPower') : 0));
 	if (line.kind === 'poison') return Math.floor((base * scale) / 100 + 1e-9) * (line.turns ?? 1);
 	const flat =
-		g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[line.element]) + (crit ? g(stats, 'critDamage') : 0);
+		g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]) + (crit ? g(stats, 'critDamage') : 0);
 	let hit = Math.floor((base * scale) / 100 + flat + 1e-9);
 	hit = Math.max(0, hit);
 	hit = Math.floor((hit * Math.max(0, 100 + g(stats, weapon ? 'weaponDmgPct' : 'spellDmgPct'))) / 100 + 1e-9);
@@ -105,6 +126,11 @@ function addCoef(e: LinearExpr, k: StatKey, v: number) {
 function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e: LinearExpr, weapon = false) {
 	for (const l of lines) {
 		const avg = (l.min + l.max) / 2;
+		if (l.kind === 'hp') {
+			e.constant += (weight * avg * baseLife()) / 100;
+			addCoef(e, 'vitality', (weight * avg) / 100);
+			continue;
+		}
 		if (l.kind === 'poison') {
 			// Over its whole duration, scaled by characteristic and Puissance only.
 			const w = weight * (l.turns ?? 1);
@@ -148,8 +174,14 @@ export function damageStats(spell: Spell, range: RangeKind): StatKey[] {
 	if (spell.weapon) set.add('weaponPower');
 	set.add(range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct');
 	for (const l of [...spell.normal, ...spell.critical]) {
-		set.add(ELEMENT_STAT[l.element]);
-		if (l.kind !== 'poison') set.add(ELEMENT_DAMAGE[l.element]);
+		if (l.kind === 'hp') {
+			set.add('vitality');
+			continue;
+		}
+		for (const el of l.pick ? MAIN_ELEMENTS : [l.element]) {
+			set.add(ELEMENT_STAT[el]);
+			if (l.kind !== 'poison') set.add(ELEMENT_DAMAGE[el]);
+		}
 	}
 	if (spell.critChance > 0 && spell.critical.length) {
 		set.add('crit');

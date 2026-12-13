@@ -110,8 +110,8 @@ async function main() {
 	const groups = [...ignored].sort((a, b) => b[1].length - a[1].length);
 	for (const [key, hits] of groups) {
 		out.push(`## Effet ${key} — ${effectText.get(Number(key)) ?? '?'} (${hits.length} sorts)`);
-		for (const h of hits.slice(0, 40)) out.push(`- ${h.breed} · ${h.spell} · ${h.detail}`);
-		if (hits.length > 40) out.push(`- … ${hits.length - 40} autres`);
+		for (const h of hits.slice(0, Number(process.env.AUDIT_CAP ?? 40))) out.push(`- ${h.breed} · ${h.spell} · ${h.detail}`);
+		if (hits.length > Number(process.env.AUDIT_CAP ?? 40)) out.push(`- … ${hits.length - Number(process.env.AUDIT_CAP ?? 40)} autres`);
 		out.push('');
 	}
 	out.push(`## Sorts de dommages sans critique (${noCrit.length})`, ...noCrit.map((h) => `- ${h.breed} · ${h.spell} · ${h.detail}`), '');

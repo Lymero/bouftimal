@@ -16,6 +16,7 @@ import {
 	normalizeItem,
 	normalizeSet,
 	normalizeSpell,
+	CAST_SPELL_EFFECT,
 	type EffectOperators,
 	type RawItem,
 	type RawItemSet,
@@ -191,8 +192,30 @@ async function main() {
 		if (!levelsBySpell.has(l.spellId)) levelsBySpell.set(l.spellId, []);
 		levelsBySpell.get(l.spellId)!.push(l);
 	}
+	// Spells cast by other spells (effect 1160): fetch their levels too, a few rounds deep.
+	const subLevels = new Map<string, RawSpellLevel>();
+	for (const l of rawLevels) subLevels.set(`${l.spellId}:${l.grade}`, l);
+	let frontier = rawLevels;
+	for (let round = 0; round < 3; round++) {
+		const missing = new Set<number>();
+		for (const l of frontier)
+			for (const e of [...l.effects, ...(l.criticalEffect ?? [])])
+				if (e.effectId === CAST_SPELL_EFFECT && !subLevels.has(`${e.diceNum}:${e.diceSide || 1}`)) missing.add(e.diceNum);
+		if (!missing.size) break;
+		frontier = (
+			await pool(chunks([...missing], 20), (c) =>
+				fetchAll<RawSpellLevel>(
+					'spell-levels',
+					[...inList('spellId', c), ...select('id', 'spellId', 'grade', 'minPlayerLevel', 'apCost', 'criticalHitProbability', 'effects', 'criticalEffect')],
+					'sous-sorts'
+				)
+			)
+		).flat();
+		for (const l of frontier) subLevels.set(`${l.spellId}:${l.grade}`, l);
+	}
+	const sub = (spellId: number, grade: number) => subLevels.get(`${spellId}:${grade}`)?.effects;
 	const spells: SpellData[] = rawSpells
-		.map((s) => normalizeSpell(s, breedOfSpell.get(s.id)!, levelsBySpell.get(s.id) ?? []))
+		.map((s) => normalizeSpell(s, breedOfSpell.get(s.id)!, levelsBySpell.get(s.id) ?? [], sub))
 		.filter((s): s is SpellData => !!s)
 		.sort((a, b) => a.breedId - b.breedId || a.id - b.id);
 

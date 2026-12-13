@@ -66,7 +66,8 @@ export interface ItemSet {
 }
 
 /** 'poison': damage over time (poisons, Sadida infections), counted over its whole duration. */
-export type DamageEffectKind = 'damage' | 'steal' | 'poison';
+/** 'hp': min/max are a % of the caster's life (taken at full life: base life + Vitalité). */
+export type DamageEffectKind = 'damage' | 'steal' | 'poison' | 'hp';
 
 export interface SpellDamageLine {
 	element: Element;
@@ -75,6 +76,12 @@ export interface SpellDamageLine {
 	kind: DamageEffectKind;
 	/** Poison: number of turns it deals its damage. */
 	turns?: number;
+	/**
+	 * "Best element" / "worst element" spells: the element is the caster's highest (lowest)
+	 * characteristic among Force, Intelligence, Chance, Agilité. `element` is then only a guess
+	 * used by the solver's linear model; the exact evaluation picks it from the build's stats.
+	 */
+	pick?: 'best' | 'worst';
 }
 
 /** A spell at one grade, ready for damage computations. */

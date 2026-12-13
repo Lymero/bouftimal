@@ -13,7 +13,7 @@
 	import { spellAtLevel, spellsForBreed } from '#lib/core/spells.ts';
 	import { canCrit } from '#lib/core/damage.ts';
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
-	import type { GameData } from '#lib/core/types.ts';
+	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
 	import { elementLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
@@ -49,6 +49,12 @@
 	);
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
+	const lineText = (l: SpellDamageLine) => {
+		const roll = l.min === l.max ? `${l.min}` : `${l.min}–${l.max}`;
+		if (l.kind === 'hp') return `${roll} % ${t.casterLife}`;
+		const el = l.pick ? (l.pick === 'best' ? t.bestElement : t.worstElement) : elementLabels[l.element];
+		return `${roll} ${el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}`;
+	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
 	function toggleSpell(id: number) {
 		const list = query.combo ?? [];
@@ -460,7 +466,7 @@
 								<span class="spell-info">
 									<b>{g.apCost} PA</b>
 									{#each g.normal as l, j (j)}
-										<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}{#if l.kind === 'poison'}{` ${t.poisonTurns(l.turns ?? 1)}`}{/if}</span>
+										<span>{lineText(l)}</span>
 									{/each}
 									<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>
 								</span>

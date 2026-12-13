@@ -96,6 +96,6 @@ export function evaluateBuild(
 		pointsAvailable: statPoints(character.level),
 		unmetConditions: unmet,
 		targets: reports,
-		damage: combo ? comboDamage(combo, total, { range }) : undefined
+		damage: combo ? comboDamage(combo, total, { range, level: character.level }) : undefined
 	};
 }

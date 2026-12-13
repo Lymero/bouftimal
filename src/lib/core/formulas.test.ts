@@ -1,11 +1,34 @@
 import { describe, expect, it } from 'vitest';
 import { allocationCost, derivedStats, nakedStats, statPoints, valueForPoints } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
-import { comboDamageStats, critAt, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
+import { comboDamageStats, critAt, elementOf, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
 import { evaluateBuild } from './evaluate';
 import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
 import type { StatVec } from './stats';
+
+describe('best / worst element', () => {
+	const line = { element: 'earth' as const, min: 10, max: 10, kind: 'damage' as const, pick: 'best' as const };
+	it("uses the build's highest (lowest) characteristic", () => {
+		const stats: StatVec = { strength: 100, intelligence: 300, chance: 50, agility: 200, fireDamage: 7 };
+		expect(elementOf(line, stats)).toBe('fire');
+		expect(elementOf({ ...line, pick: 'worst' }, stats)).toBe('water');
+		// fire: floor(10 * (100 + 300) / 100 + 7) = 47
+		expect(lineHit(line, 10, stats, false, { range: 'ranged' })).toBe(47);
+	});
+});
+
+describe('life-based damage', () => {
+	it('is a % of base life + Vitalité, with no other bonus', () => {
+		const line = { element: 'neutral' as const, min: 15, max: 15, kind: 'hp' as const };
+		const stats: StatVec = { vitality: 2950, strength: 500, damage: 100 };
+		// 15 % of (1050 + 2950) = 600
+		expect(lineHit(line, 15, stats, false, { range: 'ranged', level: 200 })).toBe(600);
+		const sp = { ...airSpell, critChance: 0, normal: [line], critical: [] };
+		expect(evalLinear(expectedDamageLinear(sp, 0), stats)).toBeCloseTo(600);
+		expect(comboDamageStats([{ spell: sp, casts: 1 }], 'ranged')).toContain('vitality');
+	});
+});
 
 describe('poisons', () => {
 	const poison = {
