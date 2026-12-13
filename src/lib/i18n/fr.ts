@@ -132,6 +132,7 @@ export const fr = {
 	comboAp: 'PA du combo (un combo peut se faire sur plusieurs tours)',
 	turns: 'tours',
 	noCrit: 'pas de crit.',
+	poisonTurns: (n: number) => `(poison, ${n} tour${n > 1 ? 's' : ''})`,
 	advanced: 'Avancé',
 	itemsCard: 'Objets',
 	critExpectedShort: 'Crit. moyen',

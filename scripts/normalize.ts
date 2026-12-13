@@ -195,23 +195,25 @@ export const DAMAGE_EFFECTS: Record<number, { element: Element; kind: 'damage' |
 };
 
 /**
- * Immediate damage lines that hit enemies. Damage over time (duration > 0) and lines that only
- * target allies are skipped.
+ * Damage lines that hit enemies: immediate hits, and damage over time (poisons, infections) as
+ * 'poison' lines with the number of turns they last. Lines that only target allies are skipped.
  */
 export function spellDamageLines(effects: RawSpellEffect[]): SpellDamageLine[] {
 	const out: SpellDamageLine[] = [];
 	for (const e of effects) {
 		const d = DAMAGE_EFFECTS[e.effectId];
 		if (!d) continue;
-		if ((e.duration ?? 0) > 0) continue;
-		if (e.triggers && e.triggers !== 'I') continue;
+		const duration = e.duration ?? 0;
+		const poison = duration > 0;
+		if (duration < 0) continue; // unlimited duration: no sensible total
+		if (!poison && e.triggers && e.triggers !== 'I') continue;
 		const mask = (e.targetMask ?? '').split(',').map((t) => t.trim());
 		const hitsEnemies = mask.length === 0 || mask.includes('') || mask.includes('A') || mask.includes('*');
 		if (!hitsEnemies) continue;
 		const min = e.diceNum;
 		const max = e.diceSide > 0 ? e.diceSide : e.diceNum;
 		if (max <= 0) continue;
-		out.push({ element: d.element, min, max, kind: d.kind });
+		out.push(poison ? { element: d.element, min, max, kind: 'poison', turns: duration } : { element: d.element, min, max, kind: d.kind });
 	}
 	return out;
 }

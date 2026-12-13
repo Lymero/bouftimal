@@ -65,13 +65,16 @@ export interface ItemSet {
 	bonuses: StatVec[];
 }
 
-export type DamageEffectKind = 'damage' | 'steal';
+/** 'poison': damage over time (poisons, Sadida infections), counted over its whole duration. */
+export type DamageEffectKind = 'damage' | 'steal' | 'poison';
 
 export interface SpellDamageLine {
 	element: Element;
 	min: number;
 	max: number;
 	kind: DamageEffectKind;
+	/** Poison: number of turns it deals its damage. */
+	turns?: number;
 }
 
 /** A spell at one grade, ready for damage computations. */

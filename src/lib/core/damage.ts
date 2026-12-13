@@ -6,6 +6,9 @@
  *   hit = floor( hit * (100 + %Dommages sorts) / 100 )
  *   hit = floor( hit * (100 + %Dommages distance | %Dommages mêlée) / 100 )
  * Carac_e is Force for Neutre and Terre, Intelligence for Feu, Chance for Eau, Agilité for Air.
+ * Poison lines (damage over time, e.g. Sadida infections) count each turn of their duration:
+ *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 ), total = tick * turns
+ * with no fixed damage, no crit damage and no % multipliers.
  * Crit chance = base crit of the spell + Critique, capped to [0, 100] %. Spells with 0 base crit
  * cannot crit.
  *
@@ -46,6 +49,7 @@ export function lineHit(
 ): number {
 	const carac = g(stats, ELEMENT_STAT[line.element]);
 	const scale = Math.max(0, 100 + carac + g(stats, 'power') + (weapon ? g(stats, 'weaponPower') : 0));
+	if (line.kind === 'poison') return Math.floor((base * scale) / 100 + 1e-9) * (line.turns ?? 1);
 	const flat =
 		g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[line.element]) + (crit ? g(stats, 'critDamage') : 0);
 	let hit = Math.floor((base * scale) / 100 + flat + 1e-9);
@@ -101,6 +105,14 @@ function addCoef(e: LinearExpr, k: StatKey, v: number) {
 function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e: LinearExpr, weapon = false) {
 	for (const l of lines) {
 		const avg = (l.min + l.max) / 2;
+		if (l.kind === 'poison') {
+			// Over its whole duration, scaled by characteristic and Puissance only.
+			const w = weight * (l.turns ?? 1);
+			e.constant += w * avg;
+			addCoef(e, ELEMENT_STAT[l.element], (w * avg) / 100);
+			addCoef(e, 'power', (w * avg) / 100);
+			continue;
+		}
 		e.constant += weight * avg;
 		addCoef(e, ELEMENT_STAT[l.element], (weight * avg) / 100);
 		addCoef(e, 'power', (weight * avg) / 100);
@@ -137,7 +149,7 @@ export function damageStats(spell: Spell, range: RangeKind): StatKey[] {
 	set.add(range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct');
 	for (const l of [...spell.normal, ...spell.critical]) {
 		set.add(ELEMENT_STAT[l.element]);
-		set.add(ELEMENT_DAMAGE[l.element]);
+		if (l.kind !== 'poison') set.add(ELEMENT_DAMAGE[l.element]);
 	}
 	if (spell.critChance > 0 && spell.critical.length) {
 		set.add('crit');

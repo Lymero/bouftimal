@@ -7,6 +7,25 @@ import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
 import type { StatVec } from './stats';
 
+describe('poisons', () => {
+	const poison = {
+		...airSpell,
+		critChance: 0,
+		normal: [{ element: 'air' as const, min: 20, max: 20, kind: 'poison' as const, turns: 3 }],
+		critical: []
+	};
+	it('count every turn, scaled by characteristic and Puissance only', () => {
+		const stats: StatVec = { agility: 100, power: 50, damage: 30, airDamage: 20, spellDmgPct: 15, critDamage: 40 };
+		// tick = floor(20 * (100 + 100 + 50) / 100) = 50, over 3 turns
+		expect(spellDamage(poison, stats, { range: 'ranged' }).expected).toBe(150);
+		const lin = expectedDamageLinear(poison, 0);
+		expect(evalLinear(lin, stats)).toBeCloseTo(150);
+		const st = comboDamageStats([{ spell: poison, casts: 1 }], 'ranged');
+		expect(st).toContain('agility');
+		expect(st).not.toContain('airDamage');
+	});
+});
+
 describe('spells that cannot crit', () => {
 	const noCrit = { ...airSpell, critChance: 0 };
 	const noCritLine = { ...airSpell, critical: [] };

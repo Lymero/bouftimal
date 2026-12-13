@@ -460,7 +460,7 @@
 								<span class="spell-info">
 									<b>{g.apCost} PA</b>
 									{#each g.normal as l, j (j)}
-										<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
+										<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}{#if l.kind === 'poison'}{` ${t.poisonTurns(l.turns ?? 1)}`}{/if}</span>
 									{/each}
 									<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>
 								</span>

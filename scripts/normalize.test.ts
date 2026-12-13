@@ -94,14 +94,18 @@ describe('spells', () => {
 		expect(lines[0]).toMatchObject({ min: 2, max: 2 });
 	});
 
-	it('skips ally-only lines and damage over time', () => {
+	it('skips ally-only lines and keeps damage over time as poison lines', () => {
 		expect(
 			spellDamageLines([
 				{ effectId: 98, diceNum: 25, diceSide: 28, targetMask: 'a,A', triggers: 'I' },
 				{ effectId: 99, diceNum: 10, diceSide: 12, targetMask: 'a', triggers: 'I' },
-				{ effectId: 99, diceNum: 10, diceSide: 12, targetMask: 'A', triggers: 'I', duration: 2 }
+				{ effectId: 99, diceNum: 10, diceSide: 12, targetMask: 'A', triggers: 'TB', duration: 2 },
+				{ effectId: 96, diceNum: 5, diceSide: 0, targetMask: 'A', triggers: 'TB', duration: -1 }
 			])
-		).toEqual([{ element: 'air', min: 25, max: 28, kind: 'damage' }]);
+		).toEqual([
+			{ element: 'air', min: 25, max: 28, kind: 'damage' },
+			{ element: 'fire', min: 10, max: 12, kind: 'poison', turns: 2 }
+		]);
 	});
 
 	it('keeps grades ordered and drops non-damage spells', () => {
