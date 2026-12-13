@@ -154,7 +154,7 @@
 
 {#snippet title(label: string, helpKey?: string)}
 	<legend>
-		<span class="title">{label}</span>
+		<span class="title window-title">{label}</span>
 		{#if helpKey}
 			<button type="button" class="help-btn" class:on={help[helpKey]} aria-expanded={!!help[helpKey]} aria-label="Aide" onclick={() => toggleHelp(helpKey)}>?</button>
 		{/if}
@@ -439,11 +439,10 @@
 		font-weight: 600;
 		font-size: 1.45rem;
 		letter-spacing: 0.01em;
-		text-shadow: 0 2px 0 var(--frame);
 		line-height: 1.1;
 	}
 	h1 span {
-		color: var(--accent);
+		color: var(--gold);
 		font-weight: 500;
 	}
 	header p {
@@ -481,42 +480,41 @@
 		gap: 10px;
 		min-width: 0;
 	}
-	/* Each section is a game window with a title strip. */
+	/* Each section is a window; its legend is the title row. */
 	.card {
-		background: linear-gradient(180deg, #30271b, #261f15);
-		border: 2px solid var(--frame);
-		border-radius: 10px;
+		position: relative;
+		background: linear-gradient(180deg, rgb(30 39 51 / 0.96), rgb(22 29 38 / 0.96));
+		border: 1px solid var(--border);
+		border-radius: 14px;
 		box-shadow:
-			inset 0 0 0 1px var(--bevel),
-			0 6px 18px rgb(0 0 0 / 0.5);
+			inset 0 1px 0 rgb(255 255 255 / 0.04),
+			0 10px 30px rgb(0 0 0 / 0.35);
 		padding: 0 16px 16px;
-		overflow: hidden;
+	}
+	.card::before {
+		content: '';
+		position: absolute;
+		left: 16px;
+		right: 16px;
+		top: -1px;
+		height: 1px;
+		background: linear-gradient(90deg, transparent, var(--gold), transparent);
+		opacity: 0.7;
 	}
 	legend {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		width: calc(100% + 32px);
-		margin: 0 -16px 6px;
-		padding: 8px 12px 8px 16px;
-		background: linear-gradient(180deg, #45382a, #342a1e);
-		border-bottom: 1px solid var(--frame);
-		box-shadow:
-			inset 0 1px 0 rgb(255 235 190 / 0.14),
-			inset 1px 0 0 var(--bevel),
-			inset -1px 0 0 var(--bevel),
-			0 1px 0 var(--bevel);
+		width: 100%;
+		padding: 13px 0 10px;
+		margin-bottom: 6px;
+		border-bottom: 1px solid var(--border);
 		float: left; /* keeps the legend inside the fieldset's flex flow */
 	}
 	legend + * {
 		clear: both;
 	}
 	.title {
-		font-family: var(--display);
-		font-weight: 600;
-		font-size: 1.05rem;
-		letter-spacing: 0.02em;
-		text-shadow: 0 1px 0 var(--frame);
 		flex: 1;
 	}
 
@@ -529,13 +527,11 @@
 		align-items: center;
 		gap: 8px;
 		padding: 10px;
-		background: linear-gradient(180deg, #3a2f21f0, #2a2218f0);
-		backdrop-filter: blur(6px);
-		border: 2px solid var(--frame);
-		border-radius: 10px;
-		box-shadow:
-			inset 0 0 0 1px var(--bevel),
-			0 10px 26px rgb(0 0 0 / 0.55);
+		background: rgb(24 32 42 / 0.9);
+		backdrop-filter: blur(10px);
+		border: 1px solid var(--line);
+		border-radius: 14px;
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 	}
 	.go {
 		min-width: 180px;
@@ -559,9 +555,9 @@
 		background: transparent;
 	}
 	.help-btn.on {
-		color: var(--accent-ink);
-		background: var(--accent);
-		border-color: var(--frame);
+		color: var(--frame);
+		background: var(--gold);
+		border-color: var(--gold);
 	}
 	fieldset {
 		min-width: 0;
@@ -622,7 +618,7 @@
 	.seg label.on {
 		background: var(--chip);
 		color: var(--text);
-		box-shadow: inset 0 -2px 0 var(--accent);
+		box-shadow: inset 0 -2px 0 var(--gold);
 	}
 	.seg input {
 		position: absolute;

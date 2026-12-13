@@ -66,7 +66,7 @@
 
 <section class="panel results" bind:this={panel} aria-busy={solving}>
 	<div class="top">
-		<h2>{t.results}</h2>
+		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
 			<small class="muted info">{t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms)}</small>
 		{/if}
@@ -140,32 +140,20 @@
 </section>
 
 <style>
-	.results {
-		padding-top: 0;
-		overflow: hidden;
-	}
-	/* Title strip, like the settings windows. */
+	/* Title row, like the settings windows. */
 	.top {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
 		gap: 12px;
 		flex-wrap: wrap;
-		margin: 0 -18px 14px;
-		padding: 9px 18px;
-		background: linear-gradient(180deg, #45382a, #342a1e);
-		border-bottom: 1px solid var(--frame);
-		box-shadow:
-			inset 0 1px 0 rgb(255 235 190 / 0.14),
-			0 1px 0 var(--bevel);
+		margin: -3px 0 14px;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--border);
 	}
 	h2 {
 		margin: 0;
-		font-family: var(--display);
-		font-weight: 600;
 		font-size: 1.2rem;
-		letter-spacing: 0.02em;
-		text-shadow: 0 1px 0 var(--frame);
 	}
 	.info {
 		font-size: 0.75rem;
@@ -303,7 +291,7 @@
 	.tabs button.active {
 		background: var(--chip);
 		color: var(--text);
-		box-shadow: inset 0 -2px 0 var(--accent);
+		box-shadow: inset 0 -2px 0 var(--gold);
 	}
 	.export {
 		display: flex;
@@ -326,9 +314,9 @@
 		background: transparent;
 	}
 	.help-btn.on {
-		color: var(--accent-ink);
-		background: var(--accent);
-		border-color: var(--frame);
+		color: var(--frame);
+		background: var(--gold);
+		border-color: var(--gold);
 	}
 	.help {
 		margin: 0 0 8px;

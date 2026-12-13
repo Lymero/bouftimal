@@ -48,7 +48,7 @@
 
 {#snippet item(slot: SlotKind, v: ItemVariant | undefined)}
 	{#if v}
-		<li class="item parchment" class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
+		<li class="item" class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
 			<div class="slot-box" title={slotLabels[slot]}><SlotIcon {slot} /></div>
 			<div class="item-body">
 				<div class="item-head">
@@ -201,51 +201,55 @@
 		gap: 8px;
 	}
 
-	/* Gear: parchment cards with an inventory slot on the left. */
+	/* Gear: dark cards with a glowing inventory slot on the left. */
 	.item {
 		display: grid;
-		grid-template-columns: 44px minmax(0, 1fr);
-		gap: 10px;
+		grid-template-columns: 46px minmax(0, 1fr);
+		gap: 11px;
 		align-items: start;
-		padding: 9px 11px 10px 9px;
+		padding: 10px 12px 11px 10px;
+		background: linear-gradient(180deg, #1e2733, #171e28);
+		border: 1px solid var(--border);
+		border-radius: 12px;
 	}
 	.item-body {
 		min-width: 0;
 	}
 	.slot-box {
-		width: 44px;
-		height: 44px;
+		width: 46px;
+		height: 46px;
 		display: grid;
 		place-items: center;
-		border-radius: 7px;
-		color: #ecdcb6;
-		background: radial-gradient(circle at 50% 35%, #4a3c29, #1f1810);
-		border: 1px solid var(--frame);
+		border-radius: 10px;
+		color: #cdd7e3;
+		background: radial-gradient(circle at 50% 30%, #2c3a4b, #10161e 75%);
+		border: 1px solid var(--line);
 		box-shadow:
-			inset 0 0 0 1px #7a6240,
-			inset 0 3px 6px rgb(0 0 0 / 0.5);
+			inset 0 0 0 1px rgb(0 0 0 / 0.5),
+			inset 0 -6px 12px rgb(0 0 0 / 0.35);
+	}
+	.item.runed {
+		border-color: color-mix(in srgb, var(--rune) 45%, var(--border));
 	}
 	.item.runed .slot-box {
-		color: #d9c4ff;
+		color: #e4d6ff;
+		border-color: var(--rune);
 		box-shadow:
-			inset 0 0 0 1px #8e6fd8,
-			inset 0 0 12px rgb(142 111 216 / 0.45);
+			inset 0 0 14px rgb(176 140 255 / 0.45),
+			0 0 12px rgb(176 140 255 / 0.25);
 	}
 	.item.unmet {
 		border-color: var(--ko);
-		box-shadow:
-			inset 0 0 0 1px var(--ko),
-			0 2px 0 var(--frame);
+		background: linear-gradient(180deg, color-mix(in srgb, var(--ko) 10%, #1e2733), #171e28);
 	}
 	.item.empty {
 		align-items: center;
-		padding: 7px 9px;
-		background: rgb(0 0 0 / 0.18);
-		border: 1px dashed var(--border);
-		border-radius: 8px;
+		padding: 8px 10px;
+		background: transparent;
+		border-style: dashed;
 	}
 	.item.empty .slot-box {
-		opacity: 0.45;
+		opacity: 0.4;
 	}
 	.item-head {
 		display: flex;
@@ -281,9 +285,9 @@
 		padding: 2px 8px 2px 6px;
 		font-size: 0.76rem;
 		font-weight: 600;
-		color: #5b3a9e;
-		background: rgb(91 58 158 / 0.12);
-		border: 1px solid rgb(91 58 158 / 0.35);
+		color: var(--rune);
+		background: rgb(176 140 255 / 0.12);
+		border: 1px solid rgb(176 140 255 / 0.3);
 		border-radius: 4px;
 	}
 	.rune::before {
@@ -325,12 +329,10 @@
 		padding: 18px 16px 12px;
 		border-radius: 10px;
 		background:
-			radial-gradient(120% 90% at 50% 0%, rgb(243 195 79 / 0.14), transparent 70%),
-			var(--panel-2);
-		border: 1px solid var(--frame);
-		box-shadow:
-			inset 0 0 0 1px var(--bevel),
-			inset 0 4px 14px rgb(0 0 0 / 0.5);
+			radial-gradient(120% 90% at 50% 0%, rgb(232 194 106 / 0.16), transparent 70%),
+			linear-gradient(180deg, #1e2733, #141a22);
+		border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--border));
+		box-shadow: 0 0 30px rgb(232 194 106 / 0.06);
 	}
 	.label {
 		font-size: 0.7rem;
@@ -344,9 +346,7 @@
 		line-height: 1;
 		font-weight: 600;
 		color: var(--gold);
-		text-shadow:
-			0 3px 0 #6b4a0c,
-			0 0 24px rgb(243 195 79 / 0.35);
+		text-shadow: 0 0 28px rgb(232 194 106 / 0.4);
 		margin: 6px 0 12px;
 	}
 	.spells {
@@ -402,10 +402,7 @@
 		padding: 8px 4px;
 		background: var(--panel-2);
 		border-radius: 8px;
-		border: 1px solid var(--frame);
-		box-shadow:
-			inset 0 0 0 1px var(--border),
-			inset 0 3px 6px rgb(0 0 0 / 0.4);
+		border: 1px solid var(--border);
 	}
 	.key strong {
 		font-family: var(--display);
@@ -463,11 +460,18 @@
 
 	.dofus {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
 		gap: 8px;
 		margin-top: 10px;
 	}
 
+	/* The slot name is the row itself: no need to repeat it on every Dofus. */
+	.dofus .item:not(.empty) .slot {
+		display: none;
+	}
+	.dofus .item-head {
+		justify-content: flex-end;
+	}
 	.more {
 		margin-top: 16px;
 		display: flex;
