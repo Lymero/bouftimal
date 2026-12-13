@@ -15,6 +15,7 @@ import {
 	SUPER_TYPE_SLOT,
 	normalizeBreed,
 	normalizeItem,
+	otherEffects,
 	normalizeSet,
 	normalizeSpell,
 	CAST_SPELL_EFFECT,
@@ -163,7 +164,7 @@ async function main() {
 		'items',
 		[
 			...inList('typeId', typeIds),
-			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral')
+			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral', 'description')
 		],
 		'items'
 	);
@@ -239,6 +240,14 @@ async function main() {
 		for (const l of frontier) subLevels.set(`${l.spellId}:${l.grade}`, l);
 	}
 	const sub = (spellId: number, grade: number) => subLevels.get(`${spellId}:${grade}`)?.effects;
+	// Item effects that name a class spell need the spell names: fill them in now.
+	const spellNames = new Map(rawSpells.map((sp) => [sp.id, sp.name]));
+	const rawById = new Map(rawItems.map((r) => [r.id, r]));
+	for (const item of items) {
+		const others = otherEffects(rawById.get(item.id)!, infos, (id) => spellNames.get(id));
+		if (others.length) item.others = others;
+		else delete item.others;
+	}
 	const spells: SpellData[] = rawSpells
 		.map((s) => normalizeSpell(s, breedOfSpell.get(s.id)!, levelsBySpell.get(s.id) ?? [], sub))
 		.filter((s): s is SpellData => !!s)

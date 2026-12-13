@@ -230,21 +230,30 @@ describe('other item effects', () => {
 		expect(effectText('Lance {{spell,24510,1::<color=#ebc304>Téléfrag</color>}} (#3 tours)', { from: 0, value: 2 })).toBe('Lance Téléfrag (2 tours)');
 	});
 
-	it('keeps shown effects that are not solver stats, once each', () => {
+	it('keeps weapon hits, class-spell bonuses, special effects; drops the rest', () => {
 		const infos = new Map([
 			[118, { description: { fr: '#1{{~1~2 à }}#2 Force' } }],
-			[2794, { description: { fr: 'Effet légendaire : #3 % de chances de lancer un sort' } }],
-			[999, { description: { fr: 'caché' }, showInTooltip: false }]
+			[99, { description: { fr: '#1{{~1~2 à }}#2 dommages Feu' } }],
+			[281, { description: { fr: '#1 : +#3 Portée maximale' } }],
+			[981, { description: { fr: 'Lié au personnage' } }],
+			[984, { description: {} }]
 		]);
 		const raw = {
 			id: 1, name: { fr: 'X' }, level: 200, typeId: 1,
+			description: { fr: 'Au début du tour, <b>+10 %</b> dommages.' },
 			effects: [
 				{ effectId: 118, characteristic: 10, from: 50, to: 0 },
-				{ effectId: 2794, characteristic: 0, from: 0, to: 0, value: 15 },
-				{ effectId: 2794, characteristic: 0, from: 0, to: 0, value: 15 },
-				{ effectId: 999, characteristic: 0, from: 1, to: 0 }
+				{ effectId: 99, characteristic: -1, category: 2, from: 11, to: 15 },
+				{ effectId: 99, characteristic: -1, category: 2, from: 11, to: 15 },
+				{ effectId: 281, characteristic: 0, category: 3, from: 13139, to: 0 },
+				{ effectId: 981, characteristic: 0, category: 0, from: 0, to: 0 },
+				{ effectId: 984, characteristic: 0, category: 0, from: 0, to: 0 }
 			]
 		} as RawItem;
-		expect(otherEffects(raw, infos)).toEqual([{ fr: 'Effet légendaire : 15 % de chances de lancer un sort' }]);
+		expect(otherEffects(raw, infos, (id) => (id === 13139 ? { fr: 'Éther' } : undefined)).map((o) => o.fr)).toEqual([
+			'11 à 15 dommages Feu',
+			'Éther : Portée maximale',
+			'Au début du tour, +10 % dommages.'
+		]);
 	});
 });

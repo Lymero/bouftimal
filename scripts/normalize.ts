@@ -30,6 +30,8 @@ export interface RawEffect {
 	effectId: number;
 	/** Third parameter (e.g. a spell id or a state id). */
 	value?: number;
+	/** DofusDB effect category (2 = weapon hit, 3 = class-spell bonus). */
+	category?: number;
 }
 
 /** Text and display flag of an effect, from the DofusDB effects table. */
@@ -49,6 +51,7 @@ export interface RawItem {
 	iconId?: number;
 	twoHanded?: boolean;
 	etheral?: boolean;
+	description?: RawText;
 }
 
 export interface RawItemSet {
@@ -168,19 +171,52 @@ export function effectText(template: string, e: { from: number; to?: number; val
 		.trim();
 }
 
-/** Effects shown in game that are not stats the solver reads (legendary passives, weapon hits…). */
-export function otherEffects(raw: RawItem, infos?: Map<number, EffectInfo>): I18nText[] {
+/** Item effect categories: 2 = weapon hit, 3 = bonus to one class spell. */
+const WEAPON_HIT = 2;
+const SPELL_BONUS = 3;
+/** "Effet spécial": the effect is told by the item's description (Dofus, legendary items). */
+export const SPECIAL_EFFECT = 984;
+/** Shown as is although not a weapon hit or a spell bonus. */
+const SHOWN_EFFECTS = new Set([4280]); // Dracorune impossible
+
+/** Description text without markup. */
+const plain = (s: string) => s.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1').replace(/<[^>]+>/g, '').replace(/[ \t]+/g, ' ').trim();
+
+/**
+ * Effects shown in game that are not stats the solver reads: weapon hits, class-spell bonuses
+ * (with the spell's name), the special effect of Dofus and legendary items (their description),
+ * "Dracorune impossible". Mount, cosmetic and bookkeeping effects are left out.
+ */
+export function otherEffects(
+	raw: RawItem,
+	infos?: Map<number, EffectInfo>,
+	spellName?: (id: number) => RawText | undefined
+): I18nText[] {
 	if (!infos) return [];
 	const out: I18nText[] = [];
+	const push = (t: I18nText) => {
+		if (t.fr && !out.some((o) => o.fr === t.fr)) out.push(t);
+	};
 	for (const e of raw.effects) {
 		if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
-		const info = infos.get(e.effectId);
-		if (!info || info.showInTooltip === false || !info.description?.fr) continue;
-		const fr = effectText(info.description.fr, e);
-		if (!fr) continue;
-		const t: I18nText = { fr };
-		if (info.description.en) t.en = effectText(info.description.en, e);
-		if (!out.some((o) => o.fr === fr)) out.push(t);
+		if (e.effectId === SPECIAL_EFFECT) {
+			if (raw.description?.fr) push({ fr: plain(raw.description.fr), ...(raw.description.en ? { en: plain(raw.description.en) } : {}) });
+			continue;
+		}
+		if (e.category !== WEAPON_HIT && e.category !== SPELL_BONUS && !SHOWN_EFFECTS.has(e.effectId)) continue;
+		const tpl = infos.get(e.effectId)?.description;
+		if (!tpl?.fr) continue;
+		const render = (lang: 'fr' | 'en') => {
+			let t = tpl[lang] ?? tpl.fr!;
+			if (e.category === SPELL_BONUS) {
+				const name = spellName?.(e.from)?.[lang] ?? spellName?.(e.from)?.fr ?? `#${e.from}`;
+				t = t.replace('#1', name);
+				// The bonus amount (#3) is not in DofusDB's item data: name the bonus only.
+				if (e.value === undefined) t = t.replace(/[+-]?#3\s*%?\s*/g, '');
+			}
+			return effectText(t, e);
+		};
+		push({ fr: render('fr'), ...(tpl.en ? { en: render('en') } : {}) });
 	}
 	return out;
 }
