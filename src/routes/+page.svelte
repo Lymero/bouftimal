@@ -15,7 +15,7 @@
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { LANGS, elementLabels, fmtNum, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { LANGS, elementLabels, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import type { SolveMsg } from '#lib/core/solve.ts';
 	import type { Lang } from '#lib/core/types.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
@@ -629,10 +629,16 @@
 				<details class="adv" open={weightRows.length > 0}>
 					<summary>{t.advanced}</summary>
 					<p class="adv-hint">{t.weightsHint}</p>
+					{#if weightRows.length}
+						<div class="target head" aria-hidden="true">
+							<span class="grow"></span>
+							<span class="num nowrap">{hasCombo ? t.weightCol : t.weight}</span>
+							<span class="icon-space"></span>
+						</div>
+					{/if}
 					{#if hasCombo && weightRows.length}
 						<div class="target weight-row">
 							<span class="grow wlabel">{t.damageWeightShort}</span>
-							<span class="times">×</span>
 							<input type="number" step="0.1" bind:value={query.damageWeight} aria-label={t.damageWeight} class="num" />
 							<span class="icon-space"></span>
 						</div>
@@ -644,13 +650,9 @@
 									<option value={k}>{statLabels[k]}</option>
 								{/each}
 							</select>
-							<span class="times">×</span>
 							<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="—" class="num" />
 							<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
 						</div>
-						{#if hasCombo && Number(w.value)}
-							<small class="wtip">{t.weightTip(statLabels[w.stat], fmtNum(Number(w.value) / (Number(query.damageWeight) || 1), { maximumFractionDigits: 2 }))}</small>
-						{/if}
 					{/each}
 					{@render addPicker(t.addWeight, statOptions, pickWeight)}
 				</details>
@@ -1085,6 +1087,9 @@
 	.target.head span {
 		padding: 0 2px;
 	}
+	.target.head .nowrap {
+		white-space: nowrap;
+	}
 	.icon-space {
 		width: 32px;
 		flex: none;
@@ -1375,10 +1380,6 @@
 		font-size: 0.78rem;
 		color: var(--muted);
 	}
-	.weight-row .times {
-		color: var(--muted);
-		font-size: 0.85rem;
-	}
 	.weight-row .wlabel {
 		padding-left: 12px;
 		font-size: 0.9rem;
@@ -1386,13 +1387,6 @@
 	.icon-space {
 		flex: none;
 		width: 32px;
-	}
-	.wtip {
-		display: block;
-		margin: -2px 0 6px;
-		padding-left: 2px;
-		font-size: 0.74rem;
-		color: var(--muted);
 	}
 	.grid-toggle {
 		align-self: flex-start;
