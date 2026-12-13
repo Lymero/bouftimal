@@ -112,6 +112,25 @@
 			query.combo = (query.combo ?? []).filter((e) => ids.has(e.spellId));
 	});
 
+	/** Priority fields stay hidden until asked for, or when a target already has one. */
+	let showPriority = $state(false);
+	const priorityShown = $derived(showPriority || query.targets.some((tg) => tg.weight !== undefined && tg.weight !== null && Number(tg.weight) !== 1));
+	const OPS: Target['op'][] = ['>=', '<=', '='];
+	const opSign = (op: Target['op']) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
+	const nextOp = (op: Target['op']) => OPS[(OPS.indexOf(op) + 1) % OPS.length];
+
+	/** AP the combo costs per turn, against the AP the constraints ask for. */
+	const comboAp = $derived(
+		data
+			? (query.combo ?? []).reduce((sum, e) => {
+					const sd = data!.spells.find((s) => s.id === e.spellId);
+					const g = sd ? spellAtLevel(sd, query.character.level) : undefined;
+					return sum + (g?.apCost ?? 0) * (Number(e.casts) || 0);
+				}, 0)
+			: 0
+	);
+	const apGoal = $derived(query.targets.find((tg) => tg.stat === 'ap' && tg.op !== '<=' && Number(tg.value))?.value);
+
 	const noObjective = $derived(!hasCombo && !weightRows.some((w) => Number(w.value)));
 
 	async function solve() {
@@ -240,7 +259,7 @@
 						<input type="number" min="1" max="200" bind:value={query.character.level} />
 					</label>
 				</div>
-				<label class="check"><input type="checkbox" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
+				<label class="check"><input type="checkbox" class="switch" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
 				<div class="seg" role="radiogroup" aria-label={t.points}>
 					<label class:on={query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
@@ -263,31 +282,30 @@
 					<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
 				{/if}
 				</fieldset>
-				<fieldset class="card" style:order="5">
+				<fieldset class="card" style:order="6">
 					{@render title(t.options)}
-				<label class="check"><input type="checkbox" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
-				<div class="row">
-					<label>
-						{t.rolls}
-						<select bind:value={query.rollMode}>
-							<option value="max">{t.rollMax}</option>
-							<option value="avg">{t.rollAvg}</option>
-							<option value="min">{t.rollMin}</option>
-						</select>
-					</label>
-					<label class="small">
-						{t.alternatives}
-						<input type="number" min="0" max="5" bind:value={query.alternatives} />
-					</label>
-					<label class="small">
-						{t.timeLimit}
-						<input type="number" min="3" max="600" bind:value={query.timeLimit} />
-					</label>
-				</div>
-				<span class="sub">{t.lockedItems}</span>
-				<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-				<span class="sub">{t.excludedItems}</span>
-				<ItemPicker items={data.items} bind:selected={query.excludedItems} />
+					<label class="check"><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
+					<details class="adv">
+						<summary>{t.advanced}</summary>
+						<div class="row">
+							<label>
+								{t.rolls}
+								<select bind:value={query.rollMode}>
+									<option value="max">{t.rollMax}</option>
+									<option value="avg">{t.rollAvg}</option>
+									<option value="min">{t.rollMin}</option>
+								</select>
+							</label>
+							<label class="small">
+								{t.alternatives}
+								<input type="number" min="0" max="5" bind:value={query.alternatives} />
+							</label>
+							<label class="small">
+								{t.timeLimit}
+								<input type="number" min="3" max="600" bind:value={query.timeLimit} />
+							</label>
+						</div>
+					</details>
 				</fieldset>
 				</div>
 				<div class="col">
@@ -298,11 +316,9 @@
 					<button type="button" onclick={() => addTarget({ stat: 'resPctAll', op: '>=', value: 30 })}>30 % rés.</button>
 					<button type="button" onclick={() => addTarget({ stat: 'range', op: '>=', value: 6 })}>6 PO</button>
 				</div>
-				{#if query.targets.length}
+				{#if priorityShown && query.targets.length}
 					<div class="target head" aria-hidden="true">
-						<span class="grow">{t.colStat}</span>
-						<span class="op"></span>
-						<span class="num">{t.colValue}</span>
+						<span class="grow"></span>
 						<span class="num small-num" title={t.importanceHelp}>{t.importance}</span>
 						<span class="icon-space"></span>
 					</div>
@@ -314,17 +330,22 @@
 								<option value={s.value}>{s.label}</option>
 							{/each}
 						</select>
-						<select bind:value={tg.op} aria-label="Opérateur" class="op">
-							<option value=">=">≥</option>
-							<option value="<=">≤</option>
-							<option value="=">=</option>
-						</select>
+						<button type="button" class="op" title="≥ · ≤ · =" aria-label="Opérateur : {opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
 						<input type="number" bind:value={tg.value} aria-label="Valeur" placeholder="—" class="num" />
-						<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
+						{#if priorityShown}
+							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
+						{/if}
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				{@render addPicker(t.addConstraint, targetStats, pickTarget)}
+				<div class="add-line">
+					{@render addPicker(t.addConstraint, targetStats, pickTarget)}
+					{#if query.targets.length > 1 && !priorityShown}
+						<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importance}s</button>
+						<Hint text={t.importanceHelp} />
+					{/if}
+				</div>
+
 				</fieldset>
 				<fieldset class="card" style:order="3">
 					{@render title(t.exos, t.hintExos)}
@@ -349,57 +370,56 @@
 				{/each}
 				{@render addPicker(t.addExo, statOptions, pickExo)}
 				</fieldset>
+
 				</div>
 				<div class="col">
 				<fieldset class="card" style:order="4">
 					{@render title(t.objective, t.hintObjective)}
-				<span class="sub">{t.spellCombo}</span>
+				<div class="sub-line">
+					<span class="sub">{t.spellCombo}</span>
+					{#if hasCombo}
+						<span class="ap-cost" class:over={apGoal !== undefined && comboAp > apGoal} title={t.comboAp}>
+							{comboAp}{#if apGoal !== undefined}{' / '}{apGoal}{/if} PA
+						</span>
+					{/if}
+				</div>
 				{#each query.combo ?? [] as entry, i (i)}
 					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
 					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-					<div class="spell">
-						<div class="target">
-							<SpellImg iconId={sd?.iconId} size={32} />
-							<select bind:value={entry.spellId} aria-label={t.spell}>
-								{#each spells as s (s.id)}
-									<option value={s.id}>{tr(s.name)}</option>
-								{/each}
-							</select>
-							<span class="muted">×</span>
-							<input type="number" min="1" max="20" bind:value={entry.casts} title={t.casts} aria-label={t.casts} class="num small-num" />
-							<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.combo = (query.combo ?? []).filter((_, j) => j !== i))}>×</button>
-						</div>
+					<div class="target spell">
+						<SpellImg iconId={sd?.iconId} size={32} />
+						<select bind:value={entry.spellId} aria-label={t.spell}>
+							{#each spells as s (s.id)}
+								<option value={s.id}>{tr(s.name)}</option>
+							{/each}
+						</select>
 						{#if g}
-							<div class="spell-info">
-								<span class="tag">{g.apCost} PA</span>
-								<span class="tag">{g.critChance} % crit.</span>
+							<span class="spell-info" title="{g.apCost} PA · {g.critChance} % crit.">
+								<b>{g.apCost} PA</b>
 								{#each g.normal as l, j (j)}
-									<span class="tag">{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
+									<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
 								{/each}
-							</div>
+							</span>
 						{/if}
+						<span class="muted">×</span>
+						<input type="number" min="1" max="20" bind:value={entry.casts} title={t.casts} aria-label={t.casts} class="num small-num" />
+						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.combo = (query.combo ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="add" disabled={!spells.length} onclick={addSpell}>+ {t.addSpell}</button>
 				{#if hasCombo}
-					<div class="row">
-						<label>
-							{t.range}
-							<select bind:value={query.range}>
-								<option value="ranged">{t.ranged}</option>
-								<option value="melee">{t.melee}</option>
-							</select>
-						</label>
-						<label>
-							{t.critMode}
-							<select bind:value={query.critMode}>
-								<option value="expected">{t.critExpected}</option>
-								<option value="normal">{t.critNormal}</option>
-								<option value="critical">{t.critCritical}</option>
-							</select>
-						</label>
+					<div class="spell-opts">
+						<div class="seg mini" role="radiogroup" aria-label={t.range}>
+							<label class:on={query.range === 'ranged'}><input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}</label>
+							<label class:on={query.range === 'melee'}><input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}</label>
+						</div>
+						<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
+							<option value="expected">{t.critExpectedShort}</option>
+							<option value="normal">{t.critNormal}</option>
+							<option value="critical">{t.critCritical}</option>
+						</select>
 					</div>
 				{/if}
+				<button type="button" class="add" disabled={!spells.length} onclick={addSpell}>+ {t.addSpell}</button>
 				<span class="sub">{t.weights}</span>
 				{#each weightRows as w, i (i)}
 					<div class="target" data-row="weights">
@@ -419,6 +439,13 @@
 						<input type="number" step="0.1" bind:value={query.damageWeight} />
 					</label>
 				{/if}
+				</fieldset>
+				<fieldset class="card" style:order="5">
+					{@render title(t.itemsCard)}
+					<span class="sub">{t.lockedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
+					<span class="sub">{t.excludedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
 				</fieldset>
 				</div>
 			</div>
@@ -448,6 +475,7 @@
 			level={query.character.level}
 			rollMode={query.rollMode}
 			scrolls={query.character.scrolls}
+			range={query.range}
 		/>
 	</main>
 {/if}
@@ -664,9 +692,6 @@
 		width: 32px;
 		flex: none;
 	}
-	.op {
-		width: 52px;
-	}
 	.target > * {
 		min-width: 0;
 	}
@@ -733,22 +758,129 @@
 		letter-spacing: 0.06em;
 		margin-top: 4px;
 	}
-	.spell {
-		display: flex;
-		flex-direction: column;
-		gap: 5px;
+	.spell > select {
+		flex: 1 1 0;
 	}
 	.spell-info {
+		flex: 0 0 8.6em;
 		display: flex;
-		flex-wrap: wrap;
-		gap: 4px;
-	}
-	.tag {
-		font-size: 0.75rem;
-		background: var(--panel-2);
-		border-radius: 4px;
-		padding: 1px 7px;
+		gap: 8px;
+		font-size: 0.78rem;
 		color: var(--muted);
+		white-space: nowrap;
+		overflow: hidden;
+	}
+	.spell-info b {
+		color: var(--text);
+		font-weight: 700;
+	}
+	.sub-line {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		margin-top: 4px;
+	}
+	.sub-line .sub {
+		margin-top: 0;
+	}
+	.ap-cost {
+		font-size: 0.8rem;
+		font-weight: 700;
+	}
+	.ap-cost.over {
+		color: var(--ko);
+	}
+	.spell-opts {
+		display: flex;
+		gap: 8px;
+		align-items: center;
+		flex-wrap: wrap;
+	}
+	.seg.mini {
+		padding: 2px;
+	}
+	.seg.mini label {
+		padding: 3px 10px;
+		font-size: 0.8rem;
+		flex: none;
+	}
+	.mini-select {
+		width: auto;
+		padding: 4px 28px 4px 10px;
+		font-size: 0.8rem;
+	}
+	.add-line {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+	}
+	.link {
+		background: none;
+		border: none;
+		padding: 0;
+		color: var(--muted);
+		font-size: 0.8rem;
+		text-decoration: underline;
+		text-underline-offset: 3px;
+	}
+	.link:hover {
+		color: var(--text);
+	}
+	button.op {
+		width: 38px;
+		flex: none;
+		padding: 6px 0;
+		font-weight: 700;
+	}
+	.adv summary {
+		cursor: pointer;
+		font-size: 0.85rem;
+		color: var(--muted);
+		width: max-content;
+	}
+	.adv summary:hover {
+		color: var(--text);
+	}
+	.adv[open] summary {
+		margin-bottom: 8px;
+	}
+	/* On/off switches instead of checkboxes */
+	input.switch {
+		appearance: none;
+		flex: none;
+		width: 34px;
+		height: 20px;
+		margin: 0;
+		padding: 0;
+		border-radius: 999px;
+		background: var(--chip);
+		border: 1px solid var(--line);
+		position: relative;
+		cursor: pointer;
+		transition: background 0.15s;
+	}
+	input.switch::after {
+		content: '';
+		position: absolute;
+		top: 2px;
+		left: 2px;
+		width: 14px;
+		height: 14px;
+		border-radius: 50%;
+		background: var(--muted);
+		transition: transform 0.15s;
+	}
+	input.switch:checked {
+		background: var(--accent);
+		border-color: var(--accent);
+	}
+	input.switch:checked::after {
+		transform: translateX(14px);
+		background: var(--accent-ink);
+	}
+	input.switch:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 2px;
 	}
 	.center {
 		text-align: center;

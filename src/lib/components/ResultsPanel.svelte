@@ -4,6 +4,8 @@
 	import type { RollMode } from '#lib/core/types.ts';
 	import { statLabels, t } from '#lib/i18n/index.ts';
 	import BuildView from './BuildView.svelte';
+	import CompareView from './CompareView.svelte';
+	import type { RangeKind } from '#lib/core/damage.ts';
 	import RuneMark from './RuneMark.svelte';
 	import Hint from './Hint.svelte';
 
@@ -19,7 +21,8 @@
 		onExport,
 		level,
 		rollMode,
-		scrolls
+		scrolls,
+		range
 	}: {
 		/** Final result, or the best build so far while solving. */
 		result: SolveResult | null;
@@ -36,9 +39,11 @@
 		level: number;
 		rollMode: RollMode;
 		scrolls: boolean;
+		range: RangeKind;
 	} = $props();
 
 	let active = $state(0);
+	let comparing = $state(false);
 	let exported = $state(false);
 	const missing = $derived(result?.builds[active] ? dofusbookMissing(result.builds[active], rollMode) : []);
 	let panel: HTMLElement | undefined = $state();
@@ -47,6 +52,7 @@
 	$effect(() => {
 		if (solving) {
 			active = 0;
+			comparing = false;
 			if (panel && window.matchMedia('(max-width: 900px)').matches) panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
 		}
 	});
@@ -113,14 +119,21 @@
 		{#if result.builds.length > 1}
 			<div class="tabs" role="tablist">
 				{#each result.builds as b, i (i)}
-					<button type="button" role="tab" aria-selected={i === active} class:active={i === active} onclick={() => (active = i)}>
+					<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
 						<span>{t.build} {i + 1}</span>
 						<strong>{Math.round(b.score).toLocaleString('fr-FR')}</strong>
 					</button>
 				{/each}
+				{#if !solving}
+					<button type="button" role="tab" aria-selected={comparing} class:active={comparing} class="cmp-tab" onclick={() => (comparing = true)}>
+						<span>{t.compare}</span>
+					</button>
+				{/if}
 			</div>
 		{/if}
-		{#if result.builds[active]}
+		{#if comparing && !solving && result.builds.length > 1}
+			<CompareView builds={result.builds} {range} onPick={(i) => ((active = i), (comparing = false))} />
+		{:else if result.builds[active]}
 			{#if !solving}
 				<div class="export">
 					<a class="btn" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
@@ -132,7 +145,7 @@
 				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
-				<BuildView build={result.builds[active]} />
+				<BuildView build={result.builds[active]} {range} />
 			</div>
 		{/if}
 	{/if}
@@ -252,6 +265,9 @@
 		color: var(--ko);
 	}
 	/* Build picker: plain text, the chosen one in full white. */
+	.tabs .cmp-tab {
+		margin-left: auto;
+	}
 	.tabs {
 		display: flex;
 		flex-wrap: wrap;

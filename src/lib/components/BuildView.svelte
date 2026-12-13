@@ -8,24 +8,24 @@
 	import ItemImg from './ItemImg.svelte';
 	import SlotIcon from './SlotIcon.svelte';
 	import SpellImg from './SpellImg.svelte';
+	import type { RangeKind } from '#lib/core/damage.ts';
+	import { relevantStats, statImpacts } from '#lib/statImpact.ts';
 
-	let { build }: { build: SolvedBuild } = $props();
+	let { build, range = 'ranged' }: { build: SolvedBuild; range?: RangeKind } = $props();
 
 	const ev = $derived(build.evaluation);
 
 	/**
-	 * Equipment screen: slots where players expect them. Left column: hat, cape, (gap), weapon,
-	 * shield, companion, pet/mount. Right column: amulet, rings, belt, boots. Dofus row below.
-	 * `row` is the grid row (1–8) so the gap sits where it does in the game.
+	 * Equipment screen: slots where players expect them. Left column: hat, cape, weapon, shield,
+	 * pet/mount. Right column: amulet, rings, belt, boots. Dofus row below.
 	 */
 	type Cell = { slot: SlotKind | 'companion'; row: number; v?: ItemVariant };
 	const LEFT: Array<[SlotKind | 'companion', number]> = [
 		['hat', 1],
 		['cape', 2],
-		['weapon', 5],
-		['shield', 6],
-		['companion', 7],
-		['pet', 8]
+		['weapon', 3],
+		['shield', 4],
+		['pet', 5]
 	];
 	const RIGHT: Array<[SlotKind, number]> = [
 		['amulet', 1],
@@ -104,6 +104,20 @@
 		if (lastPointer !== 'mouse') tip = null;
 	}
 
+	/** Stats this build cares about (damage and targets), and what more of each would add. */
+	const relevant = $derived(relevantStats(ev, range));
+	const impacts = $derived(statImpacts(ev, range));
+	const dimOthers = $derived(relevant.size > 0);
+	function impactText(k: StatKey): string | undefined {
+		const m = impacts.get(k);
+		if (!m) return undefined;
+		const pct = (m.share * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 });
+		return t.statImpact(m.step, statLabels[k], fmt(m.gain), pct);
+	}
+	const targetOf = (k: StatKey) => ev.targets.find((tg) => tg.stat === k);
+	const opSign = (op: string) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
+	const pillTargets = $derived(ev.targets.filter((tg) => !TILE_STATS.includes(tg.stat)));
+
 	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
 	const tiles = $derived(TILE_STATS.map((k) => [k, ev.total[k] ?? 0] as const));
 	const groups = $derived.by(() => {
@@ -130,6 +144,12 @@
 	const slotName = (s: SlotKind | 'companion') => (s === 'companion' ? 'Compagnon' : slotLabels[s]);
 </script>
 
+{#snippet check(ok: boolean)}
+	<svg class="chk" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+		{#if ok}<path d="M3.5 8.5l3 3 6-7" />{:else}<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />{/if}
+	</svg>
+{/snippet}
+
 {#snippet slotCell(c: Cell, side: 'left' | 'right' | 'bottom')}
 	<li class="cell {side}" style:grid-row={side === 'bottom' ? undefined : c.row}>
 		{#if c.v}
@@ -152,7 +172,7 @@
 				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
 			</button>
 			<span class="cap">
-				<span class="cap-name">{tr(v.item.name)}</span>
+				<span class="cap-name" title={tr(v.item.name)}>{tr(v.item.name)}</span>
 				{#if side !== 'bottom'}<span class="cap-lvl">{v.item.level}</span>{/if}
 			</span>
 		{:else}
@@ -194,15 +214,13 @@
 					<div class="hero plain"><RuneMark size={72} /></div>
 				{/if}
 
-				{#if ev.targets.length}
+				{#if pillTargets.length}
 					<ul class="targets">
-						{#each ev.targets as tg, i (i)}
+						{#each pillTargets as tg, i (i)}
 							<li class:ok={tg.met} class:ko={!tg.met}>
-								<span class="tname">{statLabels[tg.stat]} {tg.op === '>=' ? '≥' : tg.op === '<=' ? '≤' : '='} {tg.value}</span>
-								<strong>{fmt(tg.actual)}</strong>
-								{#if !tg.met}
-									<small>{tg.actual < tg.value ? `${t.missing} ${fmt(tg.value - tg.actual)}` : `${fmt(tg.actual - tg.value)} ${t.excess}`}</small>
-								{/if}
+								{@render check(tg.met)}
+								<span class="tname">{statLabels[tg.stat]} {opSign(tg.op)} {fmt(tg.value)}</span>
+								{#if !tg.met}<small>{fmt(tg.actual)}</small>{/if}
 							</li>
 						{/each}
 					</ul>
@@ -224,9 +242,20 @@
 	<aside class="stats">
 		<div class="keys">
 			{#each tiles as [k, val] (k)}
-				<div class="key" class:neg={val < 0}>
+				{@const tg = targetOf(k)}
+				<div
+					class="key"
+					class:neg={val < 0}
+					class:miss={tg && !tg.met}
+					data-impact={impactText(k)}
+				>
 					<strong>{fmt(val)}</strong>
 					<span>{statLabels[k]}</span>
+					{#if tg}
+						<em class="goal" class:ok={tg.met} class:ko={!tg.met} title="{statLabels[k]} {opSign(tg.op)} {tg.value}"
+							>{@render check(tg.met)}{opSign(tg.op)} {fmt(tg.value)}</em
+						>
+					{/if}
 				</div>
 			{/each}
 		</div>
@@ -236,7 +265,14 @@
 				<h4>{g.label}</h4>
 				<div class="rows">
 					{#each g.rows as [k, val] (k)}
-						<div class:neg={val < 0}><span>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
+						<div
+							class:neg={val < 0}
+							class:hot={relevant.has(k)}
+							class:dim={dimOthers && !relevant.has(k)}
+							data-impact={impactText(k)}
+								>
+							<span>{statLabels[k]}</span><strong>{fmt(val)}</strong>
+						</div>
 					{/each}
 				</div>
 			</section>
@@ -343,7 +379,7 @@
 	}
 	.side {
 		display: grid;
-		grid-template-rows: repeat(8, 64px);
+		grid-template-rows: repeat(5, 64px);
 		gap: 6px;
 		min-width: 0;
 	}
@@ -468,6 +504,14 @@
 	.cell.bottom .cap {
 		font-size: 0.74rem;
 		align-items: center;
+		max-width: 100%;
+	}
+	.cell.bottom .cap-name {
+		display: block;
+		max-width: 100%;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	/* Damage summary in the middle, where the character stands in the game. */
@@ -551,7 +595,7 @@
 	}
 	.targets li {
 		display: inline-flex;
-		align-items: baseline;
+		align-items: center;
 		gap: 7px;
 		padding: 3px 10px;
 		border-radius: 999px;
@@ -562,10 +606,15 @@
 	.tname {
 		color: var(--text);
 	}
-	.ok strong {
+	.ok .chk {
 		color: var(--ok);
 	}
-	.ko strong,
+	.ko .chk {
+		color: var(--ko);
+	}
+	.chk {
+		flex: none;
+	}
 	.ko small {
 		color: var(--ko);
 	}
@@ -664,6 +713,60 @@
 		font-size: 0.7rem;
 		color: var(--muted);
 	}
+	.key {
+		position: relative;
+	}
+	.key.miss {
+		border-color: var(--ko);
+	}
+	.goal {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		margin-top: 2px;
+		font-style: normal;
+		font-size: 0.68rem;
+		font-weight: 700;
+	}
+	.goal.ok {
+		color: var(--ok);
+	}
+	.goal.ko {
+		color: var(--ko);
+	}
+	/* Stats the build doesn't use step back; the ones it uses stand out. */
+	.dim {
+		opacity: 0.45;
+	}
+	.rows div.hot span {
+		color: var(--text);
+		font-weight: 700;
+	}
+	/* What a few more points would add to the combo: shown on hover or focus. */
+	[data-impact] {
+		position: relative;
+		cursor: help;
+	}
+	[data-impact]:hover::after {
+		content: attr(data-impact);
+		position: absolute;
+		z-index: 20;
+		right: 0;
+		bottom: calc(100% + 6px);
+		width: max-content;
+		max-width: 260px;
+		padding: 6px 10px;
+		border-radius: 8px;
+		background: #1f1f1d;
+		border: 1px solid var(--line);
+		box-shadow: 0 8px 20px rgb(0 0 0 / 0.5);
+		color: var(--text);
+		font-size: 0.78rem;
+		font-weight: 600;
+		white-space: normal;
+		text-align: left;
+		pointer-events: none;
+	}
 	.group h4 {
 		margin: 0 0 4px;
 		font-size: 0.7rem;
@@ -761,7 +864,7 @@
 			grid-row: 1;
 		}
 		.side {
-			grid-template-rows: repeat(8, 54px);
+			grid-template-rows: repeat(5, 54px);
 			gap: 4px;
 		}
 		.slot {
