@@ -198,14 +198,30 @@
 		setTimeout(() => (copied = false), 1500);
 	}
 
+	/** Reset is undoable for a few seconds instead of asking for confirmation first. */
+	let undo = $state<{ query: SolveQuery; weightRows: typeof weightRows; result: SolveResult | null; hash: string } | null>(null);
+	let undoTimer: ReturnType<typeof setTimeout> | undefined;
 	function reset() {
-		if (solving) stop();
+		if (solving) return;
+		undo = { query: $state.snapshot(query), weightRows: $state.snapshot(weightRows), result, hash: location.hash };
 		query = defaultQuery();
 		weightRows = [];
 		result = null;
 		solveError = '';
 		history.replaceState(null, '', location.pathname);
+		clearTimeout(undoTimer);
+		undoTimer = setTimeout(() => (undo = null), 8000);
 	}
+	function undoReset() {
+		if (!undo) return;
+		query = undo.query;
+		weightRows = undo.weightRows;
+		result = undo.result;
+		history.replaceState(null, '', location.pathname + undo.hash);
+		undo = null;
+		clearTimeout(undoTimer);
+	}
+	const budgetS = $derived(query.timeLimit ?? DEFAULT_TIME_LIMIT);
 
 </script>
 
@@ -258,8 +274,7 @@
 	<main>
 		<form class="setup" onsubmit={(e) => (e.preventDefault(), solve())}>
 			<div class="grid">
-				<div class="col">
-				<fieldset class="card" style:order="1">
+				<fieldset class="card a-perso">
 					{@render title(t.character)}
 				<div class="row">
 					<label>
@@ -321,9 +336,7 @@
 					</details>
 				</fieldset>
 
-				</div>
-				<div class="col">
-				<fieldset class="card" style:order="2">
+				<fieldset class="card a-cons">
 					{@render title(t.constraints, t.hintTargets)}
 				{#if priorityShown && query.targets.length}
 					<div class="target head" aria-hidden="true">
@@ -361,7 +374,7 @@
 				</div>
 
 				</fieldset>
-				<fieldset class="card" style:order="3">
+				<fieldset class="card a-exos">
 					{@render title(t.exos, t.hintExos)}
 				{#if (query.exos ?? []).length}
 					<div class="target head" aria-hidden="true">
@@ -391,9 +404,7 @@
 				</div>
 				</fieldset>
 
-				</div>
-				<div class="col">
-				<fieldset class="card" style:order="4">
+				<fieldset class="card a-obj">
 					{@render title(t.objective, t.hintObjective)}
 				<div class="sub-line">
 					<span class="sub">{t.spellCombo}</span>
@@ -460,7 +471,7 @@
 					</label>
 				{/if}
 				</fieldset>
-				<fieldset class="card" style:order="5">
+				<fieldset class="card a-items">
 					{@render title(t.itemsCard)}
 					<span class="sub">{t.lockedItems}</span>
 					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
@@ -468,18 +479,40 @@
 					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
 				</fieldset>
 
-				</div>
 			</div>
 
-			<div class="actions">
+			<div class="actions" class:busy={solving}>
+				<button type="button" class="btn-ghost quiet" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
+					<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" /></svg>
+					<span class="lbl">{t.reset}</span>
+				</button>
+				<div class="status-line" aria-live="polite">
+					{#if undo}
+						<span>{t.resetDone}</span>
+						<button type="button" class="link" onclick={undoReset}>{t.undo}</button>
+					{:else if solving}
+						<span class="spin" aria-hidden="true"></span>
+						<span>{t.searching} · {Math.floor(elapsedMs / 1000)} / {budgetS} s</span>
+					{:else if noObjective}
+						<span class="hint">{t.noObjective}</span>
+					{/if}
+				</div>
+				<button type="button" class="secondary" onclick={share} aria-label={t.share} title={t.share}>
+					{#if copied}
+						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+					{:else}
+						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" /></svg>
+					{/if}
+					<span class="lbl">{copied ? t.copied : t.share}</span>
+				</button>
 				{#if solving}
-					<button type="button" class="btn-primary go" onclick={stop}>{t.cancel}</button>
+					<button type="button" class="go stop" onclick={stop}>
+						<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" /></svg>
+						{t.cancel}
+					</button>
 				{:else}
 					<button type="submit" class="btn-primary go">{t.solve}</button>
 				{/if}
-				<button type="button" onclick={share}>{copied ? t.copied : t.share}</button>
-				<button type="button" class="btn-ghost" onclick={reset}>{t.reset}</button>
-				{#if noObjective}<span class="hint">{t.noObjective}</span>{/if}
 			</div>
 		</form>
 
@@ -552,16 +585,32 @@
 	}
 
 	/* Every setting on one page: three columns of cards. */
+	/* Aligned grid: cards in a row share its height; Objectif runs the full height on the right. */
 	.grid {
 		display: grid;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-areas:
+			'perso cons obj'
+			'items exos obj';
 		gap: 10px;
-		align-items: start;
+		align-items: stretch;
 	}
-	.col {
-		display: flex;
-		flex-direction: column;
-		gap: 10px;
+	.a-perso {
+		grid-area: perso;
+	}
+	.a-cons {
+		grid-area: cons;
+	}
+	.a-exos {
+		grid-area: exos;
+	}
+	.a-obj {
+		grid-area: obj;
+	}
+	.a-items {
+		grid-area: items;
+	}
+	.card {
 		min-width: 0;
 	}
 	/* Each section is a window; its legend is the title row. */
@@ -601,10 +650,65 @@
 		border-radius: 14px;
 		box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
 	}
+	.actions button {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 7px;
+	}
 	.go {
 		min-width: 180px;
 		padding: 11px 22px;
 		font-size: 0.95rem;
+	}
+	.go.stop {
+		background: transparent;
+		border: 1px solid var(--ko);
+		color: var(--ko);
+		font-weight: 700;
+	}
+	.go.stop:hover {
+		background: color-mix(in srgb, var(--ko) 12%, transparent);
+	}
+	.secondary {
+		min-width: 150px;
+	}
+	.quiet {
+		color: var(--muted);
+	}
+	.quiet:hover:not(:disabled) {
+		color: var(--text);
+	}
+	.quiet:disabled {
+		opacity: 0.4;
+	}
+	.status-line {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 8px;
+		font-size: 0.82rem;
+		color: var(--muted);
+		padding-right: 6px;
+	}
+	.status-line .hint {
+		margin: 0;
+		text-align: right;
+	}
+	.spin {
+		width: 12px;
+		height: 12px;
+		border-radius: 50%;
+		border: 2px solid var(--line);
+		border-top-color: var(--text);
+		animation: spin 0.8s linear infinite;
+	}
+	@keyframes spin {
+		to {
+			transform: rotate(360deg);
+		}
 	}
 	.hint {
 		font-size: 0.8rem;
@@ -928,9 +1032,10 @@
 	@media (max-width: 1150px) {
 		.grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
-		}
-		.col:last-child {
-			grid-column: 1 / -1;
+			grid-template-areas:
+				'perso cons'
+				'items exos'
+				'obj obj';
 		}
 	}
 	@media (max-width: 700px) {
@@ -940,14 +1045,10 @@
 		main {
 			padding: 0 10px 24px;
 		}
-		/* One column, in reading order (Options last). */
+		/* One column, in reading order. */
 		.grid {
-			display: flex;
-			flex-direction: column;
-			align-items: stretch;
-		}
-		.col {
-			display: contents;
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'perso' 'cons' 'exos' 'obj' 'items';
 		}
 		.actions {
 			bottom: 0;
@@ -962,6 +1063,25 @@
 		}
 		.hint {
 			display: none;
+		}
+		.lbl {
+			display: none;
+		}
+		.secondary {
+			min-width: 0;
+		}
+		.status-line {
+			display: none;
+		}
+		.status-line:has(.link) {
+			display: flex;
+			position: absolute;
+			bottom: calc(100% + 8px);
+			right: 12px;
+			padding: 6px 12px;
+			border-radius: 10px;
+			background: var(--panel);
+			border: 1px solid var(--line);
 		}
 	}
 </style>
