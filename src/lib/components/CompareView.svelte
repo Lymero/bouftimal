@@ -2,7 +2,7 @@
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import { SLOT_KINDS, type ItemVariant, type SlotKind } from '#lib/core/types.ts';
-	import { slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { fmtNum, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { statClass } from '#lib/statStyle.ts';
 	import ItemImg from './ItemImg.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
@@ -13,7 +13,7 @@
 	/** Stats the search cares about come first, the rest after, dimmed. */
 	const relevant = $derived(relevantStats(builds[0].evaluation, range));
 
-	const fmt = (n: number) => Math.round(n).toLocaleString('fr-FR');
+	const fmt = (n: number) => fmtNum(Math.round(n));
 
 	/** Per slot, the items each build wears there; only slots where the builds differ. */
 	const itemRows = $derived.by(() => {

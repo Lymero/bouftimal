@@ -1,16 +1,101 @@
 /**
- * i18n entry point. French is the default (and only complete) language for now; to add one,
- * create a dictionary with the same keys as `fr` and switch `lang`.
+ * i18n entry point: French (default), English, Spanish and Portuguese.
+ *
+ * `t`, `statLabels`… read the current language on each access, so templates update when it
+ * changes. Game text (items, sets, spells) comes from DofusDB in every language: `tr` picks it.
  */
+import { createSubscriber } from 'svelte/reactivity';
 import type { I18nText, Lang } from '#lib/core/types.ts';
-import { elementLabels, fr, runeLabels, slotLabels, statLabels } from './fr';
+import type { SolveMsg } from '#lib/core/solve.ts';
+import { frDict, type Dict } from './fr';
+import { enDict } from './en';
+import { esDict } from './es';
+import { ptDict } from './pt';
 
-export const lang: Lang = 'fr';
-export const t = fr;
-export { elementLabels, runeLabels, slotLabels, statLabels };
+export const LANGS: Lang[] = ['fr', 'en', 'es', 'pt'];
+const DICTS: Record<Lang, Dict> = { fr: frDict, en: enDict, es: esDict, pt: ptDict };
+const NUMBER_LOCALE: Record<Lang, string> = { fr: 'fr-FR', en: 'en-US', es: 'es-ES', pt: 'pt-BR' };
+const STORAGE_KEY = 'lang';
+
+const isLang = (s: unknown): s is Lang => typeof s === 'string' && (LANGS as string[]).includes(s);
+
+/** Saved choice, then the link's language, then the browser's, then French. */
+function initialLang(): Lang {
+	if (typeof window === 'undefined') return 'fr';
+	try {
+		const saved = localStorage.getItem(STORAGE_KEY);
+		if (isLang(saved)) return saved;
+	} catch {
+		/* storage blocked */
+	}
+	const fromLink = /[#&]l=([a-z]{2})/.exec(location.hash)?.[1];
+	if (isLang(fromLink)) return fromLink;
+	for (const l of navigator.languages ?? [navigator.language]) {
+		const code = l?.slice(0, 2).toLowerCase();
+		if (isLang(code)) return code;
+	}
+	return 'fr';
+}
+
+let current: Lang = initialLang();
+let notify = () => {};
+const track = createSubscriber((update) => {
+	notify = update;
+	return () => (notify = () => {});
+});
+if (typeof document !== 'undefined') document.documentElement.lang = current;
+
+export function getLang(): Lang {
+	track();
+	return current;
+}
+
+export function setLang(l: Lang): void {
+	if (l === current) return;
+	current = l;
+	try {
+		localStorage.setItem(STORAGE_KEY, l);
+	} catch {
+		/* storage blocked */
+	}
+	document.documentElement.lang = l;
+	notify();
+}
+
+/** A view of one part of the current dictionary that follows language changes. */
+function live<K extends keyof Dict>(part: K): Dict[K] {
+	const pick = () => (track(), DICTS[current][part]) as object;
+	return new Proxy({} as Dict[K], {
+		get: (_, k) => Reflect.get(pick(), k),
+		has: (_, k) => Reflect.has(pick(), k),
+		ownKeys: () => Reflect.ownKeys(pick()),
+		getOwnPropertyDescriptor: (_, k) => {
+			const d = Reflect.getOwnPropertyDescriptor(pick(), k);
+			return d && { ...d, configurable: true };
+		}
+	});
+}
+
+export const t = live('t');
+export const statLabels = live('statLabels');
+export const slotLabels = live('slotLabels');
+export const runeLabels = live('runeLabels');
+export const elementLabels = live('elementLabels');
+export const groupLabels = live('groupLabels');
 
 /** Localized game text (item, set, spell names), falling back to French. */
 export function tr(text: I18nText | undefined): string {
 	if (!text) return '';
-	return text[lang] ?? text.fr;
+	return text[getLang()] ?? text.fr;
+}
+
+/** A number written the way the current language does (1 234 / 1,234 / 1.234). */
+export function fmtNum(n: number, opts?: Intl.NumberFormatOptions): string {
+	return n.toLocaleString(NUMBER_LOCALE[getLang()], opts);
+}
+
+/** A solver progress or failure message, in the current language. */
+export function solveMsgText(m: SolveMsg): string {
+	const v = t.solveMsgs[m.key] as string | ((...a: number[]) => string);
+	return typeof v === 'function' ? v(...(m.args ?? [])) : v;
 }

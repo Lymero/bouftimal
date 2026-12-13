@@ -1,12 +1,12 @@
 /// <reference lib="webworker" />
-import { solveQuery } from '#lib/core/solve.ts';
+import { solveQuery, type SolveMsg } from '#lib/core/solve.ts';
 import { lpWorkerRunner } from './lpWorkerRunner.ts';
 import type { SolveQuery } from '#lib/core/query.ts';
 import type { GameData } from '#lib/core/types.ts';
 
 export type WorkerRequest = { type: 'solve'; id: number; query: SolveQuery; dataUrl: string };
 export type WorkerResponse =
-	| { type: 'progress'; id: number; message: string }
+	| { type: 'progress'; id: number; message: SolveMsg }
 	| { type: 'snapshot'; id: number; result: Awaited<ReturnType<typeof solveQuery>> }
 	| { type: 'done'; id: number; result: Awaited<ReturnType<typeof solveQuery>> }
 	| { type: 'error'; id: number; message: string };

@@ -1,5 +1,6 @@
 import { DEFAULT_TIME_LIMIT, type SolveQuery } from '#lib/core/query.ts';
-import type { SolveResult } from '#lib/core/solve.ts';
+import type { SolveMsg, SolveResult } from '#lib/core/solve.ts';
+import { t } from '#lib/i18n/index.ts';
 import { dataUrl } from '#lib/data.ts';
 import type { WorkerRequest, WorkerResponse } from '#lib/worker/solver.worker.ts';
 
@@ -32,7 +33,7 @@ export function cancelSolve() {
  */
 export function runSolve(
 	query: SolveQuery,
-	onProgress: (m: string) => void,
+	onProgress: (m: SolveMsg) => void,
 	onSnapshot: (r: SolveResult) => void = () => {}
 ): Promise<SolveResult> {
 	const w = getWorker();
@@ -52,7 +53,7 @@ export function runSolve(
 		};
 		const stop = () => {
 			killWorker();
-			finish(snapshot ?? new Error('Arrêté avant d’avoir trouvé un stuff.'));
+			finish(snapshot ?? new Error(t.stoppedNone));
 		};
 		stopCurrent = stop;
 		const budgetMs = ((query.timeLimit ?? DEFAULT_TIME_LIMIT) + 3) * 1000;
@@ -71,7 +72,7 @@ export function runSolve(
 		w.addEventListener('message', onMessage);
 		const onError = (e: ErrorEvent) => {
 			killWorker();
-			finish(snapshot ?? new Error(e.message || 'Erreur du worker'));
+			finish(snapshot ?? new Error(e.message || t.workerError));
 		};
 		w.addEventListener('error', onError);
 		const req: WorkerRequest = {

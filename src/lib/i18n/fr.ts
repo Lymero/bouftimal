@@ -1,4 +1,4 @@
-import type { StatKey } from '#lib/core/stats.ts';
+import type { Element, StatKey } from '#lib/core/stats.ts';
 import type { DracoruneKind, SlotKind } from '#lib/core/types.ts';
 
 export const statLabels: Record<StatKey, string> = {
@@ -80,15 +80,57 @@ export const runeLabels: Record<DracoruneKind, string> = {
 	ebene: 'Dracorune Ébène'
 };
 
-export const elementLabels = {
+export const elementLabels: Record<Element, string> = {
 	neutral: 'Neutre',
 	earth: 'Terre',
 	fire: 'Feu',
 	water: 'Eau',
 	air: 'Air'
-} as const;
+};
+
+export const groupLabels = {
+	characteristics: 'Caractéristiques',
+	damage: 'Dommages',
+	resistances: 'Résistances',
+	misc: 'Divers'
+};
+
+const solveMsgs = {
+	prep: 'Préparation des objets…',
+	first: 'Recherche d’un premier stuff…',
+	closest: 'Contraintes difficiles : recherche du stuff le plus proche…',
+	optimize: 'Optimisation…',
+	optimizeCrit: (crit: number, i: number, n: number) => `Optimisation (Critique ≥ ${crit}, ${i}/${n})…`,
+	local: 'Amélioration locale…',
+	alternatives: (i: number, n: number) => `Recherche d’alternatives (${i}/${n})…`,
+	noSpell: 'Sort introuvable dans les données.',
+	noBuildTime: 'Aucun stuff trouvé dans le temps imparti : augmentez le temps max.',
+	noBuildLocked: 'Aucun stuff possible (objets imposés incompatibles ?).',
+	noSolution: 'Aucune solution trouvée.'
+};
 
 export const fr = {
+	language: 'Langue',
+	sep: ' : ',
+	lvl: (n: number) => `niv. ${n}`,
+	critPct: (n: number) => `${n} % crit.`,
+	pct: (n: number | string) => `${n} %`,
+	rangeShort: 'PO',
+	resPctAll: 'Rés. % (tous éléments)',
+	resFixedAll: 'Rés. fixes (tous éléments)',
+	res30: '30 % rés.',
+	remove: 'Supprimer',
+	operator: 'Opérateur',
+	operatorHelp: '≥, ≤ ou =',
+	less: 'Moins',
+	more: 'Plus',
+	weight: 'Poids',
+	importances: 'Priorités',
+	companion: 'Compagnon',
+	dracorune: 'Dracorune',
+	stoppedNone: 'Arrêté avant d’avoir trouvé un stuff.',
+	workerError: 'Erreur du worker',
+	solveMsgs,
 	appTitle: 'Dracorune Solver',
 	appSubtitle: 'Le meilleur stuff Dofus, Dracorunes comprises',
 	loadingData: 'Chargement des données…',
@@ -248,3 +290,9 @@ export const fr = {
 	runeFromTo: (rune: string, from: string, to: string) => `${rune} : ${from} → ${to}`,
 	ebeneDesc: 'Dracorune Ébène : éléments → Puissance / Dommages'
 };
+
+export type Messages = typeof fr;
+export type SolveMsgKey = keyof typeof solveMsgs;
+
+export const frDict = { t: fr, statLabels, slotLabels, runeLabels, elementLabels, groupLabels };
+export type Dict = typeof frDict;

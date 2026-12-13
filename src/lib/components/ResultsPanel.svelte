@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
+	import type { SolveMsg, SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { SlotKind } from '#lib/core/types.ts';
 	import { dofusbookMissing, dofusbookUrl } from '#lib/dofusbook.ts';
 	import type { RollMode } from '#lib/core/types.ts';
-	import { slotLabels, statLabels, t } from '#lib/i18n/index.ts';
+	import { fmtNum, slotLabels, solveMsgText, statLabels, t } from '#lib/i18n/index.ts';
 	import { runeValue } from '#lib/runeValue.ts';
 	import BuildView, { type ItemTools } from './BuildView.svelte';
 	import CompareView from './CompareView.svelte';
@@ -32,7 +32,7 @@
 		/** Final result, or the best build so far while solving. */
 		result: SolveResult | null;
 		solving: boolean;
-		progress: string;
+		progress: SolveMsg | null;
 		elapsedMs: number;
 		budgetS: number;
 		/** The user stopped the search early. */
@@ -71,7 +71,6 @@
 	});
 
 	/** For each build after the first: the slots where it differs from Stuff 1 ("Bottes, Anneau"). */
-	const SHORT_SLOT: Partial<Record<SlotKind, string>> = { pet: 'Familier', dofus: 'Dofus' };
 	const slotsOf = (b: SolvedBuild) => {
 		const m = new Map<SlotKind, string[]>();
 		for (const v of b.variants) m.set(v.item.slot, [...(m.get(v.item.slot) ?? []), v.key]);
@@ -88,7 +87,7 @@
 				(s) => (first.get(s) ?? []).sort().join() !== (own.get(s) ?? []).sort().join()
 			);
 			if (!slots.length) return { short: t.sameItems, full: t.sameItems };
-			const names = slots.map((s) => SHORT_SLOT[s] ?? slotLabels[s]);
+			const names = slots.map((s) => (s === 'dofus' ? 'Dofus' : s === 'pet' ? slotLabels.pet.split(' / ')[0] : slotLabels[s]));
 			return { short: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', '), full: names.join(', ') };
 		});
 	});
@@ -119,9 +118,9 @@
 		if (solving || !shown || !tools || !shown.variants.some((v) => v.rune)) return undefined;
 		return new Map(runeValue(tools.data, tools.query, shown).runes.map((r) => [r.variant.key, r]));
 	});
-	const nf = (n: number) => Math.round(n).toLocaleString('fr-FR');
+	const nf = (n: number) => fmtNum(Math.round(n));
 	const signed = (n: number) => `${n >= 0 ? '+' : '−'}${nf(Math.abs(n))}`;
-	const pctText = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} %`;
+	const pctText = (x: number) => `${x >= 0 ? '+' : '−'}${t.pct(fmtNum(Math.abs(x * 100), { maximumFractionDigits: 1 }))}`;
 
 	const pct = $derived(Math.min(100, (elapsedMs / 1000 / Math.max(1, budgetS)) * 100));
 	const fmtS = (ms: number) => `${Math.floor(ms / 1000)} s`;
@@ -148,7 +147,7 @@
 		<div class="progress" role="status">
 			<div class="bar" style:width="{pct}%"></div>
 			<div class="progress-text">
-				<span>{progress || t.solving}</span>
+				<span>{progress ? solveMsgText(progress) : t.solving}</span>
 				<span class="muted">{fmtS(elapsedMs)} / {budgetS} s</span>
 			</div>
 		</div>
@@ -175,7 +174,7 @@
 			<div class="statuses">
 				{#if result.status !== 'optimal'}
 					<div class="status" class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
-						{result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
+						{result.status === 'closest' ? t.statusClosest : (result.message ? solveMsgText(result.message) : t.statusInfeasible)}
 					</div>
 				{/if}
 				{#if stopped}
@@ -189,7 +188,7 @@
 			<button type="button" role="tab" aria-selected={!comparing && i === active} class:active={!comparing && i === active} onclick={() => ((active = i), (comparing = false))}>
 				<span>{label}</span>
 				<strong>{nf(b.score)}</strong>
-				{#if i > 0 && diffs[i]}<small class="diff" title="{t.differsBy} : {diffs[i]?.full}">{diffs[i]?.short}</small>{/if}
+				{#if i > 0 && diffs[i]}<small class="diff" title="{t.differsBy}{t.sep}{diffs[i]?.full}">{diffs[i]?.short}</small>{/if}
 			</button>
 		{/snippet}
 		{#if noRune && !solving}

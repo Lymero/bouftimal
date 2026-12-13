@@ -47,10 +47,16 @@ export interface SolveResult {
 		/** When the best build last improved (ms since the start). */
 		lastImprovementMs: number;
 	};
-	message?: string;
+	message?: SolveMsg;
 }
 
-export type ProgressFn = (msg: string) => void;
+/** Progress and failure messages as keys: the UI words them in the user's language. */
+export interface SolveMsg {
+	key: 'prep' | 'first' | 'closest' | 'optimize' | 'optimizeCrit' | 'local' | 'alternatives' | 'noSpell' | 'noBuildTime' | 'noBuildLocked' | 'noSolution';
+	args?: number[];
+}
+
+export type ProgressFn = (msg: SolveMsg) => void;
 /** Receives the best result found so far, each time it improves. */
 export type SnapshotFn = (r: SolveResult) => void;
 
@@ -196,7 +202,7 @@ export async function solveQuery(
 	let solves = 0;
 	let timeLimited = false;
 	let lastImprovementMs = 0;
-	onProgress('Préparation des objets…');
+	onProgress({ key: 'prep' });
 	const prep = prepare(data, query);
 	const info = () => ({
 		candidates: prep.candidates.length,
@@ -208,7 +214,7 @@ export async function solveQuery(
 		lastImprovementMs
 	});
 	if (wantsDamage(query) && !prep.combo) {
-		return { status: 'error', builds: [], info: info(), message: 'Sort introuvable dans les données.' };
+		return { status: 'error', builds: [], info: info(), message: { key: 'noSpell' } };
 	}
 
 	/** Total time budget (s). Each solve gets at most what is left. */
@@ -284,7 +290,7 @@ export async function solveQuery(
 	const prepFast = query.allowDracorunes ? prepare(data, { ...query, allowDracorunes: false }) : prep;
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prepFast)));
-	onProgress('Recherche d’un premier stuff…');
+	onProgress({ key: 'first' });
 	let seed: Evaluated | undefined;
 	{
 		const m = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
@@ -307,7 +313,7 @@ export async function solveQuery(
 			seed = evaluate(extract(r, m, prepFast));
 			offer(seed);
 		} else {
-			onProgress('Contraintes difficiles : recherche du stuff le plus proche…');
+			onProgress({ key: 'closest' });
 			const mf = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
 			const rf = await run(mf, undefined, budget / 4, listenFast(mf));
 			const fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
@@ -320,9 +326,7 @@ export async function solveQuery(
 			const rp = await run(mp, fastSeed ? startFor(fastSeed, mp, prep) : undefined, budget / 3, listen(mp));
 			seed = ok(rp) ? evaluate(extract(rp, mp, prep)) : fastSeed;
 			if (!seed) {
-				const message = timeLimited
-					? 'Aucun stuff trouvé dans le temps imparti : augmentez le temps max.'
-					: 'Aucun stuff possible (objets imposés incompatibles ?).';
+				const message: SolveMsg = { key: timeLimited ? 'noBuildTime' : 'noBuildLocked' };
 				return { status: 'infeasible', builds: [], info: info(), message };
 			}
 			// Same penalty as the model, computed exactly (a killed solve has no objective value).
@@ -358,9 +362,7 @@ export async function solveQuery(
 		const iters = hasMultipliers ? 2 : 1;
 		for (let it = 0; it < iters; it++) {
 			onProgress(
-				prep.levels.length > 1
-					? `Optimisation (Critique ≥ ${level.critMin}, ${li + 1}/${prep.levels.length})…`
-					: 'Optimisation…'
+				prep.levels.length > 1 ? { key: 'optimizeCrit', args: [level.critMin, li + 1, prep.levels.length] } : { key: 'optimize' }
 			);
 			const share = Math.max(0.5, remaining() - lnsReserve()) / Math.max(1, (prep.levels.length - li) * iters - it);
 			// Exact: all set bonuses in one model. Large instances: first without set bonuses (fast,
@@ -404,7 +406,7 @@ export async function solveQuery(
 		best = { build: seed, opts, model: buildModel(prep, query, opts) };
 	}
 	if (best && remaining() - altReserve() > 1) {
-		onProgress('Amélioration locale…');
+		onProgress({ key: 'local' });
 		const pairs: SlotKind[][] = [];
 		for (let a = 0; a < SLOT_KINDS.length; a++)
 			for (let b = a + 1; b < SLOT_KINDS.length; b++) pairs.push([SLOT_KINDS[a], SLOT_KINDS[b]]);
@@ -472,7 +474,7 @@ export async function solveQuery(
 			best = { ...(best as { build: Evaluated; opts: ModelOptions; model: BuiltModel }), build: pick };
 		}
 	}
-	if (!best) return { status: 'infeasible', builds: [], info: info(), message: 'Aucune solution trouvée.' };
+	if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
 	const winner = best as { build: Evaluated; opts: ModelOptions; model: BuiltModel };
 
 	// Phase 3: alternatives (no-good cuts on the winning model).
@@ -486,7 +488,7 @@ export async function solveQuery(
 	const seen = new Set([keyOf(winner.build)]);
 	cuts.push(cutOf(winner.build, winner.model));
 	for (let a = 0; a < query.alternatives; a++) {
-		onProgress(`Recherche d’alternatives (${a + 1}/${query.alternatives})…`);
+		onProgress({ key: 'alternatives', args: [a + 1, query.alternatives] });
 		const m = buildModel(prep, query, { ...winner.opts, cuts });
 		if (remaining() <= 1.5) break;
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
