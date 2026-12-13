@@ -1,26 +1,24 @@
 /*
- * Dracorune Solver: a modern fantasy-game interface. Deep slate panels over a dusk
- * gradient, thin gold hairlines, leaf-green actions, inventory-style slots;
- * otherwise neutral so the numbers stand out.
+ * Dracorune Solver: calm graphite theme. Warm neutral greys, one soft sand tone for the few
+ * things that need marking (Dracorunes), a light main button. Colour is kept for meaning only:
+ * a malus or an unmet constraint.
  */
 :root {
-	--bg: #0f141b;
-	--panel: #18202a;
-	--panel-2: #111720; /* recessed: inputs, slots */
-	--chip: #222c38;
-	--border: #2c3846;
-	--line: #3b4a5c;
-	--frame: #070a0e;
-	--text: #edf1f5;
-	--muted: #8f9db0;
-	--gold: #e8c26a; /* hairlines, titles, score */
-	--gold-dim: #8a7444;
-	--accent: #8ccf3f; /* leaf green: main actions */
-	--accent-2: #5f9e1f;
-	--accent-ink: #11200a;
-	--ok: #7fd65a;
-	--ko: #f0857a;
-	--warn: #e8c26a;
+	--bg: #131312;
+	--panel: #1b1b1a;
+	--panel-2: #151514; /* recessed: inputs, slots */
+	--chip: #252523;
+	--border: #2d2d2b;
+	--line: #3a3a37;
+	--frame: #0b0b0a;
+	--text: #ecebe7;
+	--muted: #9a9890;
+	--sand: #c9b98f; /* Dracorune marks only */
+	--accent: #e6e3dc; /* main button, focus, progress */
+	--accent-ink: #171716;
+	--ok: #a9c4a0;
+	--ko: #e38f84;
+	--warn: #d6c08e;
 
 	--display: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
 	--body: 'Nunito Variable', system-ui, sans-serif;
@@ -34,11 +32,7 @@
 body {
 	margin: 0;
 	min-height: 100vh;
-	background:
-		radial-gradient(1200px 520px at 15% -120px, rgb(98 184 255 / 0.10), transparent 70%),
-		radial-gradient(900px 420px at 95% 0%, rgb(232 194 106 / 0.07), transparent 70%),
-		linear-gradient(180deg, #121a24 0%, var(--bg) 40%, #0c1015 100%);
-	background-attachment: fixed;
+	background: var(--bg);
 	color: var(--text);
 	font-family: var(--body);
 	font-size: 15px;
@@ -50,7 +44,8 @@ body {
 
 input,
 select,
-button {
+button,
+.btn {
 	font: inherit;
 	color: inherit;
 	background: var(--panel-2);
@@ -61,25 +56,32 @@ button {
 	max-width: 100%;
 	transition:
 		border-color 0.15s,
-		background 0.15s,
-		filter 0.15s;
+		background 0.15s;
 }
-button {
+button,
+.btn {
 	cursor: pointer;
 	background: var(--chip);
 	border-color: var(--line);
+	text-decoration: none;
 }
 input:hover,
 select:hover,
-button:hover {
-	border-color: var(--gold-dim);
+button:hover,
+.btn:hover {
+	border-color: #55544f;
+}
+button:hover,
+.btn:hover {
+	background: #2c2c2a;
 }
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,
 a:focus-visible,
-summary:focus-visible {
-	outline: 2px solid var(--gold);
+summary:focus-visible,
+[tabindex]:focus-visible {
+	outline: 2px solid var(--accent);
 	outline-offset: 1px;
 }
 button:disabled {
@@ -88,56 +90,24 @@ button:disabled {
 }
 input[type='checkbox'],
 input[type='radio'] {
-	accent-color: var(--accent);
+	accent-color: #cfcbc2;
 	width: 16px;
 	height: 16px;
 	margin: 0;
 }
 
-/* A window: slate fill, hairline border, a thin gold line along the top. */
-.panel,
-.window {
-	position: relative;
-	background: linear-gradient(180deg, rgb(30 39 51 / 0.96), rgb(22 29 38 / 0.96));
+.panel {
+	background: var(--panel);
 	border: 1px solid var(--border);
 	border-radius: 14px;
-	box-shadow:
-		inset 0 1px 0 rgb(255 255 255 / 0.04),
-		0 10px 30px rgb(0 0 0 / 0.35);
 	padding: 16px 18px;
 }
-.panel::before,
-.window::before {
-	content: '';
-	position: absolute;
-	left: 18px;
-	right: 18px;
-	top: -1px;
-	height: 1px;
-	background: linear-gradient(90deg, transparent, var(--gold), transparent);
-	opacity: 0.7;
-	pointer-events: none;
-}
-/* Window titles: small gold diamond, then the label. */
 .window-title {
-	display: flex;
-	align-items: center;
-	gap: 8px;
 	font-family: var(--display);
 	font-weight: 600;
 	font-size: 1.05rem;
 	letter-spacing: 0.01em;
 	color: var(--text);
-}
-.window-title::before {
-	content: '';
-	width: 8px;
-	height: 8px;
-	flex: none;
-	background: var(--gold);
-	transform: rotate(45deg);
-	border-radius: 1px;
-	box-shadow: 0 0 8px rgb(232 194 106 / 0.6);
 }
 .muted {
 	color: var(--muted);
@@ -147,13 +117,10 @@ input[type='radio'] {
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	background: linear-gradient(180deg, #a2dd55, var(--accent) 50%, var(--accent-2));
+	background: var(--accent);
 	color: var(--accent-ink);
-	border: 1px solid #3f6d12;
+	border: 1px solid var(--accent);
 	border-radius: 10px;
-	box-shadow:
-		inset 0 1px 0 rgb(255 255 255 / 0.4),
-		0 4px 14px rgb(140 207 63 / 0.25);
 	font-family: var(--display);
 	font-weight: 600;
 	font-size: 1rem;
@@ -161,8 +128,8 @@ input[type='radio'] {
 	text-decoration: none;
 }
 .btn-primary:hover {
-	filter: brightness(1.08);
-	border-color: #3f6d12;
+	background: #fffdf8;
+	border-color: #fffdf8;
 }
 .btn-ghost {
 	background: transparent;
@@ -174,7 +141,6 @@ input[type='radio'] {
 	background: var(--chip);
 	border-color: transparent;
 }
-
 .el-key {
 	color: var(--text);
 	font-weight: 800;

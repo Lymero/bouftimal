@@ -5,6 +5,7 @@
 	import { statLabels, t } from '#lib/i18n/index.ts';
 	import BuildView from './BuildView.svelte';
 	import RuneMark from './RuneMark.svelte';
+	import Hint from './Hint.svelte';
 
 	let {
 		result,
@@ -39,7 +40,6 @@
 
 	let active = $state(0);
 	let exported = $state(false);
-	let showHelp = $state(false);
 	const missing = $derived(result?.builds[active] ? dofusbookMissing(result.builds[active], rollMode) : []);
 	let panel: HTMLElement | undefined = $state();
 
@@ -123,13 +123,12 @@
 		{#if result.builds[active]}
 			{#if !solving}
 				<div class="export">
-					<a class="btn-primary" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
+					<a class="btn" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
 						>{t.openDofusbook} ↗</a
 					>
 					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
-					<button type="button" class="help-btn" class:on={showHelp} aria-expanded={showHelp} aria-label="Aide" onclick={() => (showHelp = !showHelp)}>?</button>
+					<Hint text={t.hintExport} align="start" />
 				</div>
-				{#if showHelp}<p class="help">{t.exportHelp}</p>{/if}
 				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
@@ -171,7 +170,6 @@
 		inset: auto auto 0 0;
 		height: 3px;
 		background: var(--accent);
-		box-shadow: 0 0 12px var(--accent);
 		transition: width 0.4s linear;
 	}
 	.progress-text {
@@ -228,70 +226,64 @@
 		gap: 6px;
 		margin-bottom: 12px;
 	}
+	/* Status: a plain line; only the small icon carries the meaning. */
 	.status {
 		display: flex;
 		align-items: baseline;
 		gap: 8px;
-		padding: 7px 12px;
-		border-radius: 6px;
-		font-size: 0.9rem;
-		border-left: 3px solid currentColor;
-		background: var(--panel-2);
+		font-size: 0.88rem;
+		color: var(--text);
 	}
 	.status::before {
 		font-weight: 800;
-	}
-	.status.ok {
-		color: var(--ok);
+		width: 1em;
+		text-align: center;
 	}
 	.status.ok::before {
 		content: '✓';
-	}
-	.status.warn {
-		color: var(--warn);
+		color: var(--ok);
 	}
 	.status.warn::before {
 		content: '!';
-	}
-	.status.bad {
-		color: var(--ko);
+		color: var(--warn);
 	}
 	.status.bad::before {
 		content: '✗';
+		color: var(--ko);
 	}
+	/* Build picker: plain text, the chosen one in full white. */
 	.tabs {
 		display: flex;
-		gap: 4px;
-		margin: 4px 0 14px;
-		padding: 3px;
-		background: var(--panel-2);
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		overflow-x: auto;
+		flex-wrap: wrap;
+		gap: 4px 22px;
+		margin: 2px 0 14px;
+		padding-bottom: 10px;
+		border-bottom: 1px solid var(--border);
 	}
 	.tabs button {
-		flex: 1;
 		display: flex;
-		flex-direction: column;
-		align-items: center;
-		gap: 0;
+		align-items: baseline;
+		gap: 8px;
 		border: none;
 		background: transparent;
-		box-shadow: none;
 		color: var(--muted);
-		border-radius: 7px;
-		padding: 5px 12px;
-		font-size: 0.78rem;
-		min-width: 80px;
+		padding: 2px 0;
+		font-size: 0.9rem;
+	}
+	.tabs button:hover {
+		background: transparent;
+		color: var(--text);
 	}
 	.tabs strong {
-		font-size: 1rem;
-		font-weight: 600;
+		font-weight: 700;
 	}
 	.tabs button.active {
-		background: var(--chip);
 		color: var(--text);
-		box-shadow: inset 0 -2px 0 var(--gold);
+	}
+	.tabs button.active span {
+		text-decoration: underline;
+		text-underline-offset: 4px;
+		text-decoration-color: var(--line);
 	}
 	.export {
 		display: flex;
@@ -300,24 +292,7 @@
 		flex-wrap: wrap;
 		margin: 0 0 8px;
 	}
-	.export .btn-primary {
-		padding: 8px 18px;
-	}
-	.help-btn {
-		width: 28px;
-		height: 28px;
-		padding: 0;
-		border-radius: 50%;
-		font-size: 0.8rem;
-		font-weight: 700;
-		color: var(--muted);
-		background: transparent;
-	}
-	.help-btn.on {
-		color: var(--frame);
-		background: var(--gold);
-		border-color: var(--gold);
-	}
+
 	.help {
 		margin: 0 0 8px;
 		font-size: 0.82rem;

@@ -3,6 +3,7 @@
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemPicker from '#lib/components/ItemPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
+	import Hint from '#lib/components/Hint.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
 	import { defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult } from '#lib/core/solve.ts';
@@ -146,17 +147,12 @@
 		history.replaceState(null, '', location.pathname);
 	}
 
-	/** Help texts are folded away by default: one "?" per section. */
-	let help = $state<Record<string, boolean>>({});
-	const toggleHelp = (k: string) => (help[k] = !help[k]);
 </script>
 
-{#snippet title(label: string, helpKey?: string)}
+{#snippet title(label: string, hint?: string)}
 	<legend>
-		<span class="title window-title">{label}</span>
-		{#if helpKey}
-			<button type="button" class="help-btn" class:on={help[helpKey]} aria-expanded={!!help[helpKey]} aria-label="Aide" onclick={() => toggleHelp(helpKey)}>?</button>
-		{/if}
+		<span class="window-title">{label}</span>
+		{#if hint}<Hint text={hint} />{/if}
 	</legend>
 {/snippet}
 
@@ -254,8 +250,7 @@
 				</div>
 				<div class="col">
 				<fieldset class="card" style:order="2">
-					{@render title(t.constraints, 'targets')}
-				{#if help.targets}<p class="help">{t.constraintsHelp} {t.importance} : {t.importanceHelp}</p>{/if}
+					{@render title(t.constraints, t.hintTargets)}
 				<div class="presets">
 					<button type="button" onclick={() => (addTarget({ stat: 'ap', op: '>=', value: 12 }), addTarget({ stat: 'mp', op: '>=', value: 6 }))}>12 PA 6 PM</button>
 					<button type="button" onclick={() => addTarget({ stat: 'resPctAll', op: '>=', value: 30 })}>30 % rés.</button>
@@ -290,8 +285,7 @@
 				<button type="button" class="add" onclick={() => addTarget({ stat: 'vitality', op: '>=', value: 3000 })}>+ {t.addConstraint}</button>
 				</fieldset>
 				<fieldset class="card" style:order="3">
-					{@render title(t.exos, 'exos')}
-				{#if help.exos}<p class="help">{t.exosHelp}</p>{/if}
+					{@render title(t.exos, t.hintExos)}
 				<div class="presets">
 					<button type="button" onclick={() => addExo({ stat: 'ap', value: 1, count: 1 })}>+1 PA</button>
 					<button type="button" onclick={() => addExo({ stat: 'mp', value: 1, count: 1 })}>+1 PM</button>
@@ -316,8 +310,7 @@
 				</div>
 				<div class="col">
 				<fieldset class="card" style:order="4">
-					{@render title(t.objective, 'objective')}
-				{#if help.objective}<p class="help">{t.spellComboHelp} {t.weightsHelp}</p>{/if}
+					{@render title(t.objective, t.hintObjective)}
 				<span class="sub">{t.spellCombo}</span>
 				{#each query.combo ?? [] as entry, i (i)}
 					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
@@ -441,7 +434,7 @@
 		line-height: 1.1;
 	}
 	h1 span {
-		color: var(--gold);
+		color: var(--muted);
 		font-weight: 500;
 	}
 	header p {
@@ -482,23 +475,10 @@
 	/* Each section is a window; its legend is the title row. */
 	.card {
 		position: relative;
-		background: linear-gradient(180deg, rgb(30 39 51 / 0.96), rgb(22 29 38 / 0.96));
+		background: var(--panel);
 		border: 1px solid var(--border);
 		border-radius: 14px;
-		box-shadow:
-			inset 0 1px 0 rgb(255 255 255 / 0.04),
-			0 10px 30px rgb(0 0 0 / 0.35);
 		padding: 0 16px 16px;
-	}
-	.card::before {
-		content: '';
-		position: absolute;
-		left: 16px;
-		right: 16px;
-		top: -1px;
-		height: 1px;
-		background: linear-gradient(90deg, transparent, var(--gold), transparent);
-		opacity: 0.7;
 	}
 	legend {
 		display: flex;
@@ -513,9 +493,6 @@
 	legend + * {
 		clear: both;
 	}
-	.title {
-		flex: 1;
-	}
 
 	/* The actions: one bar under the settings, stuck to the bottom while scrolling them. */
 	.actions {
@@ -526,11 +503,11 @@
 		align-items: center;
 		gap: 8px;
 		padding: 10px;
-		background: rgb(24 32 42 / 0.9);
+		background: rgb(27 27 26 / 0.92);
 		backdrop-filter: blur(10px);
-		border: 1px solid var(--line);
+		border: 1px solid var(--border);
 		border-radius: 14px;
-		box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
+		box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
 	}
 	.go {
 		min-width: 180px;
@@ -543,21 +520,6 @@
 		margin-left: 6px;
 	}
 
-	.help-btn {
-		width: 24px;
-		height: 24px;
-		padding: 0;
-		border-radius: 50%;
-		font-size: 0.8rem;
-		font-weight: 700;
-		color: var(--muted);
-		background: transparent;
-	}
-	.help-btn.on {
-		color: var(--frame);
-		background: var(--gold);
-		border-color: var(--gold);
-	}
 	fieldset {
 		min-width: 0;
 		margin: 0;
@@ -617,7 +579,7 @@
 	.seg label.on {
 		background: var(--chip);
 		color: var(--text);
-		box-shadow: inset 0 -2px 0 var(--gold);
+		box-shadow: inset 0 0 0 1px var(--line);
 	}
 	.seg input {
 		position: absolute;
@@ -719,13 +681,6 @@
 		text-transform: uppercase;
 		letter-spacing: 0.06em;
 		margin-top: 4px;
-	}
-	.help {
-		margin: 0;
-		font-size: 0.82rem;
-		color: var(--muted);
-		border-left: 2px solid var(--border);
-		padding: 2px 0 2px 10px;
 	}
 	.spell {
 		display: flex;

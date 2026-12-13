@@ -270,9 +270,7 @@
 		padding: 16px;
 		border-radius: 14px;
 		border: 1px solid var(--border);
-		background:
-			radial-gradient(60% 55% at 50% 38%, rgb(232 194 106 / 0.07), transparent 70%),
-			linear-gradient(180deg, #19212b, #121820);
+		background: var(--panel-2);
 	}
 	.doll {
 		display: grid;
@@ -315,8 +313,8 @@
 		place-items: center;
 		padding: 0;
 		border-radius: 12px;
-		color: #d5dde7;
-		background: radial-gradient(circle at 50% 30%, #2c3a4b, #10161e 75%);
+		color: #d9d6cf;
+		background: radial-gradient(circle at 50% 30%, #2b2b29, #121211 75%);
 		border: 1px solid var(--line);
 		box-shadow:
 			inset 0 0 0 1px rgb(0 0 0 / 0.5),
@@ -324,13 +322,12 @@
 	}
 	button.slot:hover {
 		filter: none;
-		border-color: var(--gold-dim);
+		border-color: #6a6862;
+		background: radial-gradient(circle at 50% 30%, #2b2b29, #121211 75%);
 	}
 	.slot.on {
-		border-color: var(--gold);
-		box-shadow:
-			inset 0 0 0 1px rgb(0 0 0 / 0.5),
-			0 0 0 2px rgb(232 194 106 / 0.25);
+		border-color: var(--accent);
+		box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.5);
 	}
 	.slot.unmet {
 		border-color: var(--ko);
@@ -347,16 +344,15 @@
 		height: 40px;
 		border-radius: 9px;
 	}
-	/* Dracorune or exo on the item: a small gold diamond in the corner. */
+	/* Dracorune or exo on the item: a small sand diamond in the corner. */
 	.mark {
 		position: absolute;
 		top: 5px;
 		right: 5px;
 		width: 8px;
 		height: 8px;
-		background: var(--gold);
+		background: var(--sand);
 		transform: rotate(45deg);
-		box-shadow: 0 0 6px rgb(232 194 106 / 0.7);
 	}
 	.cap {
 		display: flex;
@@ -414,10 +410,8 @@
 		text-align: center;
 		padding: 16px 14px 10px;
 		border-radius: 12px;
-		background:
-			radial-gradient(120% 90% at 50% 0%, rgb(232 194 106 / 0.14), transparent 70%),
-			linear-gradient(180deg, #1e2733, #141a22);
-		border: 1px solid color-mix(in srgb, var(--gold) 30%, var(--border));
+		background: var(--panel);
+		border: 1px solid var(--border);
 	}
 	.hero.plain {
 		padding: 40px 14px;
@@ -434,8 +428,7 @@
 		font-size: 3rem;
 		line-height: 1;
 		font-weight: 600;
-		color: var(--gold);
-		text-shadow: 0 0 28px rgb(232 194 106 / 0.4);
+		color: var(--text);
 		margin: 6px 0 10px;
 	}
 	.spells {
@@ -491,17 +484,18 @@
 		gap: 7px;
 		padding: 3px 10px;
 		border-radius: 999px;
-		background: var(--panel-2);
-		border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+		background: var(--panel);
+		border: 1px solid var(--border);
 		font-size: 0.82rem;
 	}
 	.tname {
 		color: var(--text);
 	}
-	.ok {
+	.ok strong {
 		color: var(--ok);
 	}
-	.ko {
+	.ko strong,
+	.ko small {
 		color: var(--ko);
 	}
 
@@ -546,7 +540,7 @@
 		flex: none;
 		width: 7px;
 		height: 7px;
-		background: var(--gold);
+		background: var(--sand);
 		transform: translateY(-1px) rotate(45deg);
 	}
 	.item-stats {
@@ -570,7 +564,7 @@
 		padding: 14px 16px 16px;
 		border-radius: 14px;
 		border: 1px solid var(--border);
-		background: linear-gradient(180deg, #19212b, #121820);
+		background: var(--panel-2);
 	}
 	.keys {
 		display: grid;
