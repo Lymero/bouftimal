@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { SlotKind } from '#lib/core/types.ts';
 
-	let { slot, size = 26 }: { slot: SlotKind; size?: number } = $props();
+	let { slot, size = 26 }: { slot: SlotKind | 'companion'; size?: number } = $props();
 </script>
 
 <!-- Simple line glyphs for the gear slots (drawn for this app). -->
@@ -24,6 +24,8 @@
 		<path d="M8 4h8l1 3 3 13H4L7 7z" /><path d="M8 4c1 2 7 2 8 0" />
 	{:else if slot === 'pet'}
 		<circle cx="7" cy="9" r="1.8" /><circle cx="11" cy="6.5" r="1.8" /><circle cx="15.5" cy="7.5" r="1.8" /><circle cx="18" cy="11.5" r="1.8" /><path d="M8.5 17c0-3 2-5 4-5s4 2 3.5 4.5c-.3 2-2.5 2.5-4 2-1.5.5-3.5.5-3.5-1.5z" />
+	{:else if slot === 'companion'}
+		<circle cx="12" cy="8" r="3.5" /><path d="M5 20c.5-4 3.5-6.5 7-6.5s6.5 2.5 7 6.5" />
 	{:else}
 		<path d="M12 3c4 0 6.5 5.5 6.5 10A6.5 6.5 0 0 1 5.5 13C5.5 8.5 8 3 12 3z" /><path d="M8.5 12c1-1.5 2.5-1.5 3.5 0s2.5 1.5 3.5 0" />
 	{/if}
