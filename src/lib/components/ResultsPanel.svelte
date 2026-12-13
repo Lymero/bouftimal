@@ -185,7 +185,7 @@
 			</div>
 		{/if}
 		{@const withRunes = !!noRune && !solving}
-		{#if withRunes || result.builds.length > 1}
+		{#if withRunes || result.builds.length > 1 || (!solving && shown && !comparing)}
 			<div class="picker">
 				{#if noRune && !solving}
 					<!-- With / without Dracorunes: a switch, the gap on the "without" side. -->
@@ -193,29 +193,29 @@
 						<button type="button" role="tab" aria-selected={active !== -1} class:on={active !== -1} onclick={() => ((active = 0), (comparing = false))}>
 							{t.withRunes} <strong>{nf(result.builds[0].score)}</strong>
 						</button>
-						<button
-							type="button"
-							role="tab"
-							aria-selected={active === -1}
-							class:on={active === -1}
-							disabled={!noRuneBuild}
-							title={gap && gap.abs <= 0 ? t.runesNoGain : undefined}
-							onclick={() => ((active = -1), (comparing = false))}
-						>
-							{t.withoutShort}
-							{#if noRuneBuild}
+						{#if noRuneBuild}
+							<button
+								type="button"
+								role="tab"
+								aria-selected={active === -1}
+								class:on={active === -1}
+								title={gap && gap.abs <= 0 ? t.runesNoGain : undefined}
+								onclick={() => ((active = -1), (comparing = false))}
+							>
+								{t.withoutShort}
 								<strong>{nf(noRuneBuild.score)}</strong>
 								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title={pctText(-gap.pct)}>({signed(-gap.abs)})</small>{/if}
-							{:else}
+							</button>
+						{:else}
+							<!-- the search without runes is running: spinner, and × to skip it -->
+							<span class="running">
+								{t.withoutShort}
 								<span class="spinner" aria-label={t.solving}></span>
-							{/if}
-						</button>
+								{#if noRune.running}<button type="button" class="skip" title={t.runesSkip} aria-label={t.runesSkip} onclick={onStopNoRune}>×</button>{/if}
+							</span>
+						{/if}
 					</div>
-					{#if noRune.running}
-						<button type="button" class="skip" title={t.runesSkip} aria-label={t.runesSkip} onclick={onStopNoRune}>×</button>
-					{:else}
-						<Hint text={t.runesHint} align="start" />
-					{/if}
+					{#if !noRune.running}<Hint text={t.runesHint} align="start" />{/if}
 				{/if}
 				{#if active !== -1 && result.builds.length > 1}
 					<div class="pills" role="tablist" aria-label={t.build}>
@@ -242,19 +242,21 @@
 						{/if}
 					</div>
 				{/if}
+				{#if !solving && shown && !comparing}
+				<div class="export">
+					<a class="btn" href={dofusbookUrl(shown, level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
+						>{t.openDofusbook} ↗</a
+					>
+					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
+					<Hint text={t.hintExport} align="end" />
+				</div>
+				{/if}
 			</div>
 		{/if}
 		{#if comparing && !solving && result.builds.length > 1}
 			<CompareView builds={result.builds} {range} onPick={(i) => ((active = i), (comparing = false))} />
 		{:else if shown}
 			{#if !solving}
-				<div class="export">
-					<a class="btn" href={dofusbookUrl(shown, level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
-						>{t.openDofusbook} ↗</a
-					>
-					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
-					<Hint text={t.hintExport} align="start" />
-				</div>
 				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
@@ -443,14 +445,28 @@
 			transform: rotate(360deg);
 		}
 	}
+	.running {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		padding: 0 4px 0 12px;
+		color: var(--muted);
+		font-size: 0.85rem;
+	}
 	.skip {
-		width: 26px;
-		height: 26px;
+		width: 22px;
+		height: 22px;
 		padding: 0;
+		border: none;
 		border-radius: 50%;
-		font-size: 1rem;
+		background: transparent;
+		font-size: 0.95rem;
 		line-height: 1;
 		color: var(--muted);
+	}
+	.skip:hover {
+		color: var(--text);
+		background: var(--chip);
 	}
 	.pills {
 		display: flex;
@@ -483,12 +499,22 @@
 	.pill.on strong {
 		font-weight: 800;
 	}
+	/* Build actions, at the right end of the picker row. */
 	.export {
 		display: flex;
-		gap: 8px;
+		gap: 6px;
 		align-items: center;
-		flex-wrap: wrap;
-		margin: 0 0 8px;
+		margin-left: auto;
+	}
+	.export > a,
+	.export > button {
+		display: inline-flex;
+		align-items: center;
+		height: 30px;
+		padding: 0 11px;
+		border-radius: 8px;
+		font-size: 0.82rem;
+		box-sizing: border-box;
 	}
 
 	.help {

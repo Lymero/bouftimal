@@ -15,7 +15,7 @@
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { LANGS, elementLabels, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { LANGS, elementLabels, fmtNum, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import type { SolveMsg } from '#lib/core/solve.ts';
 	import type { Lang } from '#lib/core/types.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
@@ -25,6 +25,8 @@
 	let loadError = $state('');
 	let query = $state<SolveQuery>(defaultQuery());
 	let weightRows = $state<Array<{ stat: StatKey; value: number }>>([]);
+	/** Spell grid open while picking; folded to the picked spells otherwise. */
+	let gridOpen = $state<boolean | null>(null);
 	let solving = $state(false);
 	let progress = $state<SolveMsg | null>(null);
 	let result = $state<SolveResult | null>(null);
@@ -66,6 +68,7 @@
 		spellTip = { name, ap, info, x, y: r.top };
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
+	const showGrid = $derived(!hasCombo || gridOpen === true);
 
 	const lineText = (l: SpellDamageLine) => {
 		const roll = l.min === l.max ? `${l.min}` : `${l.min}–${l.max}`;
@@ -76,6 +79,7 @@
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
 	function toggleSpell(id: number) {
+		gridOpen = true;
 		const list = query.combo ?? [];
 		query.combo = castsOf(id) > 0 ? list.filter((e) => e.spellId !== id) : [...list, { spellId: id, casts: 1 }];
 	}
@@ -239,6 +243,7 @@
 
 	async function solve() {
 		if (!data || solving) return;
+		gridOpen = false;
 		cancelNoRune();
 		noRune = null;
 		syncWeights();
@@ -377,11 +382,14 @@
 			<p>{t.appSubtitle}</p>
 		</div>
 	</div>
-	<div class="langs" role="group" aria-label={t.language}>
-		{#each LANGS as l (l)}
-			<button type="button" class:on={getLang() === l} aria-pressed={getLang() === l} lang={l} title={LANG_NAMES[l]} onclick={() => pickLang(l)}>{l.toUpperCase()}</button>
-		{/each}
-	</div>
+	<label class="langs" title={t.language}>
+		<span aria-hidden="true">{getLang().toUpperCase()} <svg width="9" height="9" viewBox="0 0 10 10"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" /></svg></span>
+		<select aria-label={t.language} value={getLang()} onchange={(e) => pickLang(e.currentTarget.value as Lang)}>
+			{#each LANGS as l (l)}
+				<option value={l} lang={l}>{LANG_NAMES[l]}</option>
+			{/each}
+		</select>
+	</label>
 </header>
 
 {#if loadError}
@@ -543,7 +551,14 @@
 						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
 					{/if}
 				</div>
-				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
+				<!-- Spell picker: click a spell to add it to the combo, click again to remove it.
+				     Once spells are picked it folds away, leaving the list below. -->
+				{#if hasCombo}
+					<button type="button" class="grid-toggle" aria-expanded={showGrid} onclick={() => (gridOpen = !showGrid)}>
+						{showGrid ? t.spellsHide : t.spellsMore}
+					</button>
+				{/if}
+				{#if showGrid}
 				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
 					{#each spells as s (s.id)}
 						{@const g = spellAtLevel(s, query.character.level)}
@@ -565,6 +580,7 @@
 						</button>
 					{/each}
 				</div>
+				{/if}
 				{#if spellTip}
 					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
 						<b>{spellTip.name}</b>
@@ -609,25 +625,35 @@
 						</select>
 					</div>
 				{/if}
-				<span class="sub">{t.weights}</span>
-				{#each weightRows as w, i (i)}
-					<div class="target" data-row="weights">
-						<select bind:value={w.stat} aria-label={t.colStat}>
-							{#each STAT_KEYS as k (k)}
-								<option value={k}>{statLabels[k]}</option>
-							{/each}
-						</select>
-						<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="—" class="num" />
-						<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
-					</div>
-				{/each}
-				{@render addPicker(t.addWeight, statOptions, pickWeight)}
-				{#if hasCombo && weightRows.length}
-					<label class="small">
-						{t.damageWeight}
-						<input type="number" step="0.1" bind:value={query.damageWeight} />
-					</label>
-				{/if}
+				<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
+				<details class="adv" open={weightRows.length > 0}>
+					<summary>{t.advanced}</summary>
+					<p class="adv-hint">{t.weightsHint}</p>
+					{#if hasCombo && weightRows.length}
+						<div class="target weight-row">
+							<span class="grow wlabel">{t.damageWeightShort}</span>
+							<span class="times">×</span>
+							<input type="number" step="0.1" bind:value={query.damageWeight} aria-label={t.damageWeight} class="num" />
+							<span class="icon-space"></span>
+						</div>
+					{/if}
+					{#each weightRows as w, i (i)}
+						<div class="target weight-row" data-row="weights">
+							<select bind:value={w.stat} aria-label={t.colStat}>
+								{#each STAT_KEYS as k (k)}
+									<option value={k}>{statLabels[k]}</option>
+								{/each}
+							</select>
+							<span class="times">×</span>
+							<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="—" class="num" />
+							<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
+						</div>
+						{#if hasCombo && Number(w.value)}
+							<small class="wtip">{t.weightTip(statLabels[w.stat], fmtNum(Number(w.value) / (Number(query.damageWeight) || 1), { maximumFractionDigits: 2 }))}</small>
+						{/if}
+					{/each}
+					{@render addPicker(t.addWeight, statOptions, pickWeight)}
+				</details>
 				</fieldset>
 
 			</div>
@@ -731,27 +757,37 @@
 		color: var(--muted);
 		font-weight: 500;
 	}
+	/* Language: a small "FR ▾" over a native select (keyboard and phones get the real list). */
 	.langs {
-		display: flex;
-		gap: 2px;
-	}
-	.langs button {
-		padding: 3px 7px;
-		border: none;
+		position: relative;
+		display: inline-flex;
+		flex: none;
+		flex-direction: row;
+		align-items: center;
+		padding: 4px 8px;
 		border-radius: 6px;
-		background: transparent;
 		color: var(--muted);
 		font-size: 0.75rem;
 		font-weight: 600;
 		letter-spacing: 0.04em;
 		cursor: pointer;
 	}
-	.langs button:hover {
-		color: var(--text);
-	}
-	.langs button.on {
+	.langs:hover,
+	.langs:focus-within {
 		color: var(--text);
 		background: var(--chip);
+	}
+	.langs span {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.langs select {
+		position: absolute;
+		inset: 0;
+		opacity: 0;
+		cursor: pointer;
+		width: 100%;
 	}
 	header p {
 		margin: 1px 0 0;
@@ -1333,6 +1369,42 @@
 		flex: none;
 		padding: 6px 0;
 		font-weight: 700;
+	}
+	.adv-hint {
+		margin: 0 0 8px;
+		font-size: 0.78rem;
+		color: var(--muted);
+	}
+	.weight-row .times {
+		color: var(--muted);
+		font-size: 0.85rem;
+	}
+	.weight-row .wlabel {
+		padding-left: 12px;
+		font-size: 0.9rem;
+	}
+	.icon-space {
+		flex: none;
+		width: 32px;
+	}
+	.wtip {
+		display: block;
+		margin: -2px 0 6px;
+		padding-left: 2px;
+		font-size: 0.74rem;
+		color: var(--muted);
+	}
+	.grid-toggle {
+		align-self: flex-start;
+		padding: 3px 10px;
+		border-radius: 999px;
+		font-size: 0.78rem;
+		color: var(--muted);
+		background: transparent;
+		border: 1px dashed var(--line);
+	}
+	.grid-toggle:hover {
+		color: var(--text);
 	}
 	.adv summary {
 		cursor: pointer;
