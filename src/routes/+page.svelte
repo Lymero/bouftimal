@@ -48,10 +48,15 @@
 	);
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
-	function addSpell() {
-		const used = new Set((query.combo ?? []).map((e) => e.spellId));
-		const next = spells.find((s) => !used.has(s.id)) ?? spells[0];
-		if (next) query.combo = [...(query.combo ?? []), { spellId: next.id, casts: 1 }];
+	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
+	function toggleSpell(id: number) {
+		const list = query.combo ?? [];
+		query.combo = castsOf(id) > 0 ? list.filter((e) => e.spellId !== id) : [...list, { spellId: id, casts: 1 }];
+	}
+	function setCasts(i: number, n: number) {
+		const list = query.combo ?? [];
+		if (n <= 0) query.combo = list.filter((_, j) => j !== i);
+		else list[i].casts = Math.min(20, n);
 	}
 	const pointsLeft = $derived(statPoints(query.character.level) - allocationTotalCost(query.character.allocation));
 
@@ -130,7 +135,9 @@
 
 	/** Priority fields stay hidden until asked for, or when a target already has one. */
 	let showPriority = $state(false);
-	const priorityShown = $derived(showPriority || query.targets.some((tg) => tg.weight !== undefined && tg.weight !== null && Number(tg.weight) !== 1));
+	const priorityShown = $derived(
+		showPriority || query.targets.some((tg) => typeof tg.weight === 'number' && Number.isFinite(tg.weight) && tg.weight !== 1)
+	);
 	const OPS: Target['op'][] = ['>=', '<=', '='];
 	const opSign = (op: Target['op']) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
 	const nextOp = (op: Target['op']) => OPS[(OPS.indexOf(op) + 1) % OPS.length];
@@ -146,6 +153,8 @@
 			: 0
 	);
 	const apGoal = $derived(query.targets.find((tg) => tg.stat === 'ap' && tg.op !== '<=' && Number(tg.value))?.value);
+	/** A combo can span several turns: how many, with the PA the constraints ask for (else 12). */
+	const turns = $derived(comboAp > 0 ? Math.ceil(comboAp / (Number(apGoal) || 12)) : 0);
 
 	const noObjective = $derived(!hasCombo && !weightRows.some((w) => Number(w.value)));
 
@@ -274,6 +283,7 @@
 	<main>
 		<form class="setup" onsubmit={(e) => (e.preventDefault(), solve())}>
 			<div class="grid">
+				<div class="quad">
 				<fieldset class="card a-perso">
 					{@render title(t.character)}
 				<div class="row">
@@ -334,6 +344,13 @@
 							</label>
 						</div>
 					</details>
+				</fieldset>
+				<fieldset class="card a-items">
+					{@render title(t.itemsCard)}
+					<span class="sub">{t.lockedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
+					<span class="sub">{t.excludedItems}</span>
+					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
 				</fieldset>
 
 				<fieldset class="card a-cons">
@@ -403,38 +420,55 @@
 					{/each}
 				</div>
 				</fieldset>
+				</div>
 
 				<fieldset class="card a-obj">
 					{@render title(t.objective, t.hintObjective)}
 				<div class="sub-line">
 					<span class="sub">{t.spellCombo}</span>
 					{#if hasCombo}
-						<span class="ap-cost" class:over={apGoal !== undefined && comboAp > apGoal} title={t.comboAp}>
-							{comboAp}{#if apGoal !== undefined}{' / '}{apGoal}{/if} PA
-						</span>
+						<span class="ap-cost" title={t.comboAp}>{comboAp} PA{#if turns > 1}{' · '}{turns} {t.turns}{/if}</span>
 					{/if}
+				</div>
+				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
+				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
+					{#each spells as s (s.id)}
+						{@const g = spellAtLevel(s, query.character.level)}
+						{@const n = castsOf(s.id)}
+						<button
+							type="button"
+							class="spell-tile"
+							class:on={n > 0}
+							aria-pressed={n > 0}
+							title="{tr(s.name)}{g ? ` · ${g.apCost} PA · ${g.normal.map((l) => `${l.min}–${l.max} ${elementLabels[l.element]}`).join(', ')}` : ''}"
+							onclick={() => toggleSpell(s.id)}
+						>
+							{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
+							{#if n > 0}<span class="badge">{n}</span>{/if}
+						</button>
+					{/each}
 				</div>
 				{#each query.combo ?? [] as entry, i (i)}
 					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
 					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-					<div class="target spell">
-						<SpellImg iconId={sd?.iconId} size={32} />
-						<select bind:value={entry.spellId} aria-label={t.spell}>
-							{#each spells as s (s.id)}
-								<option value={s.id}>{tr(s.name)}</option>
-							{/each}
-						</select>
-						{#if g}
-							<span class="spell-info" title="{g.apCost} PA · {g.critChance} % crit.">
-								<b>{g.apCost} PA</b>
-								{#each g.normal as l, j (j)}
-									<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
-								{/each}
-							</span>
-						{/if}
-						<span class="muted">×</span>
-						<input type="number" min="1" max="20" bind:value={entry.casts} title={t.casts} aria-label={t.casts} class="num small-num" />
-						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.combo = (query.combo ?? []).filter((_, j) => j !== i))}>×</button>
+					<div class="spell-row">
+						<SpellImg iconId={sd?.iconId} size={28} />
+						<div class="spell-text">
+							<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
+							{#if g}
+								<span class="spell-info">
+									<b>{g.apCost} PA</b>
+									{#each g.normal as l, j (j)}
+										<span>{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
+									{/each}
+								</span>
+							{/if}
+						</div>
+						<div class="stepper" role="group" aria-label={t.casts}>
+							<button type="button" aria-label="Moins" onclick={() => setCasts(i, entry.casts - 1)}>−</button>
+							<span aria-live="polite">{entry.casts}</span>
+							<button type="button" aria-label="Plus" onclick={() => setCasts(i, entry.casts + 1)}>+</button>
+						</div>
 					</div>
 				{/each}
 				{#if hasCombo}
@@ -450,7 +484,6 @@
 						</select>
 					</div>
 				{/if}
-				<button type="button" class="add" disabled={!spells.length} onclick={addSpell}>+ {t.addSpell}</button>
 				<span class="sub">{t.weights}</span>
 				{#each weightRows as w, i (i)}
 					<div class="target" data-row="weights">
@@ -470,13 +503,6 @@
 						<input type="number" step="0.1" bind:value={query.damageWeight} />
 					</label>
 				{/if}
-				</fieldset>
-				<fieldset class="card a-items">
-					{@render title(t.itemsCard)}
-					<span class="sub">{t.lockedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-					<span class="sub">{t.excludedItems}</span>
-					<ItemPicker items={data.items} bind:selected={query.excludedItems} />
 				</fieldset>
 
 			</div>
@@ -586,12 +612,24 @@
 
 	/* Every setting on one page: three columns of cards. */
 	/* Aligned grid: cards in a row share its height; Objectif runs the full height on the right. */
+	/*
+	 * Four cards on a 2×2 grid (cards in a row share its height), Objectif on the right sized
+	 * to its content, so a long combo doesn't stretch the other cards.
+	 */
 	.grid {
 		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
+		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+		grid-template-areas: 'quad obj';
+		gap: 10px;
+		align-items: start;
+	}
+	.quad {
+		grid-area: quad;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
 		grid-template-areas:
-			'perso cons obj'
-			'items exos obj';
+			'perso cons'
+			'items exos';
 		gap: 10px;
 		align-items: stretch;
 	}
@@ -859,8 +897,15 @@
 	}
 	.add-line {
 		flex-wrap: wrap;
+		gap: 6px 8px;
+	}
+	.add-line select.add {
+		width: 8.5rem;
+		flex: none;
+		padding-right: 30px;
 	}
 	.chip {
+		white-space: nowrap;
 		font-size: 0.8rem;
 		font-weight: 700;
 		border-radius: 999px;
@@ -889,21 +934,112 @@
 		letter-spacing: 0.06em;
 		margin-top: 4px;
 	}
-	.spell > select {
-		flex: 1 1 0;
+	.spell-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(42px, 1fr));
+		gap: 5px;
+	}
+	.spell-tile {
+		position: relative;
+		aspect-ratio: 1;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		border-radius: 9px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		opacity: 0.55;
+		filter: grayscale(0.6);
+		transition: opacity 0.12s, filter 0.12s;
+	}
+	.spell-tile:hover {
+		opacity: 0.9;
+		filter: none;
+	}
+	.spell-tile.on {
+		opacity: 1;
+		filter: none;
+		border-color: var(--accent);
+		box-shadow: 0 0 0 1px var(--accent);
+	}
+	.spell-tile :global(img) {
+		width: 80%;
+		height: 80%;
+	}
+	.initials {
+		font-size: 0.75rem;
+		font-weight: 700;
+		color: var(--muted);
+	}
+	.badge {
+		position: absolute;
+		top: -6px;
+		right: -6px;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 4px;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-ink);
+		font-size: 0.7rem;
+		font-weight: 800;
+		line-height: 18px;
+	}
+	.spell-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 5px 0;
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+	}
+	.spell-text {
+		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-direction: column;
+	}
+	.spell-name {
+		font-weight: 700;
+		font-size: 0.9rem;
+		overflow-wrap: anywhere;
 	}
 	.spell-info {
-		flex: 0 0 8.6em;
 		display: flex;
-		gap: 8px;
-		font-size: 0.78rem;
+		flex-wrap: wrap;
+		gap: 0 8px;
+		font-size: 0.76rem;
 		color: var(--muted);
-		white-space: nowrap;
-		overflow: hidden;
 	}
 	.spell-info b {
 		color: var(--text);
 		font-weight: 700;
+	}
+	.stepper {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		overflow: hidden;
+	}
+	.stepper button {
+		width: 28px;
+		padding: 4px 0;
+		border: none;
+		border-radius: 0;
+		background: transparent;
+		color: var(--muted);
+		font-weight: 700;
+	}
+	.stepper button:hover {
+		color: var(--text);
+		background: var(--chip);
+	}
+	.stepper span {
+		min-width: 22px;
+		text-align: center;
+		font-weight: 700;
+		font-size: 0.9rem;
 	}
 	.sub-line {
 		display: flex;
@@ -917,9 +1053,6 @@
 	.ap-cost {
 		font-size: 0.8rem;
 		font-weight: 700;
-	}
-	.ap-cost.over {
-		color: var(--ko);
 	}
 	.spell-opts {
 		display: flex;
@@ -1031,11 +1164,8 @@
 
 	@media (max-width: 1150px) {
 		.grid {
-			grid-template-columns: repeat(2, minmax(0, 1fr));
-			grid-template-areas:
-				'perso cons'
-				'items exos'
-				'obj obj';
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-areas: 'quad' 'obj';
 		}
 	}
 	@media (max-width: 700px) {
@@ -1047,8 +1177,10 @@
 		}
 		/* One column, in reading order. */
 		.grid {
-			grid-template-columns: minmax(0, 1fr);
 			grid-template-areas: 'perso' 'cons' 'exos' 'obj' 'items';
+		}
+		.quad {
+			display: contents;
 		}
 		.actions {
 			bottom: 0;

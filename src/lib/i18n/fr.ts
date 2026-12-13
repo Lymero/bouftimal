@@ -129,7 +129,8 @@ export const fr = {
 	compareItems: 'Objets qui changent',
 	compareStats: 'Caractéristiques qui changent',
 	compareSame: 'Ces stuffs ont les mêmes objets.',
-	comboAp: 'PA du combo',
+	comboAp: 'PA du combo (un combo peut se faire sur plusieurs tours)',
+	turns: 'tours',
 	advanced: 'Avancé',
 	itemsCard: 'Objets',
 	critExpectedShort: 'Crit. moyen',
@@ -168,7 +169,7 @@ export const fr = {
 	exos: 'Exos et overs',
 	exosHelp:
 		'Les exos/overs que vous pouvez faire : le solveur choisit sur quel objet poser chacun (un par objet ; PA, PM, PO et invocations seulement sur un objet qui n’a pas déjà cette ligne ; jamais sur Dofus, familiers, montures ni boucliers). Utilisés seulement s’ils servent une contrainte ou l’objectif.',
-	addExo: 'Ajouter un exo / over',
+	addExo: 'Ajouter',
 	exoCount: 'Nombre',
 	exoValue: 'Valeur',
 	exoCountHelp: 'Combien de fois vous pouvez faire cet exo (sur des objets différents)',
