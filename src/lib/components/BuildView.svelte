@@ -51,18 +51,58 @@
 		return { left, right, dofusRow, extra };
 	});
 
-	/** The item shown in the detail card: hovered or tapped; the weapon (or first item) by default. */
-	let picked = $state<string | null>(null);
-	let detailEl: HTMLElement | undefined = $state();
-	function pick(key: string, reveal: boolean) {
-		picked = key;
-		// On phones the detail card is below the slots: bring it into view on tap.
-		if (reveal && window.matchMedia('(max-width: 640px)').matches) detailEl?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+	/**
+	 * Item tooltip, as in the game: anchored to the hovered slot, opening towards the middle
+	 * (left column → right, right column → left, Dofus row → above) and kept on screen.
+	 * Mouse: hover. Keyboard: focus. Touch: tap to open, tap elsewhere to close.
+	 */
+	type Side = 'left' | 'right' | 'bottom';
+	let tip = $state<{ v: ItemVariant; anchor: HTMLElement; side: Side } | null>(null);
+	let tipEl: HTMLElement | undefined = $state();
+	let tipPos = $state({ left: 0, top: 0, ready: false });
+	let lastPointer = 'mouse';
+	function show(v: ItemVariant, anchor: HTMLElement, side: Side) {
+		if (tip?.v.key !== v.key) tipPos = { left: 0, top: 0, ready: false };
+		tip = { v, anchor, side };
 	}
-	const allItems = $derived(build.variants);
-	const selected = $derived(
-		allItems.find((v) => v.key === picked) ?? allItems.find((v) => v.item.slot === 'weapon') ?? allItems[0]
-	);
+	function hide(key: string) {
+		if (tip?.v.key === key) tip = null;
+	}
+	function onSlotClick(v: ItemVariant, e: MouseEvent, side: Side) {
+		if (lastPointer === 'mouse') return;
+		e.stopPropagation();
+		if (tip?.v.key === v.key) tip = null;
+		else show(v, e.currentTarget as HTMLElement, side);
+	}
+	$effect(() => {
+		if (!tip || !tipEl) return;
+		const a = tip.anchor.getBoundingClientRect();
+		const w = tipEl.offsetWidth;
+		const h = tipEl.offsetHeight;
+		const vw = document.documentElement.clientWidth;
+		const vh = window.innerHeight;
+		const gap = 10;
+		const pad = 8;
+		let left: number;
+		let top: number;
+		if (tip.side === 'bottom') {
+			left = a.left + a.width / 2 - w / 2;
+			top = a.top - gap - h;
+			if (top < pad) top = a.bottom + gap;
+		} else {
+			left = tip.side === 'left' ? a.right + gap : a.left - gap - w;
+			// Not enough room on the preferred side: try the other one.
+			if (left + w > vw - pad && tip.side === 'left') left = a.left - gap - w;
+			if (left < pad && tip.side === 'right') left = a.right + gap;
+			top = a.top;
+		}
+		left = Math.min(Math.max(pad, left), vw - pad - w);
+		top = Math.min(Math.max(pad, top), vh - pad - h);
+		tipPos = { left, top, ready: true };
+	});
+	function closeOnOutside() {
+		if (lastPointer !== 'mouse') tip = null;
+	}
 
 	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
 	const tiles = $derived(TILE_STATS.map((k) => [k, ev.total[k] ?? 0] as const));
@@ -97,12 +137,16 @@
 			<button
 				type="button"
 				class="slot"
-				class:on={selected?.key === v.key}
+				class:on={tip?.v.key === v.key}
 				class:unmet={unmet.has(v.item.id)}
 				aria-label="{slotName(c.slot)} : {tr(v.item.name)}"
-				onmouseenter={() => pick(v.key, false)}
-				onfocus={() => pick(v.key, false)}
-				onclick={() => pick(v.key, true)}
+				aria-describedby={tip?.v.key === v.key ? 'item-tip' : undefined}
+				onpointerdown={(e) => (lastPointer = e.pointerType)}
+				onpointerenter={(e) => e.pointerType === 'mouse' && show(v, e.currentTarget, side)}
+				onpointerleave={(e) => e.pointerType === 'mouse' && hide(v.key)}
+				onfocus={(e) => lastPointer === 'mouse' && show(v, e.currentTarget, side)}
+				onblur={() => lastPointer === 'mouse' && hide(v.key)}
+				onclick={(e) => onSlotClick(v, e, side)}
 			>
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if v.rune || v.exo}<span class="mark" title={v.rune ? 'Dracorune' : t.exoTag}></span>{/if}
@@ -175,28 +219,6 @@
 			{#each layout.extra as v (v.key)}{@render slotCell({ slot: v.item.slot, row: 0, v }, 'bottom')}{/each}
 		</ul>
 
-		{#if selected}
-			{@const v = selected}
-			<div class="detail" class:unmet={unmet.has(v.item.id)} aria-live="polite" bind:this={detailEl}>
-				<div class="detail-head">
-					<span class="slot small"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={34} /></span>
-					<div>
-						<div class="name">{tr(v.item.name)}</div>
-						<div class="sub">{slotLabels[v.item.slot]} · niv. {v.item.level}</div>
-					</div>
-				</div>
-				{#if runeText(v)}<div class="rune">{runeText(v)}</div>{/if}
-				{#if v.exo}<div class="rune">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
-				<div class="item-stats">
-					{#each statList(v.stats) as [k, val] (k)}
-						<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
-					{/each}
-				</div>
-				{#if unmet.has(v.item.id)}
-					<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
-				{/if}
-			</div>
-		{/if}
 	</section>
 
 	<aside class="stats">
@@ -250,6 +272,46 @@
 		{/if}
 	</aside>
 </div>
+
+<svelte:window
+	onpointerdown={(e) => (lastPointer = e.pointerType)}
+	onclick={closeOnOutside}
+	onscroll={() => (tip = null)}
+	onresize={() => (tip = null)}
+	onkeydown={(e) => e.key === 'Escape' && (tip = null)}
+/>
+
+{#if tip}
+	{@const v = tip.v}
+	<div
+		id="item-tip"
+		role="tooltip"
+		class="tip"
+		class:unmet={unmet.has(v.item.id)}
+		style:left="{tipPos.left}px"
+		style:top="{tipPos.top}px"
+		style:visibility={tipPos.ready ? 'visible' : 'hidden'}
+		bind:this={tipEl}
+	>
+		<div class="tip-head">
+			<span class="slot small"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={34} /></span>
+			<div>
+				<div class="name">{tr(v.item.name)}</div>
+				<div class="sub">{slotLabels[v.item.slot]} · niv. {v.item.level}</div>
+			</div>
+		</div>
+		{#if runeText(v)}<div class="rune">{runeText(v)}</div>{/if}
+		{#if v.exo}<div class="rune">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
+		<ul class="tip-stats">
+			{#each statList(v.stats) as [k, val] (k)}
+				<li class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</li>
+			{/each}
+		</ul>
+		{#if unmet.has(v.item.id)}
+			<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
+		{/if}
+	</div>
+{/if}
 
 <style>
 	ul {
@@ -508,19 +570,23 @@
 		color: var(--ko);
 	}
 
-	/* Detail of the hovered / tapped item */
-	.detail {
-		margin-top: 14px;
-		padding: 12px 14px 14px;
+	/* Tooltip of the hovered / tapped item, next to its slot */
+	.tip {
+		position: fixed;
+		z-index: 50;
+		width: max-content;
+		max-width: min(300px, calc(100vw - 16px));
+		padding: 12px 14px 12px;
 		border-radius: 12px;
-		background: var(--panel-2);
-		border: 1px solid var(--border);
-		min-height: 120px;
+		background: #1f1f1d;
+		border: 1px solid var(--line);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.55);
+		pointer-events: none;
 	}
-	.detail.unmet {
+	.tip.unmet {
 		border-color: var(--ko);
 	}
-	.detail-head {
+	.tip-head {
 		display: flex;
 		align-items: center;
 		gap: 10px;
@@ -657,6 +723,19 @@
 	}
 	.set-name {
 		font-size: 0.88rem;
+	}
+	.tip-stats {
+		list-style: none;
+		margin: 10px 0 0;
+		padding: 10px 0 0;
+		border-top: 1px solid var(--border);
+		display: grid;
+		gap: 3px;
+		font-size: 0.86rem;
+	}
+	.tip .warn {
+		margin-top: 8px;
+		font-size: 0.78rem;
 	}
 	.sets .item-stats {
 		margin-top: 2px;
