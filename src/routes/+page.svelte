@@ -52,8 +52,9 @@
 	const lineText = (l: SpellDamageLine) => {
 		const roll = l.min === l.max ? `${l.min}` : `${l.min}–${l.max}`;
 		if (l.kind === 'hp') return `${roll} % ${t.casterLife}`;
-		const el = l.pick ? (l.pick === 'best' ? t.bestElement : t.worstElement) : elementLabels[l.element];
-		return `${roll} ${el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}`;
+		const el = l.pick ? { best: t.bestElement, worst: t.worstElement, random: t.randomElement }[l.pick] : elementLabels[l.element];
+		const chance = l.share !== undefined && l.share < 1 ? ` (${Math.round(l.share * 100)} %)` : '';
+		return `${roll} ${el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
 	function toggleSpell(id: number) {
@@ -447,7 +448,7 @@
 							class="spell-tile"
 							class:on={n > 0}
 							aria-pressed={n > 0}
-							title="{tr(s.name)}{g ? ` · ${g.apCost} PA · ${g.normal.map((l) => `${l.min}–${l.max} ${elementLabels[l.element]}`).join(', ')} · ${canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}` : ''}"
+							title="{tr(s.name)}{g ? ` · ${g.apCost} PA · ${g.normal.slice(0, 4).map(lineText).join(', ')} · ${canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}` : ''}"
 							onclick={() => toggleSpell(s.id)}
 						>
 							{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
@@ -465,9 +466,10 @@
 							{#if g}
 								<span class="spell-info">
 									<b>{g.apCost} PA</b>
-									{#each g.normal as l, j (j)}
+									{#each g.normal.length > 5 ? g.normal.slice(0, 4) : g.normal as l, j (j)}
 										<span>{lineText(l)}</span>
 									{/each}
+									{#if g.normal.length > 5}<span>{t.moreOutcomes(g.normal.length - 4)}</span>{/if}
 									<span>{canCrit(g) ? `${g.critChance} % crit.` : t.noCrit}</span>
 								</span>
 							{/if}

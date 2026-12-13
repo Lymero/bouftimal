@@ -135,6 +135,8 @@ export const fr = {
 	casterLife: 'PV du lanceur',
 	bestElement: 'meilleur élément',
 	worstElement: 'pire élément',
+	randomElement: 'élément aléatoire',
+	moreOutcomes: (n: number) => `+ ${n} autres issues`,
 	poisonTurns: (n: number) => `(poison, ${n} tour${n > 1 ? 's' : ''})`,
 	advanced: 'Avancé',
 	itemsCard: 'Objets',

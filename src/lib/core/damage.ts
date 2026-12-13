@@ -11,6 +11,7 @@
  * Poison lines (damage over time, e.g. Sadida infections) count each turn of their duration:
  *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 ), total = tick * turns
  * with no fixed damage, no crit damage and no % multipliers.
+ * Lines of random outcomes (share < 1) count as share × hit.
  * Crit chance = base crit of the spell + Critique, capped to [0, 100] %. Spells with 0 base crit
  * cannot crit.
  *
@@ -67,6 +68,10 @@ export function lineHit(
 	opts: DamageOptions,
 	weapon = false
 ): number {
+	if (line.share !== undefined && line.share !== 1) {
+		// random outcome: expected value
+		return line.share * lineHit({ ...line, share: undefined }, base, stats, crit, opts, weapon);
+	}
 	if (line.pick === 'random' && line.alts?.length) {
 		// random element: average of the hit in each element
 		let sum = 0;
@@ -132,6 +137,10 @@ function addCoef(e: LinearExpr, k: StatKey, v: number) {
 
 function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e: LinearExpr, weapon = false) {
 	for (const l of lines) {
+		if (l.share !== undefined && l.share !== 1) {
+			linesLinear([{ ...l, share: undefined }], crit, weight * l.share, e, weapon);
+			continue;
+		}
 		if (l.pick === 'random' && l.alts?.length) {
 			const share = weight / l.alts.length;
 			linesLinear(l.alts.map((el) => ({ ...l, element: el, pick: undefined })), crit, share, e, weapon);

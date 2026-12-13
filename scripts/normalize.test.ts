@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, withSubSpells, type RawItem } from './normalize';
+import { isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, resolveOptions, maskTokens, type RawItem, type RawSpellEffect } from './normalize';
 
 // Trimmed copy of the DofusDB document for "Anneau du Comte Harebourg" (id 14077).
 const harebourgRing: RawItem = {
@@ -125,14 +125,11 @@ describe('spells', () => {
 	it('adds the damage of sub-spells cast right away on enemies', () => {
 		const sub = (id: number, grade: number) =>
 			id === 500 && grade === 2 ? [{ effectId: 99, diceNum: 20, diceSide: 22, targetMask: 'A', triggers: 'I' }] : undefined;
-		const effects = withSubSpells(
-			[
-				{ effectId: 1160, diceNum: 500, diceSide: 2, targetMask: 'A', triggers: 'I' },
-				{ effectId: 1160, diceNum: 500, diceSide: 2, targetMask: 'A', triggers: 'CC' }
-			],
-			sub
-		);
-		expect(spellDamageLines(effects)).toEqual([{ element: 'fire', min: 20, max: 22, kind: 'damage' }]);
+		const effects = [
+			{ effectId: 1160, diceNum: 500, diceSide: 2, targetMask: 'A', triggers: 'I' },
+			{ effectId: 1160, diceNum: 500, diceSide: 2, targetMask: 'A', triggers: 'CC' }
+		];
+		expect(spellDamageLines(effects, sub)).toEqual([{ element: 'fire', min: 20, max: 22, kind: 'damage' }]);
 	});
 
 	it('keeps grades ordered and drops non-damage spells', () => {
@@ -154,5 +151,74 @@ describe('game-master items', () => {
 		expect(isGameMasterItem({ name: { en: 'Jiva Necklace' }, criterions: 'PN~Silaisie&BI=1' })).toBe(true);
 		expect(isGameMasterItem({ name: { en: 'Ankarton Gelano' }, criterions: 'OS=505' })).toBe(true);
 		expect(isGameMasterItem({ name: { en: 'Gelano' }, criterions: 'CA>200' })).toBe(false);
+	});
+});
+
+describe('spell conditions (target masks, random, tooltip-only lines)', () => {
+	const fx = (effectId: number, roll: number, targetMask: string, more: Partial<RawSpellEffect> = {}): RawSpellEffect => ({
+		effectId,
+		diceNum: roll,
+		diceSide: roll + 3,
+		targetMask,
+		triggers: 'I',
+		...more
+	});
+
+	it('splits masks outside braces', () => {
+		expect(maskTokens('A,ICH{11,12,13},*Ct33276=2')).toEqual(['A', 'ICH{11,12,13}', '*Ct33276=2']);
+	});
+
+	it('drops tooltip-only lines', () => {
+		// Éboulement: the 12-15 line is the triggered damage, shown in the tooltip only
+		expect(spellDamageLines([fx(97, 31, 'a,A'), fx(97, 12, 'A', { forClientOnly: true })])).toEqual([
+			{ element: 'earth', min: 31, max: 34, kind: 'damage' }
+		]);
+	});
+
+	it('one fresh cast: lines that need a state are dropped when others do not', () => {
+		// Tempête de Puissance: bonus lines need the target to be in its state
+		expect(spellDamageLines([fx(99, 27, 'g,A'), fx(99, 27, 'A,E590'), fx(99, 38, 'A,E591')])).toEqual([
+			{ element: 'fire', min: 27, max: 30, kind: 'damage' }
+		]);
+	});
+
+	it('same lines per target state: one hit on the best element (Drain Élémentaire)', () => {
+		const lines = spellDamageLines([fx(92, 23, 'A,E292'), fx(94, 23, 'A,E290'), fx(91, 23, 'A,E291'), fx(93, 23, 'A,E293')]);
+		expect(lines).toEqual([{ element: 'earth', min: 23, max: 26, kind: 'steal', pick: 'best', alts: ['earth', 'fire', 'water', 'air'] }]);
+	});
+
+	it('caster states with different damage: the best one (Pandawa Sobre / Saoul)', () => {
+		expect(spellDamageLines([fx(98, 28, 'A,*E3531'), fx(98, 34, 'A,*E498')])).toEqual([{ element: 'air', min: 34, max: 37, kind: 'damage' }]);
+	});
+
+	it('random outcomes count with their chance (Tromperie tiers, Topkaj)', () => {
+		const tiers = [19, 28].flatMap((roll, t) =>
+			[93, 91, 94, 92].map((id, i) => fx(id, roll, `A,*E${5538 + i * 4 + t}`))
+		);
+		const lines = spellDamageLines(tiers, undefined, resolveOptions({}, 6));
+		expect(lines).toEqual([
+			{ element: 'air', min: 19, max: 22, kind: 'steal', pick: 'random', alts: ['air', 'water', 'fire', 'earth'], share: 0.5 },
+			{ element: 'air', min: 28, max: 31, kind: 'steal', pick: 'random', alts: ['air', 'water', 'fire', 'earth'], share: 0.5 }
+		]);
+		const topkaj = spellDamageLines([1, 2, 3].map((group) => fx(99, 13 + 3 * group, 'A', { random: 16.67, group })));
+		expect(topkaj.map((l) => l.share)).toEqual([1 / 3, 1 / 3, 1 / 3].map((x) => Math.round(x * 1e6) / 1e6));
+	});
+
+	it('"selon l\'élément de la rune": one element; other 4-element spells hit in all', () => {
+		const four = [92, 94, 91, 93].map((id) => fx(id, 15, 'A,*E296'));
+		const rune = resolveOptions({ description: { fr: "Déclenche une rune [...] selon l'élément de la rune." } }, 17);
+		expect(spellDamageLines(four, undefined, rune)).toHaveLength(1);
+		const glas = resolveOptions({ description: { fr: 'Occasionne des dommages Feu, Eau, Air et Terre aux ennemis en zone.' } }, 5);
+		expect(spellDamageLines(four, undefined, glas)).toHaveLength(4);
+	});
+
+	it('rebounds on entities without the state the spell just applied do not hit the target again', () => {
+		const sub = (id: number) =>
+			id === 2
+				? [{ effectId: 950, diceNum: 0, diceSide: 0, value: 5309, targetMask: 'a,A', triggers: 'I' }, fx(98, 31, 'A'), fx(1160, 3, 'a,A', { diceSide: 1 })]
+				: id === 3
+					? [fx(98, 31, 'A,e5309')]
+					: undefined;
+		expect(spellDamageLines([fx(1160, 2, 'a,A', { diceSide: 1 })], sub)).toEqual([{ element: 'air', min: 31, max: 34, kind: 'damage' }]);
 	});
 });

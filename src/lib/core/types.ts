@@ -84,6 +84,12 @@ export interface SpellDamageLine {
 	pick?: 'best' | 'worst' | 'random';
 	/** Elements the line can take (default: the four main ones). 'random' averages over them. */
 	alts?: Element[];
+	/**
+	 * Chance (0..1) that the line applies on a cast, when the spell picks one of several outcomes
+	 * at random (Ecaflip Tromperie and Rekop, Topkaj). Default 1. Damage is counted as its expected
+	 * value: hit × share.
+	 */
+	share?: number;
 }
 
 /** A spell at one grade, ready for damage computations. */
