@@ -94,6 +94,12 @@
 		const m = /[#&]q=([^&]+)/.exec(location.hash);
 		const fromUrl = m ? decodeQuery(m[1]) : null;
 		if (fromUrl) query = fromUrl; // already sanitized (old links included)
+		// Old links with a damage weight: same objective with damage at 1 and the weights scaled.
+		const dw = query.damageWeight ?? 1;
+		if (dw !== 1 && dw > 0) {
+			for (const k of Object.keys(query.weights) as StatKey[]) query.weights[k] = (query.weights[k] ?? 0) / dw;
+			query.damageWeight = 1;
+		}
 		weightRows = Object.entries(query.weights).map(([stat, value]) => ({ stat: stat as StatKey, value: value ?? 0 }));
 		loadGameData()
 			.then((d) => (data = d))
@@ -628,33 +634,25 @@
 				<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
 				<details class="adv" open={weightRows.length > 0}>
 					<summary>{t.advanced}</summary>
-					<p class="adv-hint">{t.weightsHint}</p>
-					{#if weightRows.length}
-						<div class="target head" aria-hidden="true">
-							<span class="grow"></span>
-							<span class="num nowrap">{hasCombo ? t.weightCol : t.weight}</span>
-							<span class="icon-space"></span>
-						</div>
-					{/if}
-					{#if hasCombo && weightRows.length}
-						<div class="target weight-row">
-							<span class="grow wlabel">{t.damageWeightShort}</span>
-							<input type="number" step="0.1" bind:value={query.damageWeight} aria-label={t.damageWeight} class="num" />
-							<span class="icon-space"></span>
-						</div>
-					{/if}
-					{#each weightRows as w, i (i)}
-						<div class="target weight-row" data-row="weights">
-							<select bind:value={w.stat} aria-label={t.colStat}>
-								{#each STAT_KEYS as k (k)}
-									<option value={k}>{statLabels[k]}</option>
-								{/each}
-							</select>
-							<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="—" class="num" />
-							<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
-						</div>
-					{/each}
-					{@render addPicker(t.addWeight, statOptions, pickWeight)}
+					<div class="weights">
+						<p class="adv-hint">{t.weightsHint}</p>
+						{#each weightRows as w, i (i)}
+							<div class="target" data-row="weights">
+								<select bind:value={w.stat} aria-label={t.colStat}>
+									{#each STAT_KEYS as k (k)}
+										<option value={k}>{statLabels[k]}</option>
+									{/each}
+								</select>
+								<!-- the unit sits inside the field: what one point is worth -->
+								<label class="unit-input">
+									<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
+									<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
+								</label>
+								<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
+							</div>
+						{/each}
+						{@render addPicker(t.addWeight, statOptions, pickWeight)}
+					</div>
 				</details>
 				</fieldset>
 
@@ -1087,9 +1085,6 @@
 	.target.head span {
 		padding: 0 2px;
 	}
-	.target.head .nowrap {
-		white-space: nowrap;
-	}
 	.icon-space {
 		width: 32px;
 		flex: none;
@@ -1375,18 +1370,36 @@
 		padding: 6px 0;
 		font-weight: 700;
 	}
+	.weights {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+	}
 	.adv-hint {
-		margin: 0 0 8px;
+		margin: 0 0 2px;
 		font-size: 0.78rem;
 		color: var(--muted);
 	}
-	.weight-row .wlabel {
-		padding-left: 12px;
-		font-size: 0.9rem;
-	}
-	.icon-space {
+	/* Number field with its unit inside, on the right. */
+	.unit-input {
+		position: relative;
 		flex: none;
-		width: 32px;
+		flex-direction: row;
+		width: 128px;
+	}
+	.unit-input input {
+		width: 100%;
+		padding-right: 56px;
+		box-sizing: border-box;
+	}
+	.unit-input span {
+		position: absolute;
+		right: 10px;
+		top: 50%;
+		transform: translateY(-50%);
+		font-size: 0.75rem;
+		color: var(--muted);
+		pointer-events: none;
 	}
 	.grid-toggle {
 		align-self: flex-start;
