@@ -74,6 +74,22 @@
 		const chance = l.share !== undefined && l.share < 1 ? ` (${t.pct(Math.round(l.share * 100))})` : '';
 		return `${roll} ${l.pick ? `(${el})` : el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
 	};
+	/** Identical lines in a row (a spell that hits twice) shown once, as "12–14 Air ×2". */
+	const groupedText = (lines: SpellDamageLine[]) => {
+		const out: string[] = [];
+		let prev = '', n = 0;
+		for (const l of lines) {
+			const s = lineText(l);
+			if (s === prev) n++;
+			else {
+				if (prev) out.push(n > 1 ? `${prev} ×${n}` : prev);
+				prev = s;
+				n = 1;
+			}
+		}
+		if (prev) out.push(n > 1 ? `${prev} ×${n}` : prev);
+		return out;
+	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
 	function toggleSpell(id: number) {
 		const list = query.combo ?? [];
@@ -116,9 +132,9 @@
 	}
 
 	/** Quick-add chips: only the ones whose stats have no row yet. */
-	const TARGET_PRESETS: Array<{ label: string; targets: Target[] }> = $derived([
+	const TARGET_PRESETS: Array<{ label: string; help?: string; targets: Target[] }> = $derived([
 		{ label: `12 ${statLabels.ap} 6 ${statLabels.mp}`, targets: [{ stat: 'ap', op: '>=', value: 12 }, { stat: 'mp', op: '>=', value: 6 }] },
-		{ label: t.res30, targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
+		{ label: t.res30, help: t.res30Help, targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
 		{ label: `6 ${t.rangeShort}`, targets: [{ stat: 'range', op: '>=', value: 6 }] }
 	]);
 	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = $derived([
@@ -508,7 +524,7 @@
 								<option value={s.value}>{s.label}</option>
 							{/each}
 						</select>
-						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
+						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}<svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 4.5 4 2l2.5 2.5M1.5 7.5 4 10l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
 						<input type="number" bind:value={tg.value} aria-label={t.colValue} placeholder="—" class="num" />
 						{#if priorityShown}
 							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
@@ -519,7 +535,7 @@
 				<div class="add-line">
 					{@render addPicker(t.addConstraint, targetStats, pickTarget)}
 					{#each targetPresets as p (p.label)}
-						<button type="button" class="chip plus" onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
+						<button type="button" class="chip plus" title={p.help} onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
 					{/each}
 					{#if query.targets.length > 1 && !priorityShown}
 						<span class="push">
@@ -541,9 +557,7 @@
 								<option value={k}>{statLabels[k]}</option>
 							{/each}
 						</select>
-						{#if FIXED_EXO.has(ex.stat)}
-							<span class="num fixed-val" title={t.exoFixed}>+1</span>
-						{:else}
+						{#if !FIXED_EXO.has(ex.stat)}
 							<input type="number" bind:value={ex.value} aria-label={t.exoValue} title={t.exoValue} placeholder="—" class="num" />
 						{/if}
 						<label class="pre-input" title={t.exoCountHelp}>
@@ -583,8 +597,8 @@
 							aria-pressed={n > 0}
 							aria-label={tr(s.name)}
 							onclick={() => toggleSpell(s.id)}
-							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, g.normal.slice(0, 3).map(lineText).join(', '))}
-							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, g.normal.slice(0, 3).map(lineText).join(', '))}
+							onpointerenter={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
+							onfocus={(e) => g && showSpellTip(e, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
 							onpointerleave={() => (spellTip = null)}
 							onblur={() => (spellTip = null)}
 						>
@@ -607,12 +621,13 @@
 						<div class="spell-text">
 							<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
 							{#if g}
+								{@const texts = groupedText(g.normal)}
 								<span class="spell-info">
 									<b>{g.apCost} {statLabels.ap}</b>
-									{#each g.normal.length > 5 ? g.normal.slice(0, 4) : g.normal as l, j (j)}
-										<span>{lineText(l)}</span>
+									{#each texts.length > 5 ? texts.slice(0, 4) : texts as text, j (j)}
+										<span>{text}</span>
 									{/each}
-									{#if g.normal.length > 5}<span>{t.moreOutcomes(g.normal.length - 4)}</span>{/if}
+									{#if texts.length > 5}<span>{t.moreOutcomes(texts.length - 4)}</span>{/if}
 									{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
 								</span>
 							{/if}
@@ -1347,14 +1362,7 @@
 		color: var(--text);
 		font-size: 0.82rem;
 	}
-	.fixed-val {
-		display: inline-flex;
-		align-items: center;
-		padding-left: 10px;
-		color: var(--muted);
-		font-size: 0.9rem;
-	}
-	.changed {
+		.changed {
 		color: var(--warn, #e0b25a);
 	}
 	.sub-line {
@@ -1406,11 +1414,41 @@
 	.link:hover {
 		color: var(--text);
 	}
+	/* Cycles ≥ / ≤ / =: a raised chip with up/down arrows so it reads as a control. */
 	button.op {
-		width: 38px;
 		flex: none;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 5px;
+		width: 46px;
 		padding: 6px 0;
 		font-weight: 700;
+		background: #2a2a28;
+		border-color: #4a4945;
+		cursor: pointer;
+	}
+	button.op svg {
+		color: var(--muted);
+	}
+	button.op:hover svg {
+		color: var(--text);
+	}
+	/* Constraint rows: the stat names are short, so the select doesn't need the whole width. */
+	.target[data-row='targets'] > select:first-of-type {
+		flex: 0 1 150px;
+	}
+	.target[data-row='targets'] > input.num:not(.small-num) {
+		flex: 1;
+		max-width: 110px;
+	}
+	/* The × (or the importance column, when shown) sits at the right edge, under its header. */
+	.target[data-row='targets'] > button.icon,
+	.target[data-row='targets'] > input.small-num {
+		margin-left: auto;
+	}
+	.target[data-row='targets'] > input.small-num + button.icon {
+		margin-left: 0;
 	}
 	.items-cols {
 		display: grid;
