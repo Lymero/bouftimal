@@ -120,8 +120,6 @@ const t: Messages = {
 	weightsHint: 'Para favorecer una característica sin restricción: cuántos de sus puntos valen 1 de daño.',
 	weightUnit: 'por 1 daño',
 	weightUnitPts: 'pts',
-	spellsMore: '+ Hechizos',
-	spellsHide: 'Ocultar hechizos',
 	options: 'Opciones',
 	allowDracorunes: 'Permitir Dracorrunas',
 	rolls: 'Tiradas de los objetos',

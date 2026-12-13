@@ -25,8 +25,6 @@
 	let loadError = $state('');
 	let query = $state<SolveQuery>(defaultQuery());
 	let weightRows = $state<Array<{ stat: StatKey; value: number }>>([]);
-	/** Spell grid open while picking; folded to the picked spells otherwise. */
-	let gridOpen = $state<boolean | null>(null);
 	let solving = $state(false);
 	let progress = $state<SolveMsg | null>(null);
 	let result = $state<SolveResult | null>(null);
@@ -68,7 +66,6 @@
 		spellTip = { name, ap, info, x, y: r.top };
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
-	const showGrid = $derived(!hasCombo || gridOpen === true);
 
 	const lineText = (l: SpellDamageLine) => {
 		const roll = l.min === l.max ? `${l.min}` : `${l.min}–${l.max}`;
@@ -79,7 +76,6 @@
 	};
 	const castsOf = (id: number) => (query.combo ?? []).filter((e) => e.spellId === id).reduce((n, e) => n + (Number(e.casts) || 0), 0);
 	function toggleSpell(id: number) {
-		gridOpen = true;
 		const list = query.combo ?? [];
 		query.combo = castsOf(id) > 0 ? list.filter((e) => e.spellId !== id) : [...list, { spellId: id, casts: 1 }];
 	}
@@ -250,7 +246,6 @@
 
 	async function solve() {
 		if (!data || solving) return;
-		gridOpen = false;
 		cancelNoRune();
 		noRune = null;
 		syncWeights();
@@ -576,14 +571,7 @@
 						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
 					{/if}
 				</div>
-				<!-- Spell picker: click a spell to add it to the combo, click again to remove it.
-				     Once spells are picked it folds away, leaving the list below. -->
-				{#if hasCombo}
-					<button type="button" class="grid-toggle" aria-expanded={showGrid} onclick={() => (gridOpen = !showGrid)}>
-						{showGrid ? t.spellsHide : t.spellsMore}
-					</button>
-				{/if}
-				{#if showGrid}
+				<!-- Spell picker: click a spell to add it to the combo, click again to remove it. -->
 				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
 					{#each spells as s (s.id)}
 						{@const g = spellAtLevel(s, query.character.level)}
@@ -605,7 +593,6 @@
 						</button>
 					{/each}
 				</div>
-				{/if}
 				{#if spellTip}
 					<div class="spell-tip" role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
 						<b>{spellTip.name}</b>
@@ -1498,18 +1485,6 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 		pointer-events: none;
-	}
-	.grid-toggle {
-		align-self: flex-start;
-		padding: 3px 10px;
-		border-radius: 999px;
-		font-size: 0.78rem;
-		color: var(--muted);
-		background: transparent;
-		border: 1px dashed var(--line);
-	}
-	.grid-toggle:hover {
-		color: var(--text);
 	}
 	.adv summary {
 		cursor: pointer;

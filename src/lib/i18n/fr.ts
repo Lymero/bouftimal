@@ -208,8 +208,6 @@ export const fr = {
 	weightsHint: 'Pour favoriser une caractéristique sans contrainte : combien de ses points valent 1 dégât.',
 	weightUnit: 'pour 1 dég.',
 	weightUnitPts: 'pts',
-	spellsMore: '+ Sorts',
-	spellsHide: 'Masquer les sorts',
 	options: 'Options',
 	allowDracorunes: 'Autoriser les Dracorunes',
 	rolls: 'Jets des objets',

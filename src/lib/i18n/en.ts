@@ -120,8 +120,6 @@ const t: Messages = {
 	weightsHint: 'To favour a characteristic without a constraint: how many of its points are worth 1 damage.',
 	weightUnit: 'per 1 dmg',
 	weightUnitPts: 'pts',
-	spellsMore: '+ Spells',
-	spellsHide: 'Hide spells',
 	options: 'Options',
 	allowDracorunes: 'Allow Dracorunes',
 	rolls: 'Item rolls',
