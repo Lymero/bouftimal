@@ -4,6 +4,7 @@
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
 	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { statClass } from '#lib/statStyle.ts';
+	import SlotIcon from './SlotIcon.svelte';
 
 	let { build }: { build: SolvedBuild } = $props();
 
@@ -47,29 +48,35 @@
 
 {#snippet item(slot: SlotKind, v: ItemVariant | undefined)}
 	{#if v}
-		<li class="item" class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
-			<div class="item-head">
-				<span class="slot">{slotLabels[slot]}</span>
-				<span class="lvl">{v.item.level}</span>
+		<li class="item parchment" class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
+			<div class="slot-box" title={slotLabels[slot]}><SlotIcon {slot} /></div>
+			<div class="item-body">
+				<div class="item-head">
+					<span class="slot">{slotLabels[slot]}</span>
+					<span class="lvl">{v.item.level}</span>
+				</div>
+				<div class="name">{tr(v.item.name)}</div>
+				{#if runeText(v)}
+					<div class="rune">{runeText(v)}</div>
+				{/if}
+				{#if v.exo}
+					<div class="rune exo">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
+				{/if}
+				<div class="item-stats">
+					{#each statList(v.stats) as [k, val] (k)}
+						<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
+					{/each}
+				</div>
+				{#if unmet.has(v.item.id)}
+					<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
+				{/if}
 			</div>
-			<div class="name">{tr(v.item.name)}</div>
-			{#if runeText(v)}
-				<div class="rune">{runeText(v)}</div>
-			{/if}
-			{#if v.exo}
-				<div class="rune exo">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
-			{/if}
-			<div class="item-stats">
-				{#each statList(v.stats) as [k, val] (k)}
-					<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
-				{/each}
-			</div>
-			{#if unmet.has(v.item.id)}
-				<div class="warn">{t.conditionsUnmet} : {v.item.criteria}</div>
-			{/if}
 		</li>
 	{:else}
-		<li class="item empty"><span class="slot">{slotLabels[slot]}</span><span class="muted">—</span></li>
+		<li class="item empty">
+			<div class="slot-box"><SlotIcon {slot} /></div>
+			<span class="slot">{slotLabels[slot]}</span>
+		</li>
 	{/if}
 {/snippet}
 
@@ -194,26 +201,51 @@
 		gap: 8px;
 	}
 
-	/* Gear cards */
+	/* Gear: parchment cards with an inventory slot on the left. */
 	.item {
-		padding: 9px 12px 11px;
-		background: var(--panel-2);
-		border: 1px solid var(--border);
-		border-radius: 10px;
+		display: grid;
+		grid-template-columns: 44px minmax(0, 1fr);
+		gap: 10px;
+		align-items: start;
+		padding: 9px 11px 10px 9px;
 	}
-	.item.runed {
-		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+	.item-body {
+		min-width: 0;
+	}
+	.slot-box {
+		width: 44px;
+		height: 44px;
+		display: grid;
+		place-items: center;
+		border-radius: 7px;
+		color: #ecdcb6;
+		background: radial-gradient(circle at 50% 35%, #4a3c29, #1f1810);
+		border: 1px solid var(--frame);
+		box-shadow:
+			inset 0 0 0 1px #7a6240,
+			inset 0 3px 6px rgb(0 0 0 / 0.5);
+	}
+	.item.runed .slot-box {
+		color: #d9c4ff;
+		box-shadow:
+			inset 0 0 0 1px #8e6fd8,
+			inset 0 0 12px rgb(142 111 216 / 0.45);
 	}
 	.item.unmet {
 		border-color: var(--ko);
-		background: color-mix(in srgb, var(--ko) 8%, var(--panel-2));
+		box-shadow:
+			inset 0 0 0 1px var(--ko),
+			0 2px 0 var(--frame);
 	}
 	.item.empty {
-		display: flex;
-		justify-content: space-between;
-		background: transparent;
-		border-style: dashed;
-		padding: 8px 12px;
+		align-items: center;
+		padding: 7px 9px;
+		background: rgb(0 0 0 / 0.18);
+		border: 1px dashed var(--border);
+		border-radius: 8px;
+	}
+	.item.empty .slot-box {
+		opacity: 0.45;
 	}
 	.item-head {
 		display: flex;
@@ -235,8 +267,10 @@
 		content: 'niv. ';
 	}
 	.name {
+		font-family: var(--display);
 		font-weight: 600;
-		font-size: 0.98rem;
+		font-size: 1.02rem;
+		line-height: 1.2;
 		margin: 1px 0 2px;
 	}
 	.rune {
@@ -247,8 +281,9 @@
 		padding: 2px 8px 2px 6px;
 		font-size: 0.76rem;
 		font-weight: 600;
-		color: var(--accent);
-		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		color: #5b3a9e;
+		background: rgb(91 58 158 / 0.12);
+		border: 1px solid rgb(91 58 158 / 0.35);
 		border-radius: 4px;
 	}
 	.rune::before {
@@ -261,6 +296,7 @@
 	.rune.exo {
 		color: var(--el-water);
 		background: color-mix(in srgb, var(--el-water) 12%, transparent);
+		border-color: color-mix(in srgb, var(--el-water) 35%, transparent);
 	}
 	.item-stats {
 		display: flex;
@@ -287,11 +323,14 @@
 		align-items: center;
 		text-align: center;
 		padding: 18px 16px 12px;
-		border-radius: 14px;
+		border-radius: 10px;
 		background:
-			radial-gradient(120% 90% at 50% 0%, rgb(179 157 255 / 0.16), transparent 70%),
+			radial-gradient(120% 90% at 50% 0%, rgb(243 195 79 / 0.14), transparent 70%),
 			var(--panel-2);
-		border: 1px solid color-mix(in srgb, var(--accent) 25%, var(--border));
+		border: 1px solid var(--frame);
+		box-shadow:
+			inset 0 0 0 1px var(--bevel),
+			inset 0 4px 14px rgb(0 0 0 / 0.5);
 	}
 	.label {
 		font-size: 0.7rem;
@@ -300,11 +339,14 @@
 		color: var(--muted);
 	}
 	.big {
-		font-size: 3.2rem;
+		font-family: var(--display);
+		font-size: 3.4rem;
 		line-height: 1;
-		font-weight: 650;
-		letter-spacing: -0.03em;
-		color: var(--accent);
+		font-weight: 600;
+		color: var(--gold);
+		text-shadow:
+			0 3px 0 #6b4a0c,
+			0 0 24px rgb(243 195 79 / 0.35);
 		margin: 6px 0 12px;
 	}
 	.spells {
@@ -360,11 +402,15 @@
 		padding: 8px 4px;
 		background: var(--panel-2);
 		border-radius: 8px;
-		border: 1px solid var(--border);
+		border: 1px solid var(--frame);
+		box-shadow:
+			inset 0 0 0 1px var(--border),
+			inset 0 3px 6px rgb(0 0 0 / 0.4);
 	}
 	.key strong {
-		font-size: 1.15rem;
-		font-weight: 650;
+		font-family: var(--display);
+		font-size: 1.2rem;
+		font-weight: 600;
 		color: var(--text);
 	}
 	.key span {
@@ -417,7 +463,7 @@
 
 	.dofus {
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+		grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
 		gap: 8px;
 		margin-top: 10px;
 	}

@@ -1,28 +1,41 @@
-/* Dracorune Solver: cool ink theme, one violet accent used sparingly, element colours for stats. */
+/*
+ * Dracorune Solver: an adventure-game look. Warm wooden "windows" with bevelled frames,
+ * parchment item cards, leaf-green buttons, element colours for stats.
+ */
 :root {
-	--bg: #0b0d12;
-	--panel: #12151c;
-	--panel-2: #181c25;
-	--chip: #20252f;
-	--border: #272d39;
-	--text: #e8eaf0;
-	--muted: #8d94a3;
-	--accent: #b39dff;
-	--accent-ink: #160d33;
-	--ok: #45d49a;
-	--ko: #ff5f5a;
-	--warn: #e9c46a;
+	--bg: #16110b;
+	--panel: #2b2318;
+	--panel-2: #1c160f; /* recessed: inputs, wells */
+	--chip: #3a2f21;
+	--border: #4d3e2a;
+	--frame: #0c0905;
+	--bevel: #6b5638;
+	--text: #f1e6cc;
+	--muted: #aa9877;
+	--accent: #9bcb3b; /* leaf green: main actions */
+	--accent-2: #6f9a1c;
+	--accent-ink: #1a2604;
+	--gold: #f3c34f; /* the score */
+	--ok: #8fd14f;
+	--ko: #ff6a55;
+	--warn: #f3c34f;
 
-	/* Dofus elements */
-	--el-neutral: #c4bcae;
-	--el-earth: #c9a26b;
-	--el-fire: #ff9147;
-	--el-water: #5cb4ff;
-	--el-air: #6fdc95;
+	/* Dofus elements (on dark) */
+	--el-neutral: #c9bca3;
+	--el-earth: #d6a663;
+	--el-fire: #ff8c4a;
+	--el-water: #6cbcff;
+	--el-air: #86dc70;
 
-	--display: 'Geist Variable', system-ui, sans-serif;
-	--body: 'Geist Variable', system-ui, sans-serif;
-	--cut: 10px;
+	/* Parchment */
+	--parch: #efe2c3;
+	--parch-2: #e2d0a6;
+	--parch-edge: #8b6d42;
+	--ink: #35270f;
+	--ink-muted: #7b6644;
+
+	--display: 'Fredoka Variable', 'Nunito Variable', system-ui, sans-serif;
+	--body: 'Nunito Variable', system-ui, sans-serif;
 	color-scheme: dark;
 }
 
@@ -34,13 +47,15 @@ body {
 	margin: 0;
 	min-height: 100vh;
 	background:
-		radial-gradient(1200px 500px at 85% -10%, rgb(179 157 255 / 0.07), transparent 70%),
-		radial-gradient(900px 400px at -10% 110%, rgb(92 180 255 / 0.05), transparent 70%),
+		radial-gradient(1100px 600px at 50% -200px, rgb(155 203 59 / 0.08), transparent 70%),
+		radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.45)),
+		repeating-linear-gradient(45deg, rgb(255 255 255 / 0.012) 0 2px, transparent 2px 6px),
 		var(--bg);
 	background-attachment: fixed;
 	color: var(--text);
 	font-family: var(--body);
 	font-size: 15px;
+	font-weight: 500;
 	line-height: 1.4;
 	font-variant-numeric: tabular-nums;
 	-webkit-font-smoothing: antialiased;
@@ -59,22 +74,33 @@ button {
 	max-width: 100%;
 	transition:
 		border-color 0.15s,
-		background 0.15s;
+		background 0.15s,
+		filter 0.15s;
+}
+input,
+select {
+	box-shadow: inset 0 2px 3px rgb(0 0 0 / 0.45);
+}
+button {
+	cursor: pointer;
+	background: linear-gradient(#433626, #342a1d);
+	border-color: var(--frame);
+	box-shadow: inset 0 1px 0 rgb(255 240 200 / 0.12);
 }
 input:hover,
-select:hover,
+select:hover {
+	border-color: var(--bevel);
+}
 button:hover {
-	border-color: #3d4352;
+	filter: brightness(1.15);
 }
 input:focus-visible,
 select:focus-visible,
 button:focus-visible,
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 1px;
-}
-button {
-	cursor: pointer;
 }
 button:disabled {
 	opacity: 0.5;
@@ -86,42 +112,52 @@ input[type='radio'] {
 	width: 16px;
 	height: 16px;
 	margin: 0;
+	box-shadow: none;
 }
 
-/* Shared building blocks */
-.panel {
-	background: var(--panel);
-	border: 1px solid var(--border);
-	border-radius: 14px;
+/* A game window: dark frame, light bevel, wooden fill. */
+.panel,
+.window {
+	background: linear-gradient(180deg, #30271b, #261f15);
+	border: 2px solid var(--frame);
+	border-radius: 10px;
+	box-shadow:
+		inset 0 0 0 1px var(--bevel),
+		inset 0 2px 0 1px rgb(255 230 170 / 0.08),
+		0 6px 18px rgb(0 0 0 / 0.5);
 	padding: 16px 18px;
 }
 .muted {
 	color: var(--muted);
-}
-.cut {
-	clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
 }
 .btn-primary {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
 	gap: 8px;
-	background: var(--accent);
+	background: linear-gradient(#b4dd55, var(--accent) 45%, var(--accent-2));
 	color: var(--accent-ink);
-	border: none;
-	border-radius: 0;
-	font-weight: 800;
-	letter-spacing: 0.02em;
-	padding: 10px 22px;
+	border: 1px solid #2d4207;
+	border-radius: 8px;
+	box-shadow:
+		inset 0 1px 0 rgb(255 255 255 / 0.45),
+		inset 0 -2px 0 rgb(0 0 0 / 0.18),
+		0 2px 0 var(--frame);
+	font-family: var(--display);
+	font-weight: 600;
+	font-size: 1rem;
+	letter-spacing: 0.01em;
+	padding: 9px 22px;
 	text-decoration: none;
-	clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+	text-shadow: 0 1px 0 rgb(255 255 255 / 0.3);
 }
 .btn-primary:hover {
-	filter: brightness(1.08);
+	filter: brightness(1.07);
 }
 .btn-ghost {
 	background: transparent;
 	border-color: transparent;
+	box-shadow: none;
 	color: var(--muted);
 }
 .btn-ghost:hover {
@@ -147,7 +183,7 @@ input[type='radio'] {
 }
 .el-key {
 	color: var(--text);
-	font-weight: 700;
+	font-weight: 800;
 }
 .neg,
 .neg[class*='el-'] {
@@ -155,7 +191,29 @@ input[type='radio'] {
 }
 /* Maluses stand out from fire-coloured stats. */
 .neg {
-	background: rgb(255 95 90 / 0.12);
+	background: color-mix(in srgb, var(--ko) 14%, transparent);
 	border-radius: 4px;
 	padding: 0 5px;
+}
+
+/* Parchment: item cards. Element colours get darker inks to stay readable. */
+.parchment {
+	--text: var(--ink);
+	--muted: var(--ink-muted);
+	--ko: #b3261e;
+	--el-neutral: #574c39;
+	--el-earth: #8a5414;
+	--el-fire: #c2410c;
+	--el-water: #1d63a8;
+	--el-air: #2f7d1e;
+	color: var(--ink);
+	background:
+		radial-gradient(120% 80% at 0% 0%, rgb(255 255 255 / 0.35), transparent 60%),
+		linear-gradient(180deg, var(--parch), var(--parch-2));
+	border: 1px solid var(--parch-edge);
+	border-radius: 8px;
+	box-shadow:
+		inset 0 0 0 1px rgb(255 250 235 / 0.5),
+		inset 0 0 18px rgb(139 109 66 / 0.25),
+		0 2px 0 var(--frame);
 }

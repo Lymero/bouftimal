@@ -140,20 +140,32 @@
 </section>
 
 <style>
+	.results {
+		padding-top: 0;
+		overflow: hidden;
+	}
+	/* Title strip, like the settings windows. */
 	.top {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
 		gap: 12px;
 		flex-wrap: wrap;
-		margin-bottom: 12px;
+		margin: 0 -18px 14px;
+		padding: 9px 18px;
+		background: linear-gradient(180deg, #45382a, #342a1e);
+		border-bottom: 1px solid var(--frame);
+		box-shadow:
+			inset 0 1px 0 rgb(255 235 190 / 0.14),
+			0 1px 0 var(--bevel);
 	}
 	h2 {
 		margin: 0;
 		font-family: var(--display);
 		font-weight: 600;
-		font-size: 1.25rem;
-		letter-spacing: -0.01em;
+		font-size: 1.2rem;
+		letter-spacing: 0.02em;
+		text-shadow: 0 1px 0 var(--frame);
 	}
 	.info {
 		font-size: 0.75rem;
@@ -277,6 +289,7 @@
 		gap: 0;
 		border: none;
 		background: transparent;
+		box-shadow: none;
 		color: var(--muted);
 		border-radius: 7px;
 		padding: 5px 12px;
@@ -313,9 +326,9 @@
 		background: transparent;
 	}
 	.help-btn.on {
-		color: var(--bg);
-		background: var(--text);
-		border-color: var(--text);
+		color: var(--accent-ink);
+		background: var(--accent);
+		border-color: var(--frame);
 	}
 	.help {
 		margin: 0 0 8px;

@@ -435,14 +435,16 @@
 	}
 	h1 {
 		margin: 0;
-		font-weight: 700;
-		font-size: 1.3rem;
-		letter-spacing: -0.02em;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1.45rem;
+		letter-spacing: 0.01em;
+		text-shadow: 0 2px 0 var(--frame);
 		line-height: 1.1;
 	}
 	h1 span {
-		color: var(--muted);
-		font-weight: 400;
+		color: var(--accent);
+		font-weight: 500;
 	}
 	header p {
 		margin: 1px 0 0;
@@ -479,27 +481,42 @@
 		gap: 10px;
 		min-width: 0;
 	}
+	/* Each section is a game window with a title strip. */
 	.card {
-		background: var(--panel);
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		padding: 14px 16px 16px;
+		background: linear-gradient(180deg, #30271b, #261f15);
+		border: 2px solid var(--frame);
+		border-radius: 10px;
+		box-shadow:
+			inset 0 0 0 1px var(--bevel),
+			0 6px 18px rgb(0 0 0 / 0.5);
+		padding: 0 16px 16px;
+		overflow: hidden;
 	}
 	legend {
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		width: 100%;
-		padding: 0;
-		margin-bottom: 4px;
+		width: calc(100% + 32px);
+		margin: 0 -16px 6px;
+		padding: 8px 12px 8px 16px;
+		background: linear-gradient(180deg, #45382a, #342a1e);
+		border-bottom: 1px solid var(--frame);
+		box-shadow:
+			inset 0 1px 0 rgb(255 235 190 / 0.14),
+			inset 1px 0 0 var(--bevel),
+			inset -1px 0 0 var(--bevel),
+			0 1px 0 var(--bevel);
 		float: left; /* keeps the legend inside the fieldset's flex flow */
 	}
 	legend + * {
 		clear: both;
 	}
 	.title {
+		font-family: var(--display);
 		font-weight: 600;
-		font-size: 0.98rem;
+		font-size: 1.05rem;
+		letter-spacing: 0.02em;
+		text-shadow: 0 1px 0 var(--frame);
 		flex: 1;
 	}
 
@@ -512,11 +529,13 @@
 		align-items: center;
 		gap: 8px;
 		padding: 10px;
-		background: color-mix(in srgb, var(--panel) 92%, transparent);
-		backdrop-filter: blur(8px);
-		border: 1px solid var(--border);
-		border-radius: 14px;
-		box-shadow: 0 12px 30px rgb(0 0 0 / 0.35);
+		background: linear-gradient(180deg, #3a2f21f0, #2a2218f0);
+		backdrop-filter: blur(6px);
+		border: 2px solid var(--frame);
+		border-radius: 10px;
+		box-shadow:
+			inset 0 0 0 1px var(--bevel),
+			0 10px 26px rgb(0 0 0 / 0.55);
 	}
 	.go {
 		min-width: 180px;
@@ -540,9 +559,9 @@
 		background: transparent;
 	}
 	.help-btn.on {
-		color: var(--bg);
-		background: var(--text);
-		border-color: var(--text);
+		color: var(--accent-ink);
+		background: var(--accent);
+		border-color: var(--frame);
 	}
 	fieldset {
 		min-width: 0;
@@ -779,7 +798,7 @@
 			bottom: 0;
 			margin: 0 -10px;
 			border-radius: 0;
-			border-width: 1px 0 0;
+			border-width: 2px 0 0;
 			padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
 		}
 		.go {

@@ -23,7 +23,8 @@
     "highs": "^1.16.0"
   },
   "devDependencies": {
-    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
     "@sveltejs/adapter-static": "^4.0.1",
     "@sveltejs/kit": "^3.5.1",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
