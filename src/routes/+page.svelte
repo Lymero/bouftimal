@@ -844,7 +844,7 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 10px 12px 10px 18px;
+		padding: 7px 8px 7px 16px;
 		background: color-mix(in srgb, var(--panel) 94%, transparent);
 		backdrop-filter: blur(10px);
 		border: 1px solid var(--border);
@@ -855,14 +855,15 @@
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
-		gap: 7px;
-		height: 42px;
+		gap: 6px;
+		height: 34px;
 		box-sizing: border-box;
-		font-size: 0.92rem;
+		font-size: 0.85rem;
+		border-radius: 8px;
 	}
 	.go {
-		min-width: 160px;
-		padding: 0 22px;
+		min-width: 128px;
+		padding: 0 18px;
 	}
 	.go.stop {
 		background: transparent;
@@ -874,9 +875,8 @@
 		background: color-mix(in srgb, var(--ko) 12%, transparent);
 	}
 	.bar-btn {
-		padding: 0 16px;
+		padding: 0 12px;
 		border: 1px solid var(--line);
-		border-radius: 10px;
 		background: var(--panel-2);
 		color: var(--text);
 		font-family: var(--display);
