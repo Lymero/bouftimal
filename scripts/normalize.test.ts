@@ -256,4 +256,19 @@ describe('other item effects', () => {
 			'Au début du tour, +10 % dommages.'
 		]);
 	});
+
+	it('shows the description for any tooltip effect without text of its own', () => {
+		const infos = new Map([
+			[2800, { description: { fr: '' }, showInTooltip: true }],
+			[981, { description: { fr: 'Lié au personnage' }, showInTooltip: true }]
+		]);
+		const raw = {
+			id: 1, name: { fr: 'X' }, level: 200, typeId: 1,
+			description: { fr: 'Passif : +1 PM au début du tour.' },
+			effects: [{ effectId: 2800, characteristic: 0, category: 0, from: 0, to: 0 }]
+		} as RawItem;
+		expect(otherEffects(raw, infos).map((o) => o.fr)).toEqual(['Passif : +1 PM au début du tour.']);
+		// lore text alone is not an effect
+		expect(otherEffects({ ...raw, effects: [] }, infos)).toEqual([]);
+	});
 });

@@ -87,6 +87,9 @@
 		});
 	});
 
+	/** Still improving near the end of the time budget: more time may find better. */
+	const lateGain = $derived(!!result && result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7);
+
 	const pct = $derived(Math.min(100, (elapsedMs / 1000 / Math.max(1, budgetS)) * 100));
 	const fmtS = (ms: number) => `${Math.floor(ms / 1000)} s`;
 
@@ -134,14 +137,17 @@
 			</div>
 		{/if}
 	{:else}
-		{#if !solving}
+		<!-- All constraints met: the ✓ on each target already says it, so no line for it. -->
+		{#if !solving && (result.status !== 'optimal' || stopped || lateGain)}
 			<div class="statuses">
-				<div class="status" class:ok={result.status === 'optimal'} class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
-					{result.status === 'optimal' ? t.statusOptimal : result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
-				</div>
+				{#if result.status !== 'optimal'}
+					<div class="status" class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
+						{result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
+					</div>
+				{/if}
 				{#if stopped}
 					<div class="status warn">{t.stoppedEarly}</div>
-				{:else if result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7}
+				{:else if lateGain}
 					<div class="status warn">{t.timeLimited}</div>
 				{/if}
 			</div>
@@ -286,10 +292,6 @@
 		font-weight: 800;
 		width: 1em;
 		text-align: center;
-	}
-	.status.ok::before {
-		content: '✓';
-		color: var(--ok);
 	}
 	.status.warn::before {
 		content: '!';

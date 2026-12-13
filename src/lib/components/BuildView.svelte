@@ -167,6 +167,9 @@
 			.filter((g) => g.rows.length);
 	});
 
+	/** "12–14", or one value when the damage is fixed. */
+	const span = (r: { min: number; max: number }) => (fmt(r.min) === fmt(r.max) ? fmt(r.min) : `${fmt(r.min)}–${fmt(r.max)}`);
+
 	function runeText(v: ItemVariant): string | null {
 		if (!v.rune) return null;
 		if (v.rune.rune === 'ebene') return t.ebeneDesc;
@@ -256,14 +259,14 @@
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									<span class="sdetail">
 										{#if fixedCrit === 1 && canCrit(d.spell)}
-											<span title={t.criticalHit}>{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+											<span title={t.criticalHit}>{span(d.result.critical)}</span>
 										{:else}
-											<span title={t.normalHit}>{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
+											<span title={t.normalHit}>{span(d.result.normal)}</span>
 										{/if}
 										{#if fixedCrit !== undefined}
 											<!-- crit mode fixed: one range, no crit chance -->
 										{:else if canCrit(d.spell)}
-											<span title={t.criticalHit} class="crit">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+											<span title={t.criticalHit} class="crit">{span(d.result.critical)}</span>
 											<span title={t.critChance}>{Math.round(d.result.critChance * 100)} % crit.</span>
 										{:else}
 											<span>{t.noCrit}</span>

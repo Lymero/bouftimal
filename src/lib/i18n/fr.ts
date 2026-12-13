@@ -213,7 +213,6 @@ export const fr = {
 	exoFixed: 'Toujours +1 pour cette caractéristique',
 	results: 'Résultats',
 	noResults: 'Réglez vos critères, puis « Optimiser ».',
-	statusOptimal: 'Toutes les contraintes sont respectées.',
 	statusClosest: 'Contraintes impossibles ensemble : stuff le plus proche.',
 	statusInfeasible: 'Aucun stuff possible.',
 	build: 'Stuff',

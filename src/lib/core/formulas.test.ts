@@ -78,6 +78,19 @@ describe('crit modes', () => {
 	});
 });
 
+describe('best element lines', () => {
+	it('count only the element they resolve to once the stats are known', () => {
+		const best = { ...airSpell, normal: [{ element: 'air' as const, min: 10, max: 10, kind: 'damage' as const, pick: 'best' as const }] };
+		const combo = [{ spell: best, casts: 1 }];
+		expect(comboDamageStats(combo, 'ranged')).toEqual(expect.arrayContaining(['strength', 'intelligence', 'chance', 'agility']));
+		const st = comboDamageStats(combo, 'ranged', undefined, { agility: 900, strength: 100 });
+		expect(st).toContain('agility');
+		expect(st).toContain('airDamage');
+		expect(st).not.toContain('strength');
+		expect(st).not.toContain('fireDamage');
+	});
+});
+
 describe('damage formula', () => {
 	const line = { element: 'air' as const, min: 20, max: 24, kind: 'damage' as const };
 

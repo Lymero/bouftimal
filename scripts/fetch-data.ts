@@ -121,8 +121,13 @@ function writeOtherEffectsReport(rawItems: RawItem[], infos: Map<number, EffectI
 			if (g.examples.length < 5) g.examples.push({ item: r.name?.fr, id: r.id, level: r.level, effect: e });
 			groups.set(e.effectId, g);
 		}
+	// Items with a description but no effect shown: lore text, or a passive we fail to detect.
+	const described = rawItems
+		.filter((r) => r.description?.fr?.trim() && !otherEffects(r, infos).length)
+		.map((r) => ({ id: r.id, item: r.name?.fr, level: r.level, description: r.description?.fr, effects: r.effects.filter((e) => !CHARACTERISTIC_TO_STAT[e.characteristic]) }));
 	const out = resolve('data-cache/other-effects.json');
 	mkdirSync(dirname(out), { recursive: true });
+	writeFileSync(resolve('data-cache/described-items.json'), JSON.stringify(described, null, 1));
 	writeFileSync(out, JSON.stringify([...groups.values()].sort((a, b) => b.count - a.count), null, 1));
 	console.log(`   effets hors stats : ${groups.size} types -> ${out}`);
 }
@@ -248,6 +253,7 @@ async function main() {
 		if (others.length) item.others = others;
 		else delete item.others;
 	}
+	console.log(`   ${items.filter((i) => i.others?.length).length} objets avec effets spéciaux affichés`);
 	const spells: SpellData[] = rawSpells
 		.map((s) => normalizeSpell(s, breedOfSpell.get(s.id)!, levelsBySpell.get(s.id) ?? [], sub))
 		.filter((s): s is SpellData => !!s)

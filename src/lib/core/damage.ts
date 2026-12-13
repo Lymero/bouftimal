@@ -195,7 +195,11 @@ export function evalLinear(e: LinearExpr, stats: StatVec): number {
 }
 
 /** Stats that influence a spell's damage. */
-export function damageStats(spell: Spell, range: RangeKind): StatKey[] {
+/**
+ * Stats a spell's damage uses. With `stats` (a finished build), "best/worst element" lines count
+ * only the element they resolve to; without, every element they could pick.
+ */
+export function damageStats(spell: Spell, range: RangeKind, stats?: StatVec): StatKey[] {
 	const set = new Set<StatKey>(['power', 'damage', spell.weapon ? 'weaponDmgPct' : 'spellDmgPct']);
 	if (spell.weapon) set.add('weaponPower');
 	set.add(range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct');
@@ -204,7 +208,8 @@ export function damageStats(spell: Spell, range: RangeKind): StatKey[] {
 			set.add('vitality');
 			continue;
 		}
-		for (const el of l.pick ? (l.alts ?? MAIN_ELEMENTS) : [l.element]) {
+		const els = !l.pick ? [l.element] : stats && l.pick !== 'random' ? [elementOf(l, stats)] : (l.alts ?? MAIN_ELEMENTS);
+		for (const el of els) {
 			set.add(ELEMENT_STAT[el]);
 			if (l.kind !== 'poison') set.add(ELEMENT_DAMAGE[el]);
 		}
@@ -282,8 +287,8 @@ export function comboPreMultiplier(combo: Combo, stats: StatVec): number {
 	return v;
 }
 
-export function comboDamageStats(combo: Combo, range: RangeKind, fixedCrit?: number): StatKey[] {
-	const all = new Set(combo.flatMap(({ spell }) => damageStats(spell, range)));
+export function comboDamageStats(combo: Combo, range: RangeKind, fixedCrit?: number, stats?: StatVec): StatKey[] {
+	const all = new Set(combo.flatMap(({ spell }) => damageStats(spell, range, stats)));
 	// Crit chance fixed by the crit mode: Critique no longer matters, nor crit damage without crits.
 	if (fixedCrit !== undefined) all.delete('crit');
 	if (fixedCrit === 0) all.delete('critDamage');

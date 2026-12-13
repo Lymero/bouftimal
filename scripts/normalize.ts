@@ -199,12 +199,15 @@ export function otherEffects(
 	};
 	for (const e of raw.effects) {
 		if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
-		if (e.effectId === SPECIAL_EFFECT) {
+		// The item's own effect (legendary passives and the like): its text is the item description.
+		// 984 is the usual marker; any other tooltip effect with no text of its own means the same.
+		const info = infos.get(e.effectId);
+		if (e.effectId === SPECIAL_EFFECT || (info?.showInTooltip && !info.description?.fr?.trim())) {
 			if (raw.description?.fr) push({ fr: plain(raw.description.fr), ...(raw.description.en ? { en: plain(raw.description.en) } : {}) });
 			continue;
 		}
 		if (e.category !== WEAPON_HIT && e.category !== SPELL_BONUS && !SHOWN_EFFECTS.has(e.effectId)) continue;
-		const tpl = infos.get(e.effectId)?.description;
+		const tpl = info?.description;
 		if (!tpl?.fr) continue;
 		const render = (lang: 'fr' | 'en') => {
 			let t = tpl[lang] ?? tpl.fr!;
