@@ -25,7 +25,12 @@ function loadData(url: string) {
 	return dataPromise;
 }
 
-const runner = lpWorkerRunner(() => new Worker(new URL('./lp.worker.ts', import.meta.url), { type: 'module' }));
+/**
+ * Local-search models solved at once, one HiGHS worker each: a core is left for the page, and
+ * more than 4 gains little (each worker also holds its own HiGHS heap).
+ */
+const parallel = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+const runner = lpWorkerRunner(() => new Worker(new URL('./lp.worker.ts', import.meta.url), { type: 'module' }), 1000, parallel);
 
 self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
 	const msg = ev.data;
@@ -38,7 +43,8 @@ self.onmessage = async (ev: MessageEvent<WorkerRequest>) => {
 			msg.query,
 			runner,
 			(message) => post({ type: 'progress', id: msg.id, message }),
-			(snapshot) => post({ type: 'snapshot', id: msg.id, result: snapshot })
+			(snapshot) => post({ type: 'snapshot', id: msg.id, result: snapshot }),
+			{ parallel }
 		);
 		post({ type: 'done', id: msg.id, result });
 	} catch (e) {

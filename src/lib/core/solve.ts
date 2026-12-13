@@ -1,13 +1,13 @@
 /**
  * Orchestrates the solves for one query.
  *
- *  1. A fast model WITHOUT set bonuses gives a first build (hard targets; if they are
- *     impossible, the weighted shortfall is minimized first: "closest match").
- *  2. The full model (with set bonuses) is warm-started from the best build so far. Set bonuses
- *     make the integer program much harder, so this solve is bounded by the time limit and
- *     its incumbent is used if the limit is hit.
- *  3. In expected-damage mode this is repeated per crit level (with "Critique >= level"), and
- *     the % damage multipliers are re-linearized around the solution.
+ *  1. A fast model WITHOUT set bonuses or Dracorunes gives a first build (hard targets; if they
+ *     are impossible, the weighted shortfall is minimized first: "closest match").
+ *  2. A local search re-optimizes 2, then 3 slot kinds at a time with everything else fixed:
+ *     small exact models (set bonuses, Dracorunes, one crit level each), several in parallel.
+ *     Exact single swaps then catch what the linearised objective missed.
+ *  3. The full model (with set bonuses), warm-started from that build, gets a short slot per crit
+ *     level; if it improves, step 2 runs again. The search ends once nothing improves.
  *  4. Every build is scored with the exact formula; the best wins. Alternatives come from
  *     no-good cuts.
  */
@@ -43,6 +43,7 @@ export interface SolveResult {
 		pruned: number;
 		solves: number;
 		ms: number;
+		/** The search ran out of its time budget (it ends early once nothing improves). */
 		timeLimited: boolean;
 		/** When the best build last improved (ms since the start). */
 		lastImprovementMs: number;
@@ -54,6 +55,11 @@ export interface SolveResult {
 export interface SolveMsg {
 	key: 'prep' | 'first' | 'closest' | 'optimize' | 'optimizeCrit' | 'local' | 'alternatives' | 'noSpell' | 'noBuildTime' | 'noBuildLocked' | 'noSolution';
 	args?: number[];
+}
+
+export interface SolveOptions {
+	/** How many local-search models may be solved at the same time (one worker each). */
+	parallel?: number;
 }
 
 export type ProgressFn = (msg: SolveMsg) => void;
@@ -196,11 +202,14 @@ export async function solveQuery(
 	query: SolveQuery,
 	runner: LpRunner,
 	onProgress: ProgressFn = () => {},
-	onSnapshot: SnapshotFn = () => {}
+	onSnapshot: SnapshotFn = () => {},
+	opts: SolveOptions = {}
 ): Promise<SolveResult> {
 	const t0 = Date.now();
 	let solves = 0;
 	let timeLimited = false;
+	/** Set once the improvement phases are over: did they stop on the budget? */
+	let outOfTime: boolean | undefined;
 	let lastImprovementMs = 0;
 	onProgress({ key: 'prep' });
 	const prep = prepare(data, query);
@@ -210,7 +219,7 @@ export async function solveQuery(
 		pruned: prep.removedByDominance,
 		solves,
 		ms: Date.now() - t0,
-		timeLimited,
+		timeLimited: outOfTime ?? timeLimited,
 		lastImprovementMs
 	});
 	if (wantsDamage(query) && !prep.combo) {
@@ -254,11 +263,30 @@ export async function solveQuery(
 		builds: [{ variants: b.variants, allocation: b.evaluation.allocation, evaluation: b.evaluation, score: b.score }],
 		info: { ...info(), timeLimited: true }
 	});
-	/** Feasible builds are compared by score; closest-match builds by shortfall first. */
+	/** Weighted shortfall on the targets, as the closest-match model counts it. */
+	const penaltyOf = (x: Evaluated) => {
+		const total = x.evaluation.total;
+		let pen = 0;
+		for (const t of prep.targets) {
+			const v = total[t.stat] ?? 0;
+			const short = t.op === '>=' ? t.value - v : t.op === '<=' ? v - t.value : Math.abs(v - t.value);
+			if (short > 0) pen += (short * 100 * t.weight) / Math.max(1, Math.abs(t.value));
+		}
+		return pen;
+	};
+	/**
+	 * Feasible builds are compared by score; closest-match builds by number of missed targets,
+	 * then by weighted shortfall, then by score.
+	 */
 	const better = (a: Evaluated, b: Evaluated | undefined) => {
 		if (!b) return true;
 		const miss = (x: Evaluated) => x.evaluation.targets.filter((t) => !t.met).length + x.evaluation.unmetConditions.length;
 		if (miss(a) !== miss(b)) return miss(a) < miss(b);
+		if (miss(a) > 0) {
+			const pa = penaltyOf(a);
+			const pb = penaltyOf(b);
+			if (Math.abs(pa - pb) > 1e-6 * Math.max(1, pb)) return pa < pb;
+		}
 		return a.score > b.score + 1e-9;
 	};
 	const offer = (b: Evaluated) => {
@@ -308,35 +336,43 @@ export async function solveQuery(
 				if (!ok(r)) r = r0;
 			}
 		}
-		if (!r || r.status === 'infeasible') r = await run(m, undefined, budget / 3, listenFast(m));
+		let fastSeed: Evaluated | undefined;
+		let fastTried = false;
+		if (!r || r.status === 'infeasible') {
+			// The shortfall model often finds a build that meets the targets in a second where the
+			// hard model finds none in minutes (e.g. "30 % rés. partout"): it starts the hard one.
+			const mf = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
+			const rf = await run(mf, undefined, budget / 6, listenFast(mf));
+			fastTried = true;
+			fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
+			const reached = !!fastSeed && fastSeed.evaluation.targets.every((t) => t.met);
+			r = await run(m, fastSeed ? startFor(fastSeed, m, prepFast) : undefined, reached ? budget / 6 : budget / 3, listenFast(m));
+		}
 		if (ok(r)) {
 			seed = evaluate(extract(r, m, prepFast));
 			offer(seed);
 		} else {
 			onProgress({ key: 'closest' });
-			const mf = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
-			const rf = await run(mf, undefined, budget / 4, listenFast(mf));
-			const fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
+			if (!fastTried) {
+				const mf = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
+				const rf = await run(mf, undefined, budget / 4, listenFast(mf));
+				fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
+			}
 			const mp = buildModel(prep, query, {
 				levels: first,
 				taylor: zeroTaylor,
 				mode: 'minPenalty',
 				setIds: exactSets ? undefined : setsOf(fastSeed)
 			});
-			const rp = await run(mp, fastSeed ? startFor(fastSeed, mp, prep) : undefined, budget / 3, listen(mp));
+			// the local search then reduces the shortfall further, in small models
+			const rp = await run(mp, fastSeed ? startFor(fastSeed, mp, prep) : undefined, budget / 5, listen(mp));
 			seed = ok(rp) ? evaluate(extract(rp, mp, prep)) : fastSeed;
 			if (!seed) {
 				const message: SolveMsg = { key: timeLimited ? 'noBuildTime' : 'noBuildLocked' };
 				return { status: 'infeasible', builds: [], info: info(), message };
 			}
 			// Same penalty as the model, computed exactly (a killed solve has no objective value).
-			const total = seed.evaluation.total;
-			let pen = 0;
-			for (const t of prep.targets) {
-				const v = total[t.stat] ?? 0;
-				const short = t.op === '>=' ? t.value - v : t.op === '<=' ? v - t.value : Math.abs(v - t.value);
-				if (short > 0) pen += (short * 100 * t.weight) / Math.max(1, Math.abs(t.value));
-			}
+			const pen = penaltyOf(seed);
 			if (pen > 1e-6) {
 				mode = 'penaltyCapped';
 				penaltyCap = pen * (1 + 1e-6) + 1e-6;
@@ -345,115 +381,128 @@ export async function solveQuery(
 		}
 	}
 
-	// Phase 2: full model per crit level, warm-started, with multiplier refinement.
-	let best: { build: Evaluated; opts: ModelOptions; model: BuiltModel } | undefined;
-	const consider = (b: Evaluated, opts: ModelOptions, model: BuiltModel) => {
-		if (!best || b.score > best.build.score + 1e-9) best = { build: b, opts, model };
+	// Phase 2: local search, then the full model.
+	//
+	// Measured on large queries (2 000 candidates with Dracorunes and all set bonuses), the full
+	// model rarely improves on the first build within its time, while the local search (small
+	// models, a few slot kinds free and the rest fixed) finds every gain in seconds. So the local
+	// search runs first; the full models then start from its result and only get the time the
+	// local search did not need. The search ends early once neither finds anything better.
+	type Best = { build: Evaluated; opts: ModelOptions; model?: BuiltModel };
+	let best: Best | undefined;
+	const taylorOf = (b: Evaluated): TaylorPoint => {
+		if (!combo || !hasMultipliers) return zeroTaylor;
+		const tot = b.evaluation.total;
+		return {
+			E0: comboPreMultiplier(combo, tot),
+			m1: tot.spellDmgPct ?? 0,
+			m2: (query.range === 'melee' ? tot.meleeDmgPct : tot.rangedDmgPct) ?? 0
+		};
 	};
-	let incumbent: Evaluated | undefined = seed;
-	/** Time kept for the local search (phase 2b) and the alternatives (phase 3). */
-	const tailShare = (exactSets ? 0.25 : 0.45) + (query.alternatives > 0 ? 0.15 : 0);
-	const tStart2 = Date.now();
-	const phase2Budget = (budget - (tStart2 - t0) / 1000) * (1 - tailShare);
-	const lnsReserve = () => Math.max(0, remaining() - Math.max(0, phase2Budget - (Date.now() - tStart2) / 1000));
-	for (const [li, level] of prep.levels.entries()) {
-		let taylor = zeroTaylor;
-		let lastSig = '';
-		const iters = hasMultipliers ? 2 : 1;
-		for (let it = 0; it < iters; it++) {
-			onProgress(
-				prep.levels.length > 1 ? { key: 'optimizeCrit', args: [level.critMin, li + 1, prep.levels.length] } : { key: 'optimize' }
-			);
-			const share = Math.max(0.5, remaining() - lnsReserve()) / Math.max(1, (prep.levels.length - li) * iters - it);
-			// Exact: all set bonuses in one model. Large instances: first without set bonuses (fast,
-			// honours the time limit), then with the bonuses of the sets that build and the
-			// incumbent actually use.
-			const steps: Array<ReadonlySet<number> | undefined> = exactSets ? [undefined] : [new Set<number>(), undefined];
-			let picked: Evaluated | undefined;
-			for (const [si, step] of steps.entries()) {
-				const setIds = exactSets ? undefined : (step ?? setsOf(picked, incumbent));
-				const opts: ModelOptions = { levels: [level], taylor, mode, penaltyCap, setIds };
-				const m = buildModel(prep, query, opts);
-				const cap = steps.length === 1 ? share : share * (si === 0 ? 0.6 : 0.4);
-				const r = await run(m, incumbent ? startFor(incumbent, m, prep) : undefined, cap, listen(m));
-				if (!ok(r)) continue;
-				const b = evaluate(extract(r, m, prep));
-				offer(b);
-				consider(b, opts, m);
-				if (!picked || b.score > picked.score + 1e-9) picked = b;
-				incumbent = best?.build ?? b;
-			}
-			if (!picked) break; // e.g. crit level unreachable together with the targets
-			const sig = signature(picked);
-			if (!combo || sig === lastSig) break;
-			lastSig = sig;
-			const tot = picked.evaluation.total;
-			taylor = {
-				E0: comboPreMultiplier(combo, tot),
-				m1: tot.spellDmgPct ?? 0,
-				m2: (query.range === 'melee' ? tot.meleeDmgPct : tot.rangedDmgPct) ?? 0
-			};
-		}
-	}
-	// Phase 2b: local search. Re-optimize a few slot kinds at a time, everything else kept to the
-	// best build's items (with all their variants): small models that HiGHS solves exactly, set
-	// bonuses included, which fixes what the time-limited big models missed.
+	/** The crit level a build reaches (the highest "Critique >= level" it meets). */
+	const levelOf = (b: Evaluated): CritLevel => {
+		const crit = b.evaluation.total.crit ?? 0;
+		let l = prep.levels[0];
+		for (const x of prep.levels) if ((x.critMin ?? 0) <= crit) l = x;
+		return l;
+	};
+	/** Single-level options for the full models (and the alternatives) around a build. */
+	const fullOpts = (b: Evaluated): ModelOptions => ({ levels: [levelOf(b)], taylor: taylorOf(b), mode, penaltyCap });
+	const take = (b: Evaluated, opts: ModelOptions, model?: BuiltModel) => {
+		if (b.evaluation.unmetConditions.length) return false;
+		if (best && !better(b, best.build)) return false;
+		best = { build: b, opts, model };
+		return true;
+	};
+	/** Time kept for the alternatives (phase 3). */
 	const altReserve = () => (query.alternatives > 0 ? budget * 0.15 : 0);
-	if (!best && seed) {
-		// The big models found nothing in time (they can stall on large instances): start the
-		// local search from the first build, whose small models do add Dracorunes and set bonuses.
-		const opts: ModelOptions = { levels: first, taylor: zeroTaylor, mode, penaltyCap };
-		best = { build: seed, opts, model: buildModel(prep, query, opts) };
-	}
-	if (best && remaining() - altReserve() > 1) {
+	const left = () => remaining() - altReserve();
+	const parallel = Math.max(1, Math.floor(opts.parallel ?? 1));
+
+	/**
+	 * Re-optimizes a few slot kinds at a time, everything else kept to the best build's items
+	 * (with all their variants): small models that HiGHS solves exactly, set bonuses included,
+	 * around the best build's % multipliers, once per crit level next to the best build's (a
+	 * model that picks the level itself is many times slower). Pairs of slot kinds until none
+	 * improves, then triples (which include every pair) until none improves. (Quadruples were
+	 * tried: slower, and they found nothing more in the benchmarks.)
+	 *
+	 * Up to `parallel` models are solved at once. Each starts from the best build when it is
+	 * sent; one that finishes after the best changed is still taken if it is better.
+	 */
+	const localSearch = async (lnsMode: ModelOptions['mode'] = mode) => {
+		if (!best) return false;
 		onProgress({ key: 'local' });
-		const pairs: SlotKind[][] = [];
-		for (let a = 0; a < SLOT_KINDS.length; a++)
-			for (let b = a + 1; b < SLOT_KINDS.length; b++) pairs.push([SLOT_KINDS[a], SLOT_KINDS[b]]);
+		let improvedAny = false;
 		let rnd = 12345;
 		const next = () => (rnd = (rnd * 1103515245 + 12345) % 2147483648) / 2147483648;
-		for (let i = pairs.length - 1; i > 0; i--) {
-			const j = Math.floor(next() * (i + 1));
-			[pairs[i], pairs[j]] = [pairs[j], pairs[i]];
-		}
-		let sinceImprove = 0;
-		for (let k = 0; sinceImprove < pairs.length && remaining() - altReserve() > 1; k++) {
-			const free = new Set(pairs[k % pairs.length]);
-			const cur = (best as { build: Evaluated }).build;
+		const groups = (size: number) => {
+			const out: SlotKind[][] = [];
+			const rec = (from: number, cur: SlotKind[]) => {
+				if (cur.length === size) return void out.push([...cur]);
+				for (let i = from; i < SLOT_KINDS.length; i++) rec(i + 1, [...cur, SLOT_KINDS[i]]);
+			};
+			rec(0, []);
+			for (let i = out.length - 1; i > 0; i--) {
+				const j = Math.floor(next() * (i + 1));
+				[out[i], out[j]] = [out[j], out[i]];
+			}
+			return out;
+		};
+		const meetsTargets = () => (best as Best).build.evaluation.targets.every((t) => t.met);
+		const offsets = prep.levels.length > 1 && lnsMode !== 'minPenalty' ? [0, 1, -1] : [0];
+		const solveOne = async (free: ReadonlySet<SlotKind>, offset: number) => {
+			const cur = (best as Best).build;
+			const level = prep.levels[prep.levels.indexOf(levelOf(cur)) + offset];
+			if (!level) return false;
 			const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
 			const sub: Prepared = {
 				...prep,
 				candidates: prep.candidates.filter((c) => free.has(c.variant.item.slot) || keep.has(c.variant.item.id))
 			};
-			const opts: ModelOptions = { ...(best as { opts: ModelOptions }).opts, setIds: undefined, cuts: undefined };
-			const m = buildModel(sub, query, opts);
-			const r = await run(m, startFor(cur, m, sub), Math.min(3, remaining() - altReserve()));
-			sinceImprove++;
-			if (!ok(r)) continue;
+			const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap };
+			const m = buildModel(sub, query, o);
+			const r = await run(m, startFor(cur, m, sub), Math.min(3, left()));
+			if (!ok(r)) return false;
 			const b = evaluate(extract(r, m, sub));
 			offer(b);
-			if (b.evaluation.unmetConditions.length === 0 && better(b, cur)) {
-				best = { build: b, opts: { ...opts }, model: buildModel(prep, query, opts) };
-				sinceImprove = 0;
-			}
+			return take(b, o);
+		};
+		for (const size of [2, 3]) {
+			const jobs = groups(size).flatMap((g) => offsets.map((o) => [new Set(g), o] as const));
+			let since = 0;
+			let k = 0;
+			const worker = async () => {
+				while (since < jobs.length && left() > 1 && !(lnsMode === 'minPenalty' && meetsTargets())) {
+					const [g, o] = jobs[k++ % jobs.length];
+					if (await solveOne(g, o)) {
+						since = 0;
+						improvedAny = true;
+					} else since++;
+				}
+			};
+			await Promise.all(Array.from({ length: parallel }, worker));
+			if (left() <= 1) break;
 		}
-	}
-	if (seed && (!best || seed.score > best.build.score + 1e-9)) {
-		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
-		const opts: ModelOptions = { levels: first, taylor: zeroTaylor, mode, penaltyCap };
-		best = { build: seed, opts, model: buildModel(prep, query, opts) };
-	}
-	// Phase 2c: exact single swaps. The models above rank items with a linearised objective, so a
-	// swap they did not take can still be better once set bonuses, multipliers and floors are
-	// counted exactly. Take the best such swap until none is left: the result then never shows a
-	// better item in its "À la place" list.
-	if (best) {
-		const ctx: SwapContext = { data, query, sets: prep.sets, combo: prep.combo };
-		const locked = new Set(query.lockedItems);
-		const byKey = new Map(prep.candidates.map((c, i) => [c.variant.key, i]));
+		return improvedAny;
+	};
+
+
+	/**
+	 * Exact single swaps. The models rank items with a linearised objective, so a swap they did
+	 * not take can still be better once set bonuses, multipliers and floors are counted exactly.
+	 * Takes the best such swap until none is left: the result then never shows a better item in
+	 * its "À la place" list.
+	 */
+	const ctx: SwapContext = { data, query, sets: prep.sets, combo: prep.combo };
+	const locked = new Set(query.lockedItems);
+	const byKey = new Map(prep.candidates.map((c, i) => [c.variant.key, i]));
+	const polish = () => {
+		if (!best) return false;
+		let improved = false;
 		const polishEnd = Date.now() + 3000; // cheap (a few ms per round), but bounded
 		for (let round = 0; round < 30 && Date.now() < polishEnd; round++) {
-			const cur = (best as { build: Evaluated }).build;
+			const cur = (best as Best).build;
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;
 			for (const v of cur.variants) {
@@ -471,11 +520,85 @@ export async function solveQuery(
 			}
 			if (!pick) break;
 			offer(pick);
-			best = { ...(best as { build: Evaluated; opts: ModelOptions; model: BuiltModel }), build: pick };
+			best = { build: pick, opts: fullOpts(pick) };
+			improved = true;
 		}
+		return improved;
+	};
+	/** Local search and exact swaps, until neither finds anything better. */
+	const settle = async () => {
+		const misses = () => !!best && best.build.evaluation.targets.some((t) => !t.met);
+		if (misses()) {
+			// Closest match: first reduce the shortfall (the targets may well be reachable, the
+			// first model just did not find how in its time), then maximize under that shortfall.
+			await localSearch('minPenalty');
+			const pen = best ? penaltyOf((best as Best).build) : 0;
+			if (misses() && pen > 1e-6) {
+				mode = 'penaltyCapped';
+				penaltyCap = pen * (1 + 1e-6) + 1e-6;
+			} else {
+				mode = 'hard';
+				penaltyCap = undefined;
+			}
+			if (best) best = { ...best, opts: fullOpts(best.build), model: undefined };
+		}
+		for (let i = 0; i < 10 && left() > 1; i++) {
+			await localSearch();
+			if (!polish()) break;
+		}
+	};
+
+	if (seed) take(seed, fullOpts(seed));
+	await settle();
+
+	// Full models per crit level, warm-started from the best build. Exact when small enough
+	// (all set bonuses at once); otherwise first without set bonuses, then with the bonuses of
+	// the sets that build and the incumbent use. In the benchmarks (scripts/bench.ts) they never
+	// improved on a settled local search, so they get half the time spent so far (at least 5 s),
+	// not the whole budget: the search ends early instead. If one does improve, the local search
+	// runs again from it.
+	const fullEnd = Date.now() + 1000 * Math.max(5, (Date.now() - t0) / 2000);
+	const fullLeft = () => Math.min(left(), (fullEnd - Date.now()) / 1000);
+	for (let pass = 0; pass < 3 && best && fullLeft() > 1; pass++) {
+		let improved = false;
+		let allProven = true;
+		const levels = prep.levels;
+		for (const [li, level] of levels.entries()) {
+			if (fullLeft() <= 1) {
+				allProven = false;
+				break;
+			}
+			onProgress(levels.length > 1 ? { key: 'optimizeCrit', args: [level.critMin, li + 1, levels.length] } : { key: 'optimize' });
+			const share = Math.max(0.5, fullLeft()) / (levels.length - li);
+			const steps: Array<ReadonlySet<number> | undefined> = exactSets ? [undefined] : [new Set<number>(), undefined];
+			let picked: Evaluated | undefined;
+			for (const [si, step] of steps.entries()) {
+				const inc = (best as Best).build;
+				const setIds = exactSets ? undefined : (step ?? setsOf(picked, inc));
+				const o: ModelOptions = { levels: [level], taylor: taylorOf(inc), mode, penaltyCap, setIds };
+				const m = buildModel(prep, query, o);
+				const cap = steps.length === 1 ? share : share * (si === 0 ? 0.6 : 0.4);
+				const r = await run(m, startFor(inc, m, prep), cap, listen(m));
+				if (r.status !== 'optimal' || !exactSets) allProven = false;
+				if (!ok(r)) continue;
+				const b = evaluate(extract(r, m, prep));
+				offer(b);
+				if (take(b, o, m)) improved = true;
+				if (!picked || b.score > picked.score + 1e-9) picked = b;
+			}
+		}
+		if (!improved || allProven) break;
+		await settle();
+	}
+	outOfTime = left() <= 1.5;
+	if (seed && (!best || seed.score > best.build.score + 1e-9)) {
+		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
+		best = { build: seed, opts: fullOpts(seed) };
+		polish();
 	}
 	if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
-	const winner = best as { build: Evaluated; opts: ModelOptions; model: BuiltModel };
+	const won = best as Best;
+	const winner = { ...won, model: won.model ?? buildModel(prep, query, won.opts) };
 
 	// Phase 3: alternatives (no-good cuts on the winning model).
 	const builds: Evaluated[] = [winner.build];
