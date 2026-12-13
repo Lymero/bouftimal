@@ -101,6 +101,7 @@
 	}
 	.chip {
 		background: var(--chip);
+		border: 1px solid var(--border);
 		border-radius: 999px;
 		padding: 2px 4px 2px 10px;
 		font-size: 0.85rem;
@@ -130,7 +131,7 @@
 		background: var(--panel);
 		border: 1px solid var(--border);
 		border-radius: 8px;
-		box-shadow: 0 6px 20px rgb(0 0 0 / 0.25);
+		box-shadow: 0 12px 32px rgb(0 0 0 / 0.5);
 		max-height: 320px;
 		overflow: auto;
 	}

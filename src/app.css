@@ -1,0 +1,161 @@
+/* Dracorune Solver: dark "forge" theme. Warm ink, ember accent, element colours for stats. */
+:root {
+	--bg: #0e0f13;
+	--panel: #16181e;
+	--panel-2: #1d2028;
+	--chip: #23262f;
+	--border: #2b2f3a;
+	--text: #eee8dc;
+	--muted: #9b9586;
+	--accent: #f5a524;
+	--accent-ink: #1c1200;
+	--ok: #45d49a;
+	--ko: #ff5f5a;
+	--warn: #f5a524;
+
+	/* Dofus elements */
+	--el-neutral: #c4bcae;
+	--el-earth: #c9a26b;
+	--el-fire: #ff9147;
+	--el-water: #5cb4ff;
+	--el-air: #6fdc95;
+
+	--display: 'Fraunces Variable', Georgia, serif;
+	--body: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+	--cut: 10px;
+	color-scheme: dark;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100vh;
+	background:
+		radial-gradient(1200px 500px at 85% -10%, rgb(245 165 36 / 0.09), transparent 70%),
+		radial-gradient(900px 400px at -10% 110%, rgb(92 180 255 / 0.05), transparent 70%),
+		var(--bg);
+	background-attachment: fixed;
+	color: var(--text);
+	font-family: var(--body);
+	font-size: 15px;
+	line-height: 1.4;
+	font-variant-numeric: tabular-nums;
+	-webkit-font-smoothing: antialiased;
+}
+
+input,
+select,
+button {
+	font: inherit;
+	color: inherit;
+	background: var(--panel-2);
+	border: 1px solid var(--border);
+	border-radius: 6px;
+	padding: 6px 9px;
+	min-width: 0;
+	max-width: 100%;
+	transition:
+		border-color 0.15s,
+		background 0.15s;
+}
+input:hover,
+select:hover,
+button:hover {
+	border-color: #3d4352;
+}
+input:focus-visible,
+select:focus-visible,
+button:focus-visible,
+a:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+button {
+	cursor: pointer;
+}
+button:disabled {
+	opacity: 0.5;
+	cursor: default;
+}
+input[type='checkbox'],
+input[type='radio'] {
+	accent-color: var(--accent);
+	width: 16px;
+	height: 16px;
+	margin: 0;
+}
+
+/* Shared building blocks */
+.panel {
+	background: var(--panel);
+	border: 1px solid var(--border);
+	border-radius: 14px;
+	padding: 16px 18px;
+}
+.muted {
+	color: var(--muted);
+}
+.cut {
+	clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.btn-primary {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 8px;
+	background: var(--accent);
+	color: var(--accent-ink);
+	border: none;
+	border-radius: 0;
+	font-weight: 800;
+	letter-spacing: 0.02em;
+	padding: 10px 22px;
+	text-decoration: none;
+	clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+}
+.btn-primary:hover {
+	filter: brightness(1.08);
+}
+.btn-ghost {
+	background: transparent;
+	border-color: transparent;
+	color: var(--muted);
+}
+.btn-ghost:hover {
+	color: var(--text);
+	background: var(--panel-2);
+}
+
+/* Element colours, used on stat names everywhere. */
+.el-neutral {
+	color: var(--el-neutral);
+}
+.el-earth {
+	color: var(--el-earth);
+}
+.el-fire {
+	color: var(--el-fire);
+}
+.el-water {
+	color: var(--el-water);
+}
+.el-air {
+	color: var(--el-air);
+}
+.el-key {
+	color: var(--text);
+	font-weight: 700;
+}
+.neg,
+.neg[class*='el-'] {
+	color: var(--ko);
+}
+/* Maluses stand out from fire-coloured stats. */
+.neg {
+	background: rgb(255 95 90 / 0.12);
+	border-radius: 4px;
+	padding: 0 5px;
+}

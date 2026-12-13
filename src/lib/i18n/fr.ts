@@ -90,7 +90,7 @@ export const elementLabels = {
 
 export const fr = {
 	appTitle: 'Dracorune Solver',
-	appSubtitle: 'Optimiseur de stuff Dofus, Dracorunes comprises',
+	appSubtitle: 'Le meilleur stuff Dofus, Dracorunes comprises',
 	loadingData: 'Chargement des données…',
 	dataMissing:
 		'Données introuvables. Lancez « npm run fetch-data » pour télécharger les objets depuis DofusDB.',
@@ -109,10 +109,10 @@ export const fr = {
 	importanceHelp: 'Importance de la contrainte quand toutes ne peuvent pas être atteintes (1 par défaut).',
 	colStat: 'Caractéristique',
 	colValue: 'Valeur',
-	noObjective: 'Pas de sort ni de poids : le solveur cherche juste un stuff qui respecte les contraintes.',
-	liveBest: 'Meilleur stuff trouvé jusqu’ici (mis à jour en direct).',
-	stopKeep: 'Arrêter et garder ce stuff',
-	stoppedEarly: 'Recherche arrêtée : voici le meilleur stuff trouvé jusque-là.',
+	noObjective: 'Sans sort ni poids, le solveur cherche juste un stuff qui respecte les contraintes.',
+	liveBest: 'Meilleur stuff jusqu’ici',
+	stopKeep: 'Garder ce stuff',
+	stoppedEarly: 'Recherche arrêtée : meilleur stuff trouvé jusque-là.',
 	objective: 'Objectif',
 	spell: 'Sort à maximiser',
 	spellCombo: 'Sorts à maximiser',
@@ -152,7 +152,7 @@ export const fr = {
 	timeLimit: 'Temps max (s)',
 	lockedItems: 'Objets imposés',
 	excludedItems: 'Objets exclus',
-	exos: 'Exos et overs disponibles',
+	exos: 'Exos et overs',
 	exosHelp:
 		'Les exos/overs que vous pouvez faire : le solveur choisit sur quel objet poser chacun (un par objet ; PA, PM, PO et invocations seulement sur un objet qui n’a pas déjà cette ligne ; jamais sur Dofus, familiers, montures ni boucliers). Utilisés seulement s’ils servent une contrainte ou l’objectif.',
 	addExo: 'Ajouter un exo / over',
@@ -166,9 +166,9 @@ export const fr = {
 	copied: 'Lien copié !',
 	reset: 'Réinitialiser',
 	results: 'Résultats',
-	noResults: 'Réglez vos contraintes puis cliquez sur « Optimiser ».',
+	noResults: 'Réglez vos critères, puis « Optimiser ».',
 	statusOptimal: 'Toutes les contraintes sont respectées.',
-	statusClosest: 'Contraintes impossibles à atteindre ensemble : voici le stuff le plus proche.',
+	statusClosest: 'Contraintes impossibles ensemble : stuff le plus proche.',
 	statusInfeasible: 'Aucun stuff possible.',
 	build: 'Stuff',
 	score: 'Score',
@@ -187,7 +187,7 @@ export const fr = {
 	excess: 'en trop',
 	info: (c: number, v: number, s: number, ms: number) =>
 		`${c} variantes retenues sur ${v} · ${s} calculs · ${(ms / 1000).toFixed(1)} s`,
-	timeLimited: 'Temps max atteint : voici le meilleur stuff trouvé, il n’est peut-être pas optimal. Augmentez le temps max pour chercher plus longtemps.',
+	timeLimited: 'Temps max atteint : peut-être pas optimal (augmentez le temps max).',
 	lock: 'Imposer',
 	exclude: 'Exclure',
 	runeFromTo: (rune: string, from: string, to: string) => `${rune} : ${from} → ${to}`,

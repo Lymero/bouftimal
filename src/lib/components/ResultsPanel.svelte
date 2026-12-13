@@ -4,6 +4,7 @@
 	import type { RollMode } from '#lib/core/types.ts';
 	import { statLabels, t } from '#lib/i18n/index.ts';
 	import BuildView from './BuildView.svelte';
+	import RuneMark from './RuneMark.svelte';
 
 	let {
 		result,
@@ -38,6 +39,7 @@
 
 	let active = $state(0);
 	let exported = $state(false);
+	let showHelp = $state(false);
 	const missing = $derived(result?.builds[active] ? dofusbookMissing(result.builds[active], rollMode) : []);
 	let panel: HTMLElement | undefined = $state();
 
@@ -63,7 +65,13 @@
 </script>
 
 <section class="panel results" bind:this={panel} aria-busy={solving}>
-	<h2>{t.results}</h2>
+	<div class="top">
+		<h2>{t.results}</h2>
+		{#if result && !solving}
+			<small class="muted info">{t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms)}</small>
+		{/if}
+	</div>
+
 	{#if solving}
 		<div class="progress" role="status">
 			<div class="bar" style:width="{pct}%"></div>
@@ -74,7 +82,7 @@
 		</div>
 		{#if result}
 			<div class="live">
-				<span class="muted">{t.liveBest}</span>
+				<span class="muted"><span class="pulse"></span>{t.liveBest}</span>
 				<button type="button" onclick={onStop}>{t.stopKeep}</button>
 			</div>
 		{/if}
@@ -83,25 +91,31 @@
 	{#if error}
 		<div class="status bad">{error}</div>
 	{:else if !result}
-		{#if !solving}<p class="muted">{t.noResults}</p>{/if}
+		{#if !solving}
+			<div class="empty">
+				<RuneMark size={56} />
+				<p>{t.noResults}</p>
+			</div>
+		{/if}
 	{:else}
 		{#if !solving}
-			<div class="status" class:ok={result.status === 'optimal'} class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
-				{result.status === 'optimal' ? t.statusOptimal : result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
+			<div class="statuses">
+				<div class="status" class:ok={result.status === 'optimal'} class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
+					{result.status === 'optimal' ? t.statusOptimal : result.status === 'closest' ? t.statusClosest : (result.message ?? t.statusInfeasible)}
+				</div>
+				{#if stopped}
+					<div class="status warn">{t.stoppedEarly}</div>
+				{:else if result.info.timeLimited}
+					<div class="status warn">{t.timeLimited}</div>
+				{/if}
 			</div>
-			{#if stopped}
-				<div class="status warn">{t.stoppedEarly}</div>
-			{:else if result.info.timeLimited}
-				<div class="status warn">{t.timeLimited}</div>
-			{/if}
-			<small class="muted">{t.info(result.info.candidates, result.info.variants, result.info.solves, result.info.ms)}</small>
 		{/if}
 		{#if result.builds.length > 1}
 			<div class="tabs" role="tablist">
 				{#each result.builds as b, i (i)}
 					<button type="button" role="tab" aria-selected={i === active} class:active={i === active} onclick={() => (active = i)}>
-						{t.build} {i + 1}
-						<small>{Math.round(b.score).toLocaleString('fr-FR')}</small>
+						<span>{t.build} {i + 1}</span>
+						<strong>{Math.round(b.score).toLocaleString('fr-FR')}</strong>
 					</button>
 				{/each}
 			</div>
@@ -109,15 +123,14 @@
 		{#if result.builds[active]}
 			{#if !solving}
 				<div class="export">
-					<a class="button primary" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
-						>{t.openDofusbook}</a
+					<a class="btn-primary" href={dofusbookUrl(result.builds[active], level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
+						>{t.openDofusbook} ↗</a
 					>
 					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
-					<small class="muted"
-						>{t.exportHelp}{#if missing.length}
-							{' '}{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}{/if}</small
-					>
+					<button type="button" class="help-btn" class:on={showHelp} aria-expanded={showHelp} aria-label="Aide" onclick={() => (showHelp = !showHelp)}>?</button>
 				</div>
+				{#if showHelp}<p class="help">{t.exportHelp}</p>{/if}
+				{#if missing.length}<p class="help warn-text">{t.exportMissing(missing.map((k) => statLabels[k]).join(', '))}</p>{/if}
 			{/if}
 			<div class:dim={solving}>
 				<BuildView build={result.builds[active]} />
@@ -127,31 +140,48 @@
 </section>
 
 <style>
-	.results h2 {
-		margin-top: 0;
+	.top {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		gap: 12px;
+		flex-wrap: wrap;
+		margin-bottom: 12px;
+	}
+	h2 {
+		margin: 0;
+		font-family: var(--display);
+		font-weight: 650;
+		font-size: 1.35rem;
+	}
+	.info {
+		font-size: 0.75rem;
 	}
 	/* Two columns: results stay in view while scrolling the long form. */
 	@media (min-width: 901px) {
 		.results {
 			position: sticky;
-			top: 8px;
-			max-height: calc(100vh - 16px);
+			top: 10px;
+			max-height: calc(100vh - 20px);
 			overflow-y: auto;
-			box-sizing: border-box;
+			scrollbar-width: thin;
+			scrollbar-color: var(--border) transparent;
 		}
 	}
 	.progress {
 		position: relative;
 		overflow: hidden;
 		border-radius: 8px;
-		background: var(--chip);
+		background: var(--panel-2);
 		border: 1px solid var(--border);
-		margin-bottom: 8px;
+		margin-bottom: 10px;
 	}
 	.bar {
 		position: absolute;
-		inset: 0 auto 0 0;
-		background: color-mix(in srgb, var(--accent) 22%, transparent);
+		inset: auto auto 0 0;
+		height: 3px;
+		background: var(--accent);
+		box-shadow: 0 0 12px var(--accent);
 		transition: width 0.4s linear;
 	}
 	.progress-text {
@@ -159,68 +189,156 @@
 		display: flex;
 		justify-content: space-between;
 		gap: 12px;
-		padding: 8px 12px;
+		padding: 10px 12px 12px;
 	}
 	.live {
 		display: flex;
 		justify-content: space-between;
 		align-items: center;
 		gap: 12px;
-		margin-bottom: 10px;
-		font-size: 0.9rem;
+		margin-bottom: 14px;
+		font-size: 0.88rem;
+	}
+	.pulse {
+		display: inline-block;
+		width: 8px;
+		height: 8px;
+		border-radius: 50%;
+		background: var(--accent);
+		margin-right: 8px;
+		animation: pulse 1.2s ease-in-out infinite;
+	}
+	@keyframes pulse {
+		50% {
+			opacity: 0.25;
+		}
 	}
 	.dim {
-		opacity: 0.85;
+		opacity: 0.8;
 	}
-	.status {
-		padding: 8px 12px;
-		border-radius: 8px;
-		margin-bottom: 6px;
-	}
-	.status.ok {
-		background: color-mix(in srgb, var(--ok) 18%, transparent);
-	}
-	.status.warn {
-		background: color-mix(in srgb, var(--accent) 18%, transparent);
-	}
-	.status.bad {
-		background: color-mix(in srgb, var(--ko) 18%, transparent);
-	}
-	.tabs {
-		display: flex;
-		gap: 6px;
-		margin: 10px 0 14px;
-		flex-wrap: wrap;
-	}
-	.tabs button {
+	.empty {
 		display: flex;
 		flex-direction: column;
 		align-items: center;
+		gap: 10px;
+		padding: 48px 16px;
+		color: var(--muted);
+		text-align: center;
+	}
+	.empty :global(svg) {
+		opacity: 0.35;
+		filter: grayscale(0.4);
+	}
+	.empty p {
+		margin: 0;
+	}
+	.statuses {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin-bottom: 12px;
+	}
+	.status {
+		display: flex;
+		align-items: baseline;
+		gap: 8px;
+		padding: 7px 12px;
+		border-radius: 6px;
+		font-size: 0.9rem;
+		border-left: 3px solid currentColor;
+		background: var(--panel-2);
+	}
+	.status::before {
+		font-weight: 800;
+	}
+	.status.ok {
+		color: var(--ok);
+	}
+	.status.ok::before {
+		content: '✓';
+	}
+	.status.warn {
+		color: var(--warn);
+	}
+	.status.warn::before {
+		content: '!';
+	}
+	.status.bad {
+		color: var(--ko);
+	}
+	.status.bad::before {
+		content: '✗';
+	}
+	.tabs {
+		display: flex;
+		gap: 4px;
+		margin: 4px 0 14px;
+		padding: 3px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		overflow-x: auto;
+	}
+	.tabs button {
+		flex: 1;
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: 0;
+		border: none;
+		background: transparent;
+		color: var(--muted);
+		border-radius: 7px;
+		padding: 5px 12px;
+		font-size: 0.78rem;
+		min-width: 80px;
+	}
+	.tabs strong {
+		font-family: var(--display);
+		font-size: 1.05rem;
+		font-weight: 650;
 	}
 	.tabs button.active {
-		border-color: var(--accent);
+		background: var(--chip);
+		color: var(--text);
+		box-shadow: inset 0 -2px 0 var(--accent);
+	}
+	.tabs button.active strong {
 		color: var(--accent);
 	}
 	.export {
 		display: flex;
-		gap: 0.75rem;
+		gap: 8px;
 		align-items: center;
 		flex-wrap: wrap;
-		margin: 0.5rem 0 0.75rem;
+		margin: 0 0 8px;
 	}
-	.button.primary {
-		display: inline-block;
-		background: var(--accent);
-		color: #1b1300;
-		border-radius: 6px;
+	.export .btn-primary {
+		padding: 8px 18px;
+	}
+	.help-btn {
+		width: 28px;
+		height: 28px;
+		padding: 0;
+		border-radius: 50%;
+		font-size: 0.8rem;
 		font-weight: 700;
-		padding: 6px 14px;
-		text-decoration: none;
-	}
-	.button.primary:hover {
-		filter: brightness(1.1);
-	}
-	.muted {
 		color: var(--muted);
+		background: transparent;
+	}
+	.help-btn.on {
+		color: var(--accent-ink);
+		background: var(--accent);
+		border-color: var(--accent);
+	}
+	.help {
+		margin: 0 0 8px;
+		font-size: 0.82rem;
+		color: var(--muted);
+		border-left: 2px solid var(--accent);
+		padding: 2px 0 2px 10px;
+	}
+	.warn-text {
+		color: var(--warn);
 	}
 </style>

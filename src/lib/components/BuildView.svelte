@@ -3,6 +3,7 @@
 	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
 	import { elementLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { statClass } from '#lib/statStyle.ts';
 
 	let { build }: { build: SolvedBuild } = $props();
 
@@ -31,34 +32,31 @@
 <div class="build">
 	{#if ev.damage}
 		{@const dmg = ev.damage}
-		<section class="damage">
-			{#each dmg.spells as d, i (i)}
-				<h3>{t.damage} · {tr(d.spell.name)}{d.casts > 1 ? ` × ${d.casts}` : ''}</h3>
-				<div class="dmg-grid">
-					<div>
-						<span class="label">{t.normalHit}</span>
-						<strong>{fmt(d.result.normal.min)} – {fmt(d.result.normal.max)}</strong>
-					</div>
-					<div>
-						<span class="label">{t.criticalHit}</span>
-						<strong>{fmt(d.result.critical.min)} – {fmt(d.result.critical.max)}</strong>
-					</div>
-					<div>
-						<span class="label">{t.critChance}</span>
-						<strong>{Math.round(d.result.critChance * 100)} %</strong>
-					</div>
-					<div>
-						<span class="label">{t.expected}{d.casts > 1 ? ` (× ${d.casts})` : ''}</span>
-						<strong class:accent={dmg.spells.length === 1}>{fmt(d.result.expected * d.casts)}</strong>
-					</div>
+		{@const single = dmg.spells.length === 1}
+		<section class="hero">
+			<div class="big">
+				<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
+				<strong>{fmt(dmg.expected)}</strong>
+				<span class="label">{t.damage}</span>
+			</div>
+			<div class="spells" role="table">
+				<div class="srow shead" role="row">
+					<span role="columnheader"></span>
+					<span role="columnheader">{t.normalHit}</span>
+					<span role="columnheader">{t.criticalHit}</span>
+					<span role="columnheader">Crit.</span>
+					<span role="columnheader">{t.expected}</span>
 				</div>
-			{/each}
-			{#if dmg.spells.length > 1}
-				<div class="combo-total">
-					<span class="label">{t.comboTotal}</span>
-					<strong class="accent">{fmt(dmg.expected)}</strong>
-				</div>
-			{/if}
+				{#each dmg.spells as d, i (i)}
+					<div class="srow" role="row">
+						<span class="sname" role="cell">{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
+						<span role="cell" data-l="Normal">{fmt(d.result.normal.min)}–{fmt(d.result.normal.max)}</span>
+						<span role="cell" data-l="Critique">{fmt(d.result.critical.min)}–{fmt(d.result.critical.max)}</span>
+						<span role="cell" data-l="Crit.">{Math.round(d.result.critChance * 100)} %</span>
+						<span role="cell" data-l="Moy." class="avg">{fmt(d.result.expected * d.casts)}</span>
+					</div>
+				{/each}
+			</div>
 		</section>
 	{/if}
 
@@ -68,15 +66,11 @@
 			<ul class="targets">
 				{#each ev.targets as tg, i (i)}
 					<li class:ok={tg.met} class:ko={!tg.met}>
-						<span>{tg.met ? '✓' : '✗'} {statLabels[tg.stat]} {tg.op === '>=' ? '≥' : tg.op === '<=' ? '≤' : '='} {tg.value}</span>
-						<span>
-							{fmt(tg.actual)}
-							{#if !tg.met}
-								<small>
-									({tg.actual < tg.value ? `${t.missing} ${fmt(tg.value - tg.actual)}` : `${fmt(tg.actual - tg.value)} ${t.excess}`})
-								</small>
-							{/if}
-						</span>
+						<span class="tname">{statLabels[tg.stat]} {tg.op === '>=' ? '≥' : tg.op === '<=' ? '≤' : '='} {tg.value}</span>
+						<strong>{fmt(tg.actual)}</strong>
+						{#if !tg.met}
+							<small>{tg.actual < tg.value ? `${t.missing} ${fmt(tg.value - tg.actual)}` : `${fmt(tg.actual - tg.value)} ${t.excess}`}</small>
+						{/if}
 					</li>
 				{/each}
 			</ul>
@@ -87,21 +81,21 @@
 		<h3>{t.items}</h3>
 		<ul class="items">
 			{#each sorted as v, i (v.key + i)}
-				<li class:unmet={unmet.has(v.item.id)}>
+				<li class:unmet={unmet.has(v.item.id)} class:runed={!!v.rune || !!v.exo}>
 					<div class="item-head">
 						<span class="slot">{slotLabels[v.item.slot]}</span>
-						<span class="name">{tr(v.item.name)}</span>
-						<span class="lvl">niv. {v.item.level}</span>
+						<span class="lvl">{v.item.level}</span>
 					</div>
+					<div class="name">{tr(v.item.name)}</div>
 					{#if runeText(v)}
-						<div class="rune">🐉 {runeText(v)}</div>
+						<div class="rune">{runeText(v)}</div>
 					{/if}
 					{#if v.exo}
-						<div class="rune exo">✨ {t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
+						<div class="rune exo">{t.exoTag} : {fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>
 					{/if}
 					<div class="item-stats">
 						{#each statList(v.stats) as [k, val] (k)}
-							<span class:neg={val < 0}>{fmtSigned(val)} {statLabels[k]}</span>
+							<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
 						{/each}
 					</div>
 					{#if unmet.has(v.item.id)}
@@ -118,10 +112,10 @@
 			<ul class="sets">
 				{#each ev.setCounts as s (s.set.id)}
 					<li>
-						<strong>{tr(s.set.name)}</strong> ({s.count}/{s.set.items.length})
+						<div class="set-name"><strong>{tr(s.set.name)}</strong> <span class="count">{s.count}/{s.set.items.length}</span></div>
 						<div class="item-stats">
 							{#each statList(s.bonus) as [k, val] (k)}
-								<span class:neg={val < 0}>{fmtSigned(val)} {statLabels[k]}</span>
+								<span class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</span>
 							{/each}
 						</div>
 					</li>
@@ -132,10 +126,10 @@
 
 	{#if Object.keys(ev.allocation).length}
 		<section>
-			<h3>{t.allocation} ({ev.pointsUsed}/{ev.pointsAvailable})</h3>
-			<div class="item-stats">
+			<h3>{t.allocation} <span class="h-count">{ev.pointsUsed}/{ev.pointsAvailable}</span></h3>
+			<div class="alloc">
 				{#each statList(ev.allocation) as [k, val] (k)}
-					<span>{fmt(val)} {statLabels[k]}</span>
+					<span class={statClass(k)}><b>{fmt(val)}</b> {statLabels[k]}</span>
 				{/each}
 			</div>
 		</section>
@@ -145,7 +139,7 @@
 		<h3>{t.totals}</h3>
 		<div class="totals">
 			{#each statList(ev.total) as [k, val] (k)}
-				<div class:neg={val < 0}><span>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
+				<div class:neg={val < 0}><span class={statClass(k)}>{statLabels[k]}</span><strong>{fmt(val)}</strong></div>
 			{/each}
 		</div>
 	</section>
@@ -153,45 +147,131 @@
 
 <style>
 	.build section {
-		margin-bottom: 1.2rem;
+		margin-bottom: 1.4rem;
 	}
 	h3 {
-		font-size: 0.95rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--muted);
-		margin: 0 0 0.5rem;
-	}
-	.dmg-grid {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-		gap: 8px;
-	}
-	.dmg-grid > div {
-		background: var(--chip);
-		border-radius: 8px;
-		padding: 8px 10px;
 		display: flex;
-		flex-direction: column;
+		align-items: center;
+		gap: 10px;
+		font-family: var(--display);
+		font-weight: 600;
+		font-size: 1rem;
+		color: var(--text);
+		margin: 0 0 0.6rem;
 	}
-	.label {
+	h3::after {
+		content: '';
+		flex: 1;
+		height: 1px;
+		background: linear-gradient(90deg, var(--border), transparent);
+	}
+	.h-count {
+		font-family: var(--body);
 		font-size: 0.8rem;
 		color: var(--muted);
+		font-weight: 400;
 	}
-	.accent {
-		color: var(--accent);
-		font-size: 1.3rem;
+	b {
+		font-weight: 700;
 	}
 	ul {
 		list-style: none;
 		padding: 0;
 		margin: 0;
 	}
-	.targets li {
+
+	/* Damage: one big number, then the detail per spell. */
+	.hero {
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr);
+		gap: 18px;
+		align-items: center;
+		padding: 16px 18px;
+		background:
+			linear-gradient(120deg, rgb(245 165 36 / 0.12), transparent 55%),
+			var(--panel-2);
+		border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+		border-radius: 12px;
+	}
+	.big {
 		display: flex;
-		justify-content: space-between;
-		padding: 3px 0;
-		border-bottom: 1px dashed var(--border);
+		flex-direction: column;
+		padding-right: 18px;
+		border-right: 1px solid var(--border);
+	}
+	.big strong {
+		font-family: var(--display);
+		font-size: 2.8rem;
+		line-height: 1;
+		font-weight: 700;
+		color: var(--accent);
+		letter-spacing: -0.02em;
+		margin: 4px 0;
+	}
+	.label {
+		font-size: 0.72rem;
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		color: var(--muted);
+	}
+	.spells {
+		display: flex;
+		flex-direction: column;
+		font-size: 0.9rem;
+	}
+	.srow {
+		display: grid;
+		grid-template-columns: minmax(0, 1.5fr) 1fr 1fr 0.6fr 0.8fr;
+		gap: 8px;
+		padding: 5px 0;
+		border-bottom: 1px solid var(--border);
+		align-items: baseline;
+	}
+	.srow:last-child {
+		border-bottom: none;
+	}
+	.srow > span:not(.sname) {
+		text-align: right;
+		white-space: nowrap;
+	}
+	.shead {
+		font-size: 0.7rem;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--muted);
+		padding-top: 0;
+	}
+	.sname {
+		font-weight: 700;
+	}
+	.sname em {
+		color: var(--muted);
+		font-style: normal;
+		font-weight: 400;
+	}
+	.avg {
+		font-weight: 700;
+		color: var(--accent);
+	}
+
+	/* Constraints: pills. */
+	.targets {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.targets li {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 8px;
+		padding: 5px 12px;
+		border-radius: 999px;
+		background: var(--panel-2);
+		border: 1px solid color-mix(in srgb, currentColor 40%, transparent);
+		font-size: 0.88rem;
+	}
+	.tname {
+		color: var(--text);
 	}
 	.ok {
 		color: var(--ok);
@@ -199,89 +279,181 @@
 	.ko {
 		color: var(--ko);
 	}
+
+	/* Items: cards. */
+	.items {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 8px;
+	}
 	.items li {
-		padding: 8px 0;
-		border-bottom: 1px solid var(--border);
+		position: relative;
+		padding: 10px 12px 12px;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+	}
+	.items li.runed {
+		border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
 	}
 	.items li.unmet {
-		background: color-mix(in srgb, var(--ko) 10%, transparent);
+		border-color: var(--ko);
+		background: color-mix(in srgb, var(--ko) 8%, var(--panel-2));
 	}
 	.item-head {
 		display: flex;
-		gap: 8px;
-		align-items: baseline;
-	}
-	.slot {
-		font-size: 0.75rem;
-		color: var(--muted);
-		min-width: 120px;
-	}
-	.name {
-		font-weight: 600;
-		flex: 1;
-	}
-	.lvl {
-		font-size: 0.8rem;
-		color: var(--muted);
-	}
-	.combo-total {
-		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-		margin-top: 0.6rem;
-		padding-top: 0.5rem;
-		border-top: 1px solid var(--border, #333);
-		font-size: 1.1rem;
+		gap: 8px;
 	}
-	.damage h3 + .dmg-grid {
-		margin-bottom: 0.6rem;
+	.slot {
+		font-size: 0.68rem;
+		text-transform: uppercase;
+		letter-spacing: 0.08em;
+		color: var(--muted);
+	}
+	.lvl {
+		font-size: 0.72rem;
+		color: var(--muted);
+	}
+	.lvl::before {
+		content: 'niv. ';
+	}
+	.name {
+		font-family: var(--display);
+		font-weight: 650;
+		font-size: 1.05rem;
+		margin: 1px 0 2px;
 	}
 	.rune {
-		margin: 4px 0 0 128px;
-		font-size: 0.85rem;
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		margin: 4px 0 2px;
+		padding: 2px 8px 2px 6px;
+		font-size: 0.78rem;
+		font-weight: 700;
 		color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		border-radius: 4px;
+	}
+	.rune::before {
+		content: '';
+		width: 9px;
+		height: 9px;
+		background: var(--accent);
+		clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+	}
+	.rune.exo {
+		color: var(--el-water);
+		background: color-mix(in srgb, var(--el-water) 12%, transparent);
+	}
+	.rune.exo::before {
+		background: var(--el-water);
 	}
 	.item-stats {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 4px 12px;
+		gap: 2px 12px;
 		font-size: 0.82rem;
-		margin-top: 4px;
-	}
-	.items .item-stats {
-		margin-left: 128px;
-	}
-	.neg {
-		color: var(--ko);
+		margin-top: 6px;
+		color: var(--text);
 	}
 	.warn {
 		color: var(--ko);
 		font-size: 0.8rem;
-		margin-left: 128px;
+		margin-top: 6px;
+	}
+
+	.sets {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+		gap: 8px;
 	}
 	.sets li {
-		margin-bottom: 6px;
+		padding: 8px 12px 10px;
+		border-left: 2px solid var(--border);
 	}
+	.set-name {
+		font-size: 0.92rem;
+	}
+	.count {
+		font-size: 0.75rem;
+		color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 12%, transparent);
+		border-radius: 4px;
+		padding: 0 6px;
+		margin-left: 4px;
+	}
+	.alloc {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		font-size: 0.88rem;
+	}
+	.alloc span {
+		background: var(--panel-2);
+		border-radius: 6px;
+		padding: 4px 10px;
+	}
+
 	.totals {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-		gap: 2px 16px;
-		font-size: 0.88rem;
+		gap: 0 18px;
+		font-size: 0.86rem;
 	}
 	.totals div {
 		display: flex;
 		justify-content: space-between;
-		border-bottom: 1px dotted var(--border);
-		padding: 2px 0;
+		gap: 8px;
+		border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+		padding: 4px 0;
 	}
-	@media (max-width: 700px) {
-		.rune,
-		.items .item-stats,
-		.warn {
-			margin-left: 0;
+	.totals div span:not([class*='el-']) {
+		color: var(--muted);
+	}
+
+	@media (max-width: 640px) {
+		.hero {
+			grid-template-columns: minmax(0, 1fr);
+			gap: 12px;
 		}
-		.slot {
-			min-width: 0;
+		.big {
+			border-right: none;
+			padding-right: 0;
+			border-bottom: 1px solid var(--border);
+			padding-bottom: 12px;
+		}
+		.shead {
+			display: none;
+		}
+		.srow {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			gap: 2px 8px;
+			padding: 8px 0;
+		}
+		.sname {
+			grid-column: 1 / -1;
+		}
+		.srow > span:not(.sname) {
+			text-align: left;
+			display: flex;
+			flex-direction: column;
+			font-size: 0.85rem;
+		}
+		.srow > span[data-l]::before {
+			content: attr(data-l);
+			font-size: 0.62rem;
+			text-transform: uppercase;
+			letter-spacing: 0.04em;
+			color: var(--muted);
+			font-weight: 400;
+			white-space: normal;
+		}
+		.items,
+		.sets {
+			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

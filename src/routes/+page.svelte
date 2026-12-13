@@ -2,6 +2,8 @@
 	import { onMount } from 'svelte';
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemPicker from '#lib/components/ItemPicker.svelte';
+	import RuneMark from '#lib/components/RuneMark.svelte';
+	import { statClass } from '#lib/statStyle.ts';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
 	import { defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult } from '#lib/core/solve.ts';
@@ -11,7 +13,7 @@
 	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import type { GameData } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { elementLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
 	import { cancelSolve, runSolve } from '#lib/solverClient.ts';
 
@@ -144,31 +146,48 @@
 		solveError = '';
 		history.replaceState(null, '', location.pathname);
 	}
+
+	/** Help texts are folded away by default: one "?" per section. */
+	let help = $state<Record<string, boolean>>({});
+	const toggleHelp = (k: string) => (help[k] = !help[k]);
 </script>
+
+{#snippet title(n: string, label: string, helpKey?: string)}
+	<legend>
+		<span class="num-tag">{n}</span>
+		<span class="title">{label}</span>
+		{#if helpKey}
+			<button type="button" class="help-btn" class:on={help[helpKey]} aria-expanded={!!help[helpKey]} aria-label="Aide" onclick={() => toggleHelp(helpKey)}>?</button>
+		{/if}
+	</legend>
+{/snippet}
 
 <svelte:head>
 	<title>{t.appTitle}</title>
 </svelte:head>
 
 <header>
-	<div>
-		<h1>🐉 {t.appTitle}</h1>
-		<p>{t.appSubtitle}</p>
+	<div class="brand">
+		<RuneMark size={34} />
+		<div>
+			<h1>Dracorune <span>Solver</span></h1>
+			<p>{t.appSubtitle}</p>
+		</div>
 	</div>
 	{#if data}
-		<small class="muted">{t.data(data.items.length, new Date(data.fetchedAt).toLocaleDateString('fr-FR'))}</small>
+		<small class="muted data-info">{t.data(data.items.length, new Date(data.fetchedAt).toLocaleDateString('fr-FR'))}</small>
 	{/if}
 </header>
 
 {#if loadError}
 	<div class="error">{loadError}</div>
 {:else if !data}
-	<p class="muted center">{t.loadingData}</p>
+	<p class="muted center loading"><RuneMark size={40} /><br />{t.loadingData}</p>
 {:else}
 	<main>
-		<form class="panel" onsubmit={(e) => (e.preventDefault(), solve())}>
+		<form class="panel form" onsubmit={(e) => (e.preventDefault(), solve())}>
 			<fieldset>
-				<legend>{t.character}</legend>
+				{@render title('01', t.character)}
 				<div class="row">
 					<label>
 						{t.breed}
@@ -184,12 +203,12 @@
 					</label>
 				</div>
 				<label class="check"><input type="checkbox" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
-				<div class="row">
-					<label class="check">
+				<div class="seg" role="radiogroup" aria-label={t.points}>
+					<label class:on={query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
 						{t.autoAllocate}
 					</label>
-					<label class="check">
+					<label class:on={!query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
 						{t.manualAllocate}
 					</label>
@@ -198,7 +217,7 @@
 					<div class="alloc">
 						{#each CHARACTERISTICS as c (c)}
 							<label>
-								{statLabels[c]}
+								<span class={statClass(c)}>{statLabels[c]}</span>
 								<input type="number" min="0" bind:value={query.character.allocation[c]} placeholder="0" />
 							</label>
 						{/each}
@@ -208,11 +227,11 @@
 			</fieldset>
 
 			<fieldset>
-				<legend>{t.constraints}</legend>
-				<p class="help">{t.constraintsHelp}</p>
+				{@render title('02', t.constraints, 'targets')}
+				{#if help.targets}<p class="help">{t.constraintsHelp} {t.importance} : {t.importanceHelp}</p>{/if}
 				<div class="presets">
 					<button type="button" onclick={() => (addTarget({ stat: 'ap', op: '>=', value: 12 }), addTarget({ stat: 'mp', op: '>=', value: 6 }))}>12 PA 6 PM</button>
-					<button type="button" onclick={() => addTarget({ stat: 'resPctAll', op: '>=', value: 30 })}>30 % rés. partout</button>
+					<button type="button" onclick={() => addTarget({ stat: 'resPctAll', op: '>=', value: 30 })}>30 % rés.</button>
 					<button type="button" onclick={() => addTarget({ stat: 'range', op: '>=', value: 6 })}>6 PO</button>
 				</div>
 				{#if query.targets.length}
@@ -220,7 +239,7 @@
 						<span class="grow">{t.colStat}</span>
 						<span class="op"></span>
 						<span class="num">{t.colValue}</span>
-						<span class="num small-num" title={t.importanceHelp}>{t.importance} ⓘ</span>
+						<span class="num small-num" title={t.importanceHelp}>{t.importance}</span>
 						<span class="icon-space"></span>
 					</div>
 				{/if}
@@ -241,12 +260,12 @@
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="link" onclick={() => addTarget({ stat: 'vitality', op: '>=', value: 3000 })}>+ {t.addConstraint}</button>
+				<button type="button" class="add" onclick={() => addTarget({ stat: 'vitality', op: '>=', value: 3000 })}>+ {t.addConstraint}</button>
 			</fieldset>
 
 			<fieldset>
-				<legend>{t.exos}</legend>
-				<p class="help">{t.exosHelp}</p>
+				{@render title('03', t.exos, 'exos')}
+				{#if help.exos}<p class="help">{t.exosHelp}</p>{/if}
 				<div class="presets">
 					<button type="button" onclick={() => addExo({ stat: 'ap', value: 1, count: 1 })}>+1 PA</button>
 					<button type="button" onclick={() => addExo({ stat: 'mp', value: 1, count: 1 })}>+1 PM</button>
@@ -266,34 +285,39 @@
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="link" onclick={() => addExo({ stat: 'vitality', value: 100, count: 1 })}>+ {t.addExo}</button>
+				<button type="button" class="add" onclick={() => addExo({ stat: 'vitality', value: 100, count: 1 })}>+ {t.addExo}</button>
 			</fieldset>
 
 			<fieldset>
-				<legend>{t.objective}</legend>
+				{@render title('04', t.objective, 'objective')}
+				{#if help.objective}<p class="help">{t.spellComboHelp} {t.weightsHelp}</p>{/if}
 				<span class="sub">{t.spellCombo}</span>
-				<p class="help">{t.spellComboHelp}</p>
 				{#each query.combo ?? [] as entry, i (i)}
 					{@const sd = data.spells.find((s) => s.id === entry.spellId)}
 					{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-					<div class="target">
-						<select bind:value={entry.spellId} aria-label={t.spell}>
-							{#each spells as s (s.id)}
-								<option value={s.id}>{tr(s.name)}</option>
-							{/each}
-						</select>
-						<span class="muted">×</span>
-						<input type="number" min="1" max="20" bind:value={entry.casts} title={t.casts} aria-label={t.casts} class="num small-num" />
-						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.combo = (query.combo ?? []).filter((_, j) => j !== i))}>×</button>
+					<div class="spell">
+						<div class="target">
+							<select bind:value={entry.spellId} aria-label={t.spell}>
+								{#each spells as s (s.id)}
+									<option value={s.id}>{tr(s.name)}</option>
+								{/each}
+							</select>
+							<span class="muted">×</span>
+							<input type="number" min="1" max="20" bind:value={entry.casts} title={t.casts} aria-label={t.casts} class="num small-num" />
+							<button type="button" class="icon" aria-label="Supprimer" onclick={() => (query.combo = (query.combo ?? []).filter((_, j) => j !== i))}>×</button>
+						</div>
+						{#if g}
+							<div class="spell-info">
+								<span class="tag">{g.apCost} PA</span>
+								<span class="tag">{g.critChance} % crit.</span>
+								{#each g.normal as l, j (j)}
+									<span class="tag el-{l.element}">{l.min === l.max ? l.min : `${l.min}–${l.max}`} {elementLabels[l.element]}</span>
+								{/each}
+							</div>
+						{/if}
 					</div>
-					{#if g}
-						<small class="muted spell-info">
-							{g.apCost} PA · crit. de base {g.critChance} % ·
-							{g.normal.map((l) => `${l.min === l.max ? l.min : `${l.min}–${l.max}`} ${l.element}`).join(', ')}
-						</small>
-					{/if}
 				{/each}
-				<button type="button" class="link" disabled={!spells.length} onclick={addSpell}>+ {t.addSpell}</button>
+				<button type="button" class="add" disabled={!spells.length} onclick={addSpell}>+ {t.addSpell}</button>
 				{#if hasCombo}
 					<div class="row">
 						<label>
@@ -313,7 +337,7 @@
 						</label>
 					</div>
 				{/if}
-				<p class="help">{t.weightsHelp}</p>
+				<span class="sub">{t.weights}</span>
 				{#each weightRows as w, i (i)}
 					<div class="target">
 						<select bind:value={w.stat} aria-label="Caractéristique">
@@ -325,7 +349,7 @@
 						<button type="button" class="icon" aria-label="Supprimer" onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
-				<button type="button" class="link" onclick={() => (weightRows = [...weightRows, { stat: 'vitality', value: 0.1 }])}>+ {t.addWeight}</button>
+				<button type="button" class="add" onclick={() => (weightRows = [...weightRows, { stat: 'vitality', value: 0.1 }])}>+ {t.addWeight}</button>
 				{#if hasCombo && weightRows.length}
 					<label class="small">
 						{t.damageWeight}
@@ -335,7 +359,7 @@
 			</fieldset>
 
 			<fieldset>
-				<legend>{t.options}</legend>
+				{@render title('05', t.options)}
 				<label class="check"><input type="checkbox" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
 				<div class="row">
 					<label>
@@ -365,12 +389,12 @@
 				{#if noObjective}<p class="help hint">{t.noObjective}</p>{/if}
 				<div class="buttons">
 					{#if solving}
-						<button type="button" class="primary" onclick={stop}>{t.cancel}</button>
+						<button type="button" class="btn-primary go" onclick={stop}>{t.cancel}</button>
 					{:else}
-						<button type="submit" class="primary">{t.solve}</button>
+						<button type="submit" class="btn-primary go">{t.solve}</button>
 					{/if}
 					<button type="button" onclick={share}>{copied ? t.copied : t.share}</button>
-					<button type="button" class="link" onclick={reset}>{t.reset}</button>
+					<button type="button" class="btn-ghost" onclick={reset}>{t.reset}</button>
 				</div>
 			</div>
 		</form>
@@ -393,116 +417,180 @@
 {/if}
 
 <style>
-	:global(:root) {
-		--bg: #12141a;
-		--panel: #1b1e27;
-		--border: #2c3140;
-		--chip: #262b38;
-		--text: #e6e8ee;
-		--muted: #9aa1b2;
-		--accent: #f0b429;
-		--ok: #4cc38a;
-		--ko: #f2555a;
-		color-scheme: dark;
-	}
-	:global(body) {
-		margin: 0;
-		background: var(--bg);
-		color: var(--text);
-		font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-		font-size: 15px;
-	}
-	:global(input, select, button) {
-		font: inherit;
-		color: inherit;
-		background: var(--chip);
-		border: 1px solid var(--border);
-		border-radius: 6px;
-		padding: 5px 8px;
-		min-width: 0;
-		max-width: 100%;
-		box-sizing: border-box;
-	}
-	:global(button) {
-		cursor: pointer;
-	}
 	header {
 		display: flex;
 		justify-content: space-between;
-		align-items: end;
-		padding: 16px 24px 8px;
+		align-items: center;
+		padding: 18px 24px 12px;
 		gap: 12px;
 		flex-wrap: wrap;
+		max-width: 1680px;
+		margin: 0 auto;
+	}
+	.brand {
+		display: flex;
+		align-items: center;
+		gap: 12px;
 	}
 	h1 {
 		margin: 0;
-		font-size: 1.5rem;
+		font-family: var(--display);
+		font-weight: 700;
+		font-size: 1.6rem;
+		letter-spacing: -0.01em;
+		line-height: 1.1;
+	}
+	h1 span {
+		color: var(--accent);
+		font-style: italic;
+		font-weight: 500;
 	}
 	header p {
 		margin: 2px 0 0;
 		color: var(--muted);
+		font-size: 0.85rem;
+	}
+	.data-info {
+		font-size: 0.78rem;
 	}
 	main {
 		display: grid;
-		grid-template-columns: minmax(340px, 440px) minmax(0, 1fr);
-		gap: 16px;
-		padding: 8px 24px 24px;
+		grid-template-columns: minmax(340px, 430px) minmax(0, 1fr);
+		gap: 18px;
+		padding: 4px 24px 24px;
 		align-items: start;
+		max-width: 1680px;
+		margin: 0 auto;
 	}
 	@media (max-width: 900px) {
 		main {
 			/* minmax(0, …): long option texts must not widen the page past the screen */
 			grid-template-columns: minmax(0, 1fr);
-			padding: 8px;
+			padding: 4px 10px 16px;
+		}
+		header {
+			padding: 14px 12px 8px;
 		}
 	}
-	:global(.panel) {
-		background: var(--panel);
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		padding: 14px 16px;
+	.form {
+		padding-bottom: 0;
 	}
 	fieldset {
 		min-width: 0;
 		border: none;
-		border-bottom: 1px solid var(--border);
-		margin: 0 0 12px;
-		padding: 0 0 12px;
+		margin: 0;
+		padding: 4px 0 18px;
 		display: flex;
 		flex-direction: column;
 		gap: 8px;
 	}
+	fieldset + fieldset {
+		border-top: 1px solid var(--border);
+		padding-top: 14px;
+	}
 	legend {
-		font-weight: 700;
-		margin-bottom: 6px;
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		width: 100%;
+		padding: 0;
+		margin-bottom: 4px;
+		float: left; /* puts the legend inside the flex flow of the fieldset */
+	}
+	legend + * {
+		clear: both;
+	}
+	.num-tag {
+		font-family: var(--display);
+		font-style: italic;
+		font-weight: 600;
+		font-size: 0.85rem;
 		color: var(--accent);
+		min-width: 1.4em;
+	}
+	.title {
+		font-family: var(--display);
+		font-weight: 650;
+		font-size: 1.12rem;
+		flex: 1;
+	}
+	.help-btn {
+		width: 24px;
+		height: 24px;
+		padding: 0;
+		border-radius: 50%;
+		font-size: 0.8rem;
+		font-weight: 700;
+		color: var(--muted);
+		background: transparent;
+	}
+	.help-btn.on {
+		color: var(--accent-ink);
+		background: var(--accent);
+		border-color: var(--accent);
 	}
 	label {
 		display: flex;
 		flex-direction: column;
-		gap: 3px;
-		font-size: 0.85rem;
+		gap: 4px;
+		font-size: 0.8rem;
 		color: var(--muted);
 		flex: 1;
+		min-width: 0;
+	}
+	label > :is(input, select) {
+		font-size: 0.92rem;
+		color: var(--text);
 	}
 	label.check {
 		flex-direction: row;
 		align-items: center;
-		gap: 6px;
+		gap: 8px;
 		color: var(--text);
+		font-size: 0.9rem;
 		flex: none;
 	}
 	label.small {
-		max-width: 130px;
+		max-width: 120px;
 		min-width: 70px;
-	}
-	label {
-		min-width: 0;
 	}
 	.row {
 		display: flex;
 		gap: 10px;
 		flex-wrap: wrap;
+	}
+	/* Segmented control for the two allocation modes. */
+	.seg {
+		display: flex;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		border-radius: 8px;
+		padding: 3px;
+		gap: 3px;
+	}
+	.seg label {
+		flex: 1;
+		flex-direction: row;
+		justify-content: center;
+		text-align: center;
+		padding: 6px 8px;
+		border-radius: 6px;
+		cursor: pointer;
+		font-size: 0.85rem;
+		color: var(--muted);
+	}
+	.seg label.on {
+		background: var(--chip);
+		color: var(--text);
+		box-shadow: inset 0 -2px 0 var(--accent);
+	}
+	.seg input {
+		position: absolute;
+		opacity: 0;
+		pointer-events: none;
+	}
+	.seg label:has(input:focus-visible) {
+		outline: 2px solid var(--accent);
 	}
 	.alloc {
 		display: grid;
@@ -511,7 +599,6 @@
 	}
 	.alloc input {
 		width: 100%;
-		box-sizing: border-box;
 	}
 	.target {
 		display: flex;
@@ -524,15 +611,17 @@
 		min-width: 0;
 	}
 	.target.head {
-		font-size: 0.75rem;
+		font-size: 0.72rem;
 		color: var(--muted);
 		margin-bottom: -4px;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
 	}
 	.target.head span {
 		padding: 0 2px;
 	}
 	.icon-space {
-		width: 30px;
+		width: 32px;
 		flex: none;
 	}
 	.op {
@@ -540,23 +629,34 @@
 	}
 	.target > * {
 		min-width: 0;
-		box-sizing: border-box;
 	}
 	.num {
 		width: 72px;
 	}
 	.small-num {
-		width: 48px;
+		width: 52px;
 	}
 	.icon {
-		padding: 2px 9px;
+		width: 32px;
+		padding: 6px 0;
+		flex: none;
+		color: var(--muted);
+		background: transparent;
 	}
-	.link {
-		background: none;
-		border: none;
-		color: var(--accent);
-		padding: 2px 0;
+	.icon:hover {
+		color: var(--ko);
+		border-color: var(--ko);
+	}
+	.add {
 		align-self: flex-start;
+		background: transparent;
+		border: 1px dashed var(--border);
+		color: var(--accent);
+		font-size: 0.85rem;
+		padding: 5px 12px;
+	}
+	.add:hover {
+		border-color: var(--accent);
 	}
 	.presets {
 		display: flex;
@@ -565,26 +665,65 @@
 	}
 	.presets button {
 		font-size: 0.8rem;
+		font-weight: 700;
 		border-radius: 999px;
+		padding: 4px 12px;
+		background: var(--chip);
+	}
+	.presets button:hover {
+		border-color: var(--accent);
+		color: var(--accent);
+	}
+	.presets button::before {
+		content: '+ ';
+		color: var(--muted);
 	}
 	.sub {
-		font-size: 0.85rem;
+		font-size: 0.72rem;
 		color: var(--muted);
+		text-transform: uppercase;
+		letter-spacing: 0.06em;
+		margin-top: 4px;
 	}
 	.help {
 		margin: 0;
-		font-size: 0.8rem;
+		font-size: 0.82rem;
+		color: var(--muted);
+		border-left: 2px solid var(--accent);
+		padding: 2px 0 2px 10px;
+	}
+	.spell {
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
+	.spell-info {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 4px;
+	}
+	.tag {
+		font-size: 0.75rem;
+		background: var(--panel-2);
+		border-radius: 4px;
+		padding: 1px 7px;
 		color: var(--muted);
 	}
+	.tag.el-neutral { color: var(--el-neutral); }
+	.tag.el-earth { color: var(--el-earth); }
+	.tag.el-fire { color: var(--el-fire); }
+	.tag.el-water { color: var(--el-water); }
+	.tag.el-air { color: var(--el-air); }
 	/* Always reachable: the form is long. */
 	.actions {
 		position: sticky;
 		bottom: 0;
-		margin: 0 -16px -14px;
-		padding: 10px 16px 12px;
-		background: var(--panel);
+		margin: 0 -18px;
+		padding: 12px 18px 14px;
+		background: color-mix(in srgb, var(--panel) 92%, transparent);
+		backdrop-filter: blur(8px);
 		border-top: 1px solid var(--border);
-		border-radius: 0 0 12px 12px;
+		border-radius: 0 0 14px 14px;
 		z-index: 2;
 	}
 	.buttons {
@@ -592,21 +731,19 @@
 		gap: 8px;
 		align-items: center;
 	}
+	.go {
+		flex: 1;
+		font-size: 1rem;
+		padding: 11px 18px;
+	}
 	.hint {
-		margin-bottom: 8px;
-	}
-	.primary {
-		background: var(--accent);
-		color: #1b1300;
-		border: none;
-		font-weight: 700;
-		padding: 8px 20px;
-	}
-	.muted {
-		color: var(--muted);
+		margin-bottom: 10px;
 	}
 	.center {
 		text-align: center;
+	}
+	.loading {
+		margin-top: 20vh;
 	}
 	.bad {
 		color: var(--ko);
