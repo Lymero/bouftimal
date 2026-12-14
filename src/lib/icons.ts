@@ -6,3 +6,4 @@ const IMG = 'https://api.dofusdb.fr/img';
 
 export const itemIconUrl = (iconId: number | undefined) => (iconId ? `${IMG}/items/${iconId}.png` : undefined);
 export const spellIconUrl = (iconId: number | undefined) => (iconId ? `${IMG}/spells/sort_${iconId}.png` : undefined);
+export const breedIconUrl = (breedId: number | undefined) => (breedId ? `${IMG}/breeds/symbol_${breedId}.png` : undefined);

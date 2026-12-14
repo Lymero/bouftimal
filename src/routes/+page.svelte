@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemsBox from '#lib/components/ItemsBox.svelte';
+	import BreedPicker from '#lib/components/BreedPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
@@ -476,21 +477,21 @@
 				<fieldset class="card a-perso">
 					{@render title(t.character)}
 				<div class="row">
-					<label>
-						{t.breed}
-						<select bind:value={query.character.breedId}>
-							{#each breeds as b (b.id)}
-								<option value={b.id}>{tr(b.name)}</option>
-							{/each}
-						</select>
-					</label>
-					<label class="small">
+					<div class="field grow-field">
+						<span class="field-label">{t.breed}</span>
+						<BreedPicker {breeds} bind:value={query.character.breedId} />
+					</div>
+					<label class="level">
 						{t.level}
 						<input type="number" min="1" max="200" bind:value={query.character.level} />
 					</label>
 				</div>
-				<label class="check"><input type="checkbox" class="switch" bind:checked={query.character.scrolls} /> {t.scrolls}</label>
-				<label class="check"><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.allowDracorunes}</label>
+				<div class="toggles">
+					<label class="check" title={t.scrolls}><input type="checkbox" class="switch" bind:checked={query.character.scrolls} /> {t.scrollsShort}</label>
+					<label class="check" title={t.allowDracorunes}><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.dracorunesShort}</label>
+				</div>
+				<div class="alloc-row">
+				<span class="field-label">{t.points}</span>
 				<div class="seg" role="radiogroup" aria-label={t.points}>
 					<label class:on={query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
@@ -500,6 +501,7 @@
 						<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
 						{t.manualAllocate}
 					</label>
+				</div>
 				</div>
 				{#if !query.character.autoAllocate}
 					<div class="alloc">
@@ -1191,6 +1193,41 @@
 	label.small {
 		max-width: 120px;
 		min-width: 70px;
+	}
+	/* Personnage: the class takes the room, the level (nearly always 200) stays narrow. */
+	.field {
+		display: flex;
+		flex-direction: column;
+		gap: 4px;
+		min-width: 0;
+	}
+	.grow-field {
+		flex: 1;
+	}
+	.field-label {
+		font-size: 0.8rem;
+		color: var(--muted);
+	}
+	label.level {
+		flex: none;
+		width: 76px;
+	}
+	label.level input {
+		width: 100%;
+	}
+	.toggles {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px 22px;
+	}
+	.alloc-row {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 6px 10px;
+	}
+	.alloc-row .seg {
+		flex: 1 1 180px;
 	}
 	.row {
 		display: flex;
