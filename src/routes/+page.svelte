@@ -154,7 +154,8 @@
 		if (l.kind === 'hp') return `${t.pct(roll)} ${t.casterLife}`;
 		const el = l.pick ? { best: t.bestElement, worst: t.worstElement, random: t.randomElement }[l.pick] : elementLabels[l.element];
 		const chance = l.share !== undefined && l.share < 1 ? ` (${t.pct(Math.round(l.share * 100))})` : '';
-		return `${roll} ${l.pick ? `(${el})` : el}${l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : ''}${chance}`;
+		const kind = l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : l.kind === 'steal' ? ` ${t.steal}` : '';
+		return `${roll} ${l.pick ? `(${el})` : el}${kind}${chance}`;
 	};
 	/** Identical lines in a row (a spell that hits twice) shown once, as "12–14 Air ×2". */
 	const groupedText = (lines: SpellDamageLine[]) => {
@@ -886,7 +887,9 @@
 									>
 										{r === 'melee' ? t.meleeShort : t.rangedShort}
 									</button>
-									{#if fmable(sd)}
+									{#if sd?.itemId && !fmable(sd) && g?.normal.some((l) => l.kind === 'steal' && l.element === 'neutral')}
+										<small class="tip-note">{t.fmNoSteal}</small>
+									{:else if fmable(sd)}
 										<select
 											class="fm-select"
 											class:on={!!entry?.fm}
@@ -1896,6 +1899,11 @@
 	}
 	.tip-actions .fm-select {
 		max-width: none;
+	}
+	.spell-tip .tip-note {
+		flex-basis: 100%;
+		margin-top: 0;
+		display: block;
 	}
 	.tip-actions .pick {
 		flex: 1;

@@ -119,6 +119,8 @@ const t: Messages = {
 	worstElement: 'worst element',
 	randomElement: 'random element',
 	moreOutcomes: (n) => `+ ${n} more outcomes`,
+	steal: '(steal)',
+	fmNoSteal: "No FM: a life steal's element can't be changed, even neutral.",
 	poisonTurns: (n) => `(poison, ${n} turn${n > 1 ? 's' : ''})`,
 	advanced: 'Advanced',
 	itemsCard: 'Items',

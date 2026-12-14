@@ -207,6 +207,8 @@ export const fr = {
 	worstElement: 'pire élément',
 	randomElement: 'élément aléatoire',
 	moreOutcomes: (n: number) => `+ ${n} autres issues`,
+	steal: '(vol)',
+	fmNoSteal: "Pas de FM : l'élément d'un vol de vie ne change pas, même neutre.",
 	poisonTurns: (n: number) => `(poison, ${n} tour${n > 1 ? 's' : ''})`,
 	advanced: 'Avancé',
 	itemsCard: 'Objets',

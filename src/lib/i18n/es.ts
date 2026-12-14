@@ -121,6 +121,8 @@ const t: Messages = {
 	worstElement: 'peor elemento',
 	randomElement: 'elemento aleatorio',
 	moreOutcomes: (n) => `+ ${n} resultados más`,
+	steal: '(robo)',
+	fmNoSteal: 'Sin FM: el elemento de un robo de vida no cambia, aunque sea neutral.',
 	poisonTurns: (n) => `(veneno, ${n} turno${n > 1 ? 's' : ''})`,
 	advanced: 'Avanzado',
 	itemsCard: 'Objetos',
