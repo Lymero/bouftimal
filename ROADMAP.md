@@ -29,12 +29,12 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 ### Features
 
 - 10 · The share link carries the builds found; opening it shows them at once, re-evaluated.
-- 12 · Melee or ranged per spell (a chip on the picked spell's card).
-- 16 · Weapon hits in the spell picker, for an imposed weapon; elemental forgemagie (neutral →
-  Feu / Eau / Terre / Air, level 80 potions, 100 %) chosen on the hit's card in the grid.
-- Spell picker: the grid only, with one "N sorts choisis" line under it (no list of rows); a
-  picked spell's card holds its casts, Distance / Mêlée and forgemagie, and its tile shows a tag
-  when one differs from the default.
+- 12 · Melee or ranged per spell (the model and links; in the UI only on the weapon row for now).
+- 16 · Weapon hits for an imposed weapon; elemental forgemagie (neutral damage and life steals →
+  Feu / Eau / Terre / Air, level 80 potions, 100 %).
+- Spell picker: the grid only, with one "N sorts choisis" line under it; the hover card is
+  read-only. An imposed weapon's hit has one row under the grid with its casts, Distance / Mêlée
+  and forgemagie.
 
 ### UI
 
@@ -65,6 +65,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   left out, as are the non-damage effects of a hit.
 - The shipped `game.json` got its weapon hits from a one-off patch; the next `npm run fetch-data`
   reads them itself (the fields are in the fetch script).
+- Melee / ranged per spell has no control in the UI since the hover card became read-only (only
+  the weapon row has one). Decide where it goes, if it stays.
 - 6 · Exact swaps ("À la place" and the final polish) never try a Dracorune on the new item and keep
   the characteristic points fixed.
 - 32 · `game.json` has a fixed URL: browsers or a CDN can keep the old file after a refresh. Add a
