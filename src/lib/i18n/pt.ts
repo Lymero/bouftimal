@@ -157,6 +157,7 @@ const t: Messages = {
 	exoCountHelp: 'Quantas vezes você pode fazer este exo (em itens diferentes)',
 	exoTag: 'Exo a fazer',
 	searchItem: 'Buscar um item…',
+	itemsHint: 'Procure um item para impô-lo (um Dofus que você já tem) ou excluí-lo (um item que você não tem). Enter: impor, Shift+Enter: excluir.',
 	solve: 'Otimizar',
 	solving: 'Calculando…',
 	cancel: 'Parar',

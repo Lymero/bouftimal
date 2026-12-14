@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
-	import ItemPicker from '#lib/components/ItemPicker.svelte';
+	import ItemsBox from '#lib/components/ItemsBox.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
@@ -536,17 +536,7 @@
 				</fieldset>
 				<fieldset class="card a-items">
 					{@render title(t.itemsCard)}
-					<!-- imposed and excluded side by side: the card is wide -->
-					<div class="items-cols">
-						<div class="col">
-							<span class="sub">{t.lockedItems}</span>
-							<ItemPicker items={data.items} bind:selected={query.lockedItems} />
-						</div>
-						<div class="col">
-							<span class="sub">{t.excludedItems}</span>
-							<ItemPicker items={data.items} bind:selected={query.excludedItems} />
-						</div>
-					</div>
+					<ItemsBox items={data.items} bind:locked={query.lockedItems} bind:excluded={query.excludedItems} />
 				</fieldset>
 
 				<fieldset class="card a-cons">
@@ -1638,17 +1628,6 @@
 	}
 	.target[data-row='targets'] > input.small-num + button.icon {
 		margin-left: 0;
-	}
-	.items-cols {
-		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-		gap: 10px 16px;
-	}
-	.items-cols .col {
-		display: flex;
-		flex-direction: column;
-		gap: 6px;
-		min-width: 0;
 	}
 	.exo-rows {
 		display: grid;

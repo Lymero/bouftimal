@@ -245,6 +245,7 @@ export const fr = {
 	exoCountHelp: 'Combien de fois vous pouvez faire cet exo (sur des objets différents)',
 	exoTag: 'Exo à faire',
 	searchItem: 'Chercher un objet…',
+	itemsHint: 'Cherchez un objet pour l’imposer (un Dofus que vous avez déjà) ou l’exclure (un objet que vous n’avez pas). Entrée : imposer, Maj+Entrée : exclure.',
 	solve: 'Optimiser',
 	solving: 'Calcul…',
 	cancel: 'Arrêter',
