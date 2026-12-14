@@ -257,6 +257,14 @@ export function otherEffects(
 	return out;
 }
 
+/**
+ * Item passives counted as plain stats, by item id (the owner's call). Dofus Tacheté: once the
+ * bearer deals damage in a turn, +20 Dommages for 1 turn; counted as +20 Dommages all the time.
+ */
+export const PASSIVE_STATS: Record<number, StatLine[]> = {
+	7112: [{ stat: 'damage', min: 20, max: 20 }]
+};
+
 export function normalizeItem(
 	raw: RawItem,
 	superTypeOf: Map<number, number>,
@@ -268,6 +276,7 @@ export function normalizeItem(
 	const slot = superType !== undefined ? SUPER_TYPE_SLOT[superType] : undefined;
 	if (!slot || raw.etheral || isGameMasterItem(raw)) return null;
 	const lines = raw.effects.map((e) => effectToLine(e, ops)).filter((l): l is StatLine => !!l);
+	lines.push(...(PASSIVE_STATS[raw.id] ?? []));
 	const item: Item = {
 		id: raw.id,
 		name: text(raw.name),

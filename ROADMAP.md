@@ -36,6 +36,7 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   read-only. An imposed weapon's hit has one row above the grid with its casts, Distance / Mêlée
   and forgemagie; the weapon's tooltip in a build gives its hit in the FM element.
 - Effect texts: plural marks rendered ("Repousse de 2 cases", no stray "}").
+- Dofus Tacheté counted as +20 Dommages (its passive), through `PASSIVE_STATS` in normalize.ts.
 
 ### UI
 

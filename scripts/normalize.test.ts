@@ -53,6 +53,15 @@ describe('normalizeItem', () => {
 		expect(it.lines).toContainEqual({ stat: 'critRes', min: 16, max: 25 });
 	});
 
+	it('counts the passives listed in PASSIVE_STATS as stats (Dofus Tacheté: +20 Dommages)', () => {
+		const raw: RawItem = { ...harebourgRing, id: 7112, effects: [{ from: 30, to: 0, characteristic: 87, effectId: 420 }] };
+		const it = normalizeItem(raw, new Map([[9, 3]]), new Map(), ops)!;
+		expect(it.lines).toEqual([
+			{ stat: 'critRes', min: 30, max: 30 },
+			{ stat: 'damage', min: 20, max: 20 }
+		]);
+	});
+
 	it('signs maluses stored as positive numbers', () => {
 		const raw: RawItem = { ...harebourgRing, effects: [{ from: 50, to: 0, characteristic: 10, effectId: 157 }] };
 		const it = normalizeItem(raw, new Map([[9, 3]]), new Map(), ops)!;

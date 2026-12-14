@@ -288,6 +288,10 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
   removed before solving.
 - Dracorunes are never applied to Dofus, trophies, prysmaradites, pets or mounts. Shields can
   receive one, since they are smithmagicked with Façomage.
+- Item passives (Dofus, legendary items) are shown in the tooltip but not counted, with one
+  exception listed in `PASSIVE_STATS` (`scripts/normalize.ts`): the Dofus Tacheté counts as
+  +20 Dommages, although in game the bonus only starts once the bearer has dealt damage that
+  turn.
 - Items no player can use (game-master items, items reserved to one named character) are left out
   of the data.
 - Tests and scripts run HiGHS in-process (Node), where an overrunning solve can't be stopped: a
