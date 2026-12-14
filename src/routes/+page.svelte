@@ -31,6 +31,7 @@
 	import type { SolveMsg } from '#lib/core/solve.ts';
 	import type { Lang } from '#lib/core/types.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
+	import { decodeBuilds, encodeBuilds } from '#lib/buildLink.ts';
 	import { cancelSolve, runSolve } from '#lib/solverClient.ts';
 
 	let data = $state<GameData | null>(null);
@@ -175,8 +176,12 @@
 		if (fromUrl) query = fromUrl; // already sanitized (old links included)
 		resOpen = hasRes(query.targetRes);
 		weightRows = Object.entries(query.weights).map(([stat, value]) => ({ stat: stat as StatKey, value: value ?? 0 }));
+		const linked = fromUrl ? /[#&]b=([^&]+)/.exec(location.hash)?.[1] : undefined;
 		loadGameData()
-			.then((d) => (data = d))
+			.then((d) => {
+				data = d;
+				if (linked) showLinkedBuilds(d, linked);
+			})
 			.catch((e) => {
 				// developers: a missing static/data/game.json comes from `npm run fetch-data`
 				console.error('game.json', e);
@@ -380,13 +385,30 @@
 			clearInterval(timer);
 			solving = false;
 		}
+		// the link now carries the builds found, so a reload or a copied address shows them
+		if (result?.builds.length) history.replaceState(null, '', linkHash());
 		const q = solvedQuery;
 		if (!stopped && q?.allowDracorunes && result?.builds[0]?.variants.some((v) => v.rune)) await compareWithoutRunes(q);
 	}
 
-	/** Share-link hash: the settings and the language they were written in. */
+	/**
+	 * Share-link hash: the settings, the builds found with them (while the settings are still the
+	 * ones searched), and the language they were written in.
+	 */
 	const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English', es: 'Español', pt: 'Português' };
-	const linkHash = () => `#q=${encodeQuery($state.snapshot(query))}&l=${getLang()}`;
+	const linkHash = () => {
+		const builds = !solving && !changedSinceSearch && result?.builds.length ? `&b=${encodeBuilds($state.snapshot(result.builds))}` : '';
+		return `#q=${encodeQuery($state.snapshot(query))}${builds}&l=${getLang()}`;
+	};
+
+	/** A link with builds: show them at once, evaluated against the link's settings. */
+	function showLinkedBuilds(d: GameData, text: string) {
+		const r = decodeBuilds(text, d, $state.snapshot(query));
+		if (!r) return;
+		solvedQuery = $state.snapshot(query);
+		searchedKey = settingsKey();
+		result = r;
+	}
 
 	let langOpen = $state(false);
 	function pickLang(l: Lang) {

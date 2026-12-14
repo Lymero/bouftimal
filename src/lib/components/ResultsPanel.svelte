@@ -157,10 +157,14 @@
 	<div class="top">
 		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
-			<small class="muted info" title={result.info.timeLimited || stopped ? undefined : t.searchDone(result.info.ms)}>
-				{t.searchTime(result.info.ms)}
-				<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" />
-			</small>
+			{#if result.fromLink}
+				<small class="muted info">{t.fromLink}<Hint text={t.fromLinkHelp} align="end" /></small>
+			{:else}
+				<small class="muted info" title={result.info.timeLimited || stopped ? undefined : t.searchDone(result.info.ms)}>
+					{t.searchTime(result.info.ms)}
+					<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" />
+				</small>
+			{/if}
 		{/if}
 	</div>
 

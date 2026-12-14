@@ -204,6 +204,8 @@ const t: Messages = {
 	conditionsUnmet: 'Conditions not met',
 	missing: 'missing',
 	searchTime: (ms) => `${(ms / 1000).toFixed(1)} s`,
+	fromLink: 'Opened from a link',
+	fromLinkHelp: 'These builds come from the link, computed again with the current data. Optimize runs a new search.',
 	searchDetails: (c, v, s) => `Searched ${c} item variants kept out of ${v}, in ${s} solves.`,
 	timeLimited: 'The search did not finish within the max time: with more time it may find better.',
 	moreTime: (s) => `Search again with ${s} s`,

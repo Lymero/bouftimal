@@ -13,7 +13,8 @@ and with which rune.
   the least (weighted), and shows what is missing ("PA 11 / 12").
 - **Four languages**: French (the default), English, Spanish and Portuguese, for the app and for
   item, set and spell names.
-- **Static site**: no server, nothing to pay for hosting, builds are shareable by URL.
+- **Static site**: no server, nothing to pay for hosting, builds are shareable by URL: the link
+  carries the settings and the builds found, which show at once when it is opened.
 
 ## Requirements
 
@@ -121,6 +122,7 @@ src/lib/                result helpers used by the UI
   dofusbook.ts          "Ouvrir dans DofusBook" import link
   exportText.ts         text export (full detail)
   share.ts              share links (query in the URL hash, sanitized on load)
+  buildLink.ts          builds in the share link, evaluated again on load
   data.ts               loads game.json; search text normalization
   icons.ts, statStyle.ts  item / spell / class pictures (static/icons/), bold key stats
   i18n/                 fr (reference, defines the keys), en, es, pt

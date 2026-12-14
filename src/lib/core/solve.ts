@@ -66,6 +66,8 @@ export interface SolveResult {
 		lastImprovementMs: number;
 	};
 	message?: SolveMsg;
+	/** Builds read from a share link and evaluated again, not searched. */
+	fromLink?: boolean;
 }
 
 /** Progress and failure messages as keys: the UI words them in the user's language. */

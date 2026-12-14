@@ -205,6 +205,8 @@ const t: Messages = {
 	conditionsUnmet: 'Condições não atendidas',
 	missing: 'falta',
 	searchTime: (ms) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`,
+	fromLink: 'Aberto a partir de um link',
+	fromLinkHelp: 'Estes equipamentos vêm do link, recalculados com os dados atuais. Otimizar inicia uma nova busca.',
 	searchDetails: (c, v, s) => `Busca entre ${c} variantes de itens retidas de ${v}, em ${s} cálculos.`,
 	timeLimited: 'A busca não terminou no tempo máx.: com mais tempo pode achar algo melhor.',
 	moreTime: (s) => `Buscar de novo com ${s} s`,

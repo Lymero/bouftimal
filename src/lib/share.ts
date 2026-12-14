@@ -7,20 +7,27 @@ import { sanitizeQuery, type SolveQuery } from '#lib/core/query.ts';
 const VERSION = 2;
 const OLD_DEFAULT_TIME = 20;
 
-export function encodeQuery(q: SolveQuery): string {
-	const json = JSON.stringify({ ...q, v: VERSION });
-	const bytes = new TextEncoder().encode(json);
+/** UTF-8 text as URL-safe base64 (no padding). */
+export function toBase64Url(text: string): string {
+	const bytes = new TextEncoder().encode(text);
 	let bin = '';
 	for (const b of bytes) bin += String.fromCharCode(b);
 	return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
+/** Inverse of toBase64Url; throws on text that isn't base64. */
+export function fromBase64Url(s: string): string {
+	const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
+	return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+}
+
+export function encodeQuery(q: SolveQuery): string {
+	return toBase64Url(JSON.stringify({ ...q, v: VERSION }));
+}
+
 export function decodeQuery(s: string): SolveQuery | null {
 	try {
-		const b64 = s.replace(/-/g, '+').replace(/_/g, '/');
-		const bin = atob(b64);
-		const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
-		const raw = JSON.parse(new TextDecoder().decode(bytes));
+		const raw = JSON.parse(fromBase64Url(s));
 		if (!raw.v && raw.timeLimit === OLD_DEFAULT_TIME) delete raw.timeLimit;
 		delete raw.v;
 		return sanitizeQuery(raw);

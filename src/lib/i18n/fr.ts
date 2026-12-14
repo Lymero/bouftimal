@@ -300,6 +300,8 @@ export const fr = {
 	conditionsUnmet: 'Conditions non remplies',
 	missing: 'manque',
 	searchTime: (ms: number) => `${(ms / 1000).toFixed(1)} s`,
+	fromLink: 'Ouvert depuis un lien',
+	fromLinkHelp: 'Ces stuffs viennent du lien, recalculés avec les données actuelles. Optimiser relance une recherche.',
 	searchDetails: (c: number, v: number, s: number) => `Recherche parmi ${c} variantes d’objets retenues sur ${v}, en ${s} calculs.`,
 	timeLimited: 'La recherche n’a pas fini dans le temps max : avec plus de temps, elle peut trouver mieux.',
 	moreTime: (s: number) => `Relancer avec ${s} s`,

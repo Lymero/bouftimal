@@ -13,7 +13,7 @@ const spell = data.spells.find((s) => s.breedId === 17)!; // a Huppermage spell
 /** A share link with a short search (same format as src/lib/share.ts). */
 const link = (q: object) => '/#q=' + Buffer.from(JSON.stringify({ ...q, v: 2 })).toString('base64url');
 
-test('a short search shows a build, with no console error', async ({ page }) => {
+test('a short search shows a build, which the link then carries, with no console error', async ({ page }) => {
 	const errors: string[] = [];
 	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 	page.on('pageerror', (e) => errors.push(e.message));
@@ -24,6 +24,11 @@ test('a short search shows a build, with no console error', async ({ page }) => 
 	// the search ends (the button comes back) and a build with its DofusBook link is shown
 	await expect(page.getByRole('link', { name: /Ouvrir dans DofusBook/ })).toBeVisible({ timeout: 30_000 });
 	await expect(go).toBeVisible();
+	// the address now carries the build: opening it shows the build without a search
+	expect(page.url()).toContain('&b=');
+	await page.reload();
+	await expect(page.getByText('Ouvert depuis un lien')).toBeVisible({ timeout: 15_000 });
+	await expect(page.getByRole('link', { name: /Ouvrir dans DofusBook/ })).toBeVisible();
 	expect(errors).toEqual([]);
 });
 
