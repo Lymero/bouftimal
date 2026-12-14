@@ -175,6 +175,9 @@ rounds down, and it counts Neutral damage as elemental damage.
 "Sorts à maximiser" takes one spell or several, each with a number of casts. The objective is the
 sum of casts × expected damage. Each spell keeps its own base crit chance: a crit level of the
 solver is "Critique ≥ N", and each spell then crits with min(100 %, its base crit + N).
+Each spell is cast at range or in melee (the Distance / Mêlée switch sets the default, the chip on a
+spell's row overrides it): it takes the % Dommages distance or mêlée and the target's % Résistance
+of that range. The model linearizes the multipliers per range.
 
 ### Target resistances
 

@@ -22,7 +22,7 @@ export interface StatImpact {
 
 /** Combo of an evaluated build, as cast in its damage summary. */
 export function comboOf(ev: BuildEvaluation): Combo {
-	return (ev.damage?.spells ?? []).map(({ spell, casts }) => ({ spell, casts }));
+	return (ev.damage?.spells ?? []).map(({ spell, casts, range }) => ({ spell, casts, range }));
 }
 
 /** What a few more points of each damage stat would add to the build's combo damage. */

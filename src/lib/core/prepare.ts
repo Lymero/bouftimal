@@ -4,7 +4,7 @@
  */
 import { DERIVED_STATS } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
-import { comboDamageStats, comboLinear, critLevels, resFactors, type Combo, type CritLevel } from './damage';
+import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
 import { dracoruneVariants, type VariantFilter } from './dracorune';
 import { maxCopies, resolveItemStats } from './items';
 import { spellAtLevel } from './spells';
@@ -115,7 +115,7 @@ export function dominanceSpec(
 	if (combo && dw) {
 		for (const l of levels) {
 			const coef: StatVec = {};
-			for (const [k, v] of Object.entries(comboLinear(combo, l, resFactors(query.targetRes, query.range)).coef))
+			for (const [k, v] of Object.entries(comboLinear(combo, l, query.targetRes, query.range).coef))
 				coef[k as StatKey] = (coef[k as StatKey] ?? 0) + dw * (v ?? 0);
 			for (const [k, w] of weights) coef[k as StatKey] = (coef[k as StatKey] ?? 0) + (w ?? 0);
 			objectives.push(coef);
@@ -133,7 +133,7 @@ export function dominanceSpec(
 	if (combo && dw) {
 		mergeDir(dims, 'spellDmgPct', 1);
 		if (combo.some(({ spell }) => spell.weapon)) mergeDir(dims, 'weaponDmgPct', 1);
-		mergeDir(dims, query.range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct', 1);
+		for (const g of RANGES) if (comboAt(combo, g, query.range).length) mergeDir(dims, rangeStat(g), 1);
 	}
 	if (levels.some((l) => (l.critMin ?? 0) > 0)) mergeDir(dims, 'crit', 1);
 	return { objectives, dims };
@@ -274,14 +274,14 @@ export function resolveCombo(data: GameData, query: SolveQuery): Combo | undefin
 			? [{ spellId: query.spellId, casts: 1 }]
 			: [];
 	const combo: Combo = [];
-	for (const { spellId, casts } of wanted) {
+	for (const { spellId, casts, range = query.range } of wanted) {
 		const sd = data.spells.find((s) => s.id === spellId);
 		const spell = sd ? spellAtLevel(sd, query.character.level) : undefined;
 		if (!spell) continue;
-		// the same spell twice in the list is one entry with more casts
-		const same = combo.find((c) => c.spell.id === spell.id);
+		// the same spell twice in the list (at the same range) is one entry with more casts
+		const same = combo.find((c) => c.spell.id === spell.id && c.range === range);
 		if (same) same.casts += casts;
-		else combo.push({ spell, casts });
+		else combo.push({ spell, casts, range });
 	}
 	return combo.length ? withElementGuesses(combo) : undefined;
 }

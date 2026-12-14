@@ -302,6 +302,7 @@
 					{@const dmg = ev.damage}
 					{@const single = dmg.spells.length === 1}
 					{@const many = dmg.spells.length > SPELLS_MAX}
+					{@const mixed = new Set(dmg.spells.map((x) => x.range)).size > 1}
 					{@const sorted = many ? [...dmg.spells].sort((a, b) => b.result.expected * b.casts - a.result.expected * a.casts) : dmg.spells}
 					<div class="hero">
 						<span class="label">
@@ -316,7 +317,9 @@
 								{@const repeat = d.casts === 1 && span(r) === fmt(d.result.expected)}
 								<div class="srow" class:compact={many} title={many ? detailText(d) : undefined}>
 									<span class="sname">
-										<SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}
+										<SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em>
+												× {d.casts}
+											</em>{/if}{#if mixed}<small class="srange">{d.range === 'melee' ? t.meleeShort : t.rangedShort}</small>{/if}
 									</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									{#if !many && (!repeat || fixedCrit === undefined)}
@@ -981,6 +984,11 @@
 		background: var(--panel-2);
 		border-radius: 8px;
 		border: 1px solid var(--border);
+	}
+	.srange {
+		margin-left: 6px;
+		font-size: 0.68rem;
+		color: var(--muted);
 	}
 	.over-cap {
 		margin-left: 5px;

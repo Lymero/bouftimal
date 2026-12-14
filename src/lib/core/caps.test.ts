@@ -3,7 +3,7 @@ import { exactScore } from './swaps';
 import { capped } from './stats';
 import { defaultQuery } from './query';
 import { prepare } from './prepare';
-import { buildModel } from './model';
+import { ZERO_TAYLOR, buildModel } from './model';
 import { fixtureData } from './test-fixtures';
 import type { BuildEvaluation } from './evaluate';
 
@@ -19,7 +19,7 @@ describe('stat caps', () => {
 
 	it('values a capped stat in the model through a bounded helper', () => {
 		const q = { ...defaultQuery(), targets: [], weights: { earthResPct: 1 } };
-		const lp = buildModel(prepare(fixtureData, q), q, { levels: [], taylor: { E0: 0, m1: 0, m2: 0 }, mode: 'hard' }).lp;
+		const lp = buildModel(prepare(fixtureData, q), q, { levels: [], taylor: ZERO_TAYLOR, mode: 'hard' }).lp;
 		expect(lp).toMatch(/cap_earthResPct <= 50/);
 		expect(lp).toMatch(/obj: \+ cap_earthResPct/);
 	});

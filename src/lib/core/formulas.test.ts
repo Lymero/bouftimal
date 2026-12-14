@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { allocationCost, derivedStats, nakedStats, statPoints, valueForPoints } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
 import {
+	comboDamage,
 	comboDamageStats,
+	comboLinear,
 	critAt,
 	elementOf,
 	critLevels,
@@ -343,5 +345,31 @@ describe('stats from characteristics', () => {
 		expect(d.prospecting).toBe(10);
 		expect(d.pods).toBe(500);
 		expect(d.initiative).toBe(460 + 100 + 105 + 10);
+	});
+});
+
+describe('spells cast at range and in melee in one combo', () => {
+	const stats: StatVec = { agility: 100, rangedDmgPct: 20, meleeDmgPct: 50 };
+	const res = { ranged: 10, melee: 30 };
+	it('takes each spell with its own range: its % damage and the target % resistance of that range', () => {
+		const at = (range: 'ranged' | 'melee') => spellDamage(airSpell, stats, { range, res }).expected;
+		const d = comboDamage(
+			[
+				{ spell: airSpell, casts: 2 },
+				{ spell: airSpell, casts: 1, range: 'melee' }
+			],
+			stats,
+			{ range: 'ranged', res }
+		);
+		expect(d.spells.map((s) => s.range)).toEqual(['ranged', 'melee']);
+		expect(d.expected).toBeCloseTo(2 * at('ranged') + at('melee'), 9);
+		expect(at('melee')).not.toBeCloseTo(at('ranged'), 3);
+	});
+	it('splits the linear form by range (each with its target resistance)', () => {
+		const lvl = { critMin: 0 };
+		const mixed = comboLinear([{ spell: airSpell, casts: 1, range: 'melee' }], lvl, res, 'ranged');
+		const melee = comboLinear([{ spell: airSpell, casts: 1 }], lvl, res, 'melee');
+		expect(mixed).toEqual(melee);
+		expect(comboDamageStats([{ spell: airSpell, casts: 1, range: 'melee' }], 'ranged')).toContain('meleeDmgPct');
 	});
 });

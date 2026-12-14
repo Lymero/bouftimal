@@ -92,6 +92,10 @@ const t: Messages = {
 	pickSpell: 'Elegir',
 	overCap: (c: number) => `máx. ${c} %`,
 	overCapHelp: (c: number) => `En combate cuenta como ${c} % como máximo: el resto no sirve.`,
+	rangedShort: 'Dist.',
+	meleeShort: 'Cuerpo',
+	spellRangeHelp:
+		'Lanzado a distancia o cuerpo a cuerpo: cuenta el % de daños y la resistencia del objetivo de ese alcance. Clic: cambiar.',
 	spellTilePick: 'Clic: elegir',
 	spellTileHelp: 'Clic: −1, botón +: +1',
 	addCastLabel: 'Añadir un lanzamiento',

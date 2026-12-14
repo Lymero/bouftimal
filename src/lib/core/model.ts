@@ -15,21 +15,26 @@
  */
 import { COST_TIERS, DERIVED_STATS, nakedStats, statPoints, valueForPoints } from './character';
 import { exoEligible, normalizeExos, type ExoOffer } from './exo';
-import { comboLinear, resFactors, type LinearExpr } from './damage';
+import { RANGES, comboAt, comboLinear, rangeStat, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
 import type { SolveQuery } from './query';
 import { CHARACTERISTICS, STAT_CAP, type Characteristic, type StatKey, type StatVec } from './stats';
 import { SLOT_CAPACITY, type SlotKind } from './types';
 
+/** Where the % multipliers are linearized: a build's values. */
 export interface TaylorPoint {
-	/** Expected damage before multipliers at the linearization point. */
-	E0: number;
 	/** % Dommages sorts at the point. */
 	m1: number;
-	/** % Dommages distance or mêlée at the point. */
-	m2: number;
+	/**
+	 * Per range (the spells cast at range, those cast in melee): their expected damage before
+	 * multipliers, and % Dommages distance or mêlée, at the point.
+	 */
+	ranged: { E0: number; m: number };
+	melee: { E0: number; m: number };
 }
+
+export const ZERO_TAYLOR: TaylorPoint = { m1: 0, ranged: { E0: 0, m: 0 }, melee: { E0: 0, m: 0 } };
 
 export interface ModelOptions {
 	/**
@@ -50,9 +55,10 @@ export interface ModelOptions {
 	 * Values Critique around a build instead of by levels (local search): the single level's
 	 * crit chances are taken at the build's Critique `c0`, and each critting spell adds
 	 * `gain` × (min(Critique, cap) − min(c0, cap)), its expected damage per point of Critique at
-	 * the build (first order: (crit damage − normal damage) / 100), up to where it always crits.
+	 * the build (first order: (crit damage − normal damage) / 100), up to where it always crits,
+	 * times `mult`, the % multiplier of the spell's range at the build (spell % is the model's).
 	 */
-	critTangent?: { c0: number; spells: Array<{ cap: number; gain: number }> };
+	critTangent?: { c0: number; spells: Array<{ cap: number; gain: number; mult?: number }> };
 	/** Previous solutions to exclude: lists of [varName, value]. */
 	cuts?: Array<Array<[string, number]>>;
 }
@@ -511,35 +517,40 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const dw = query.damageWeight ?? 1;
 		if (prep.combo && dw) {
 			const combo = prep.combo;
-			const { E0, m1, m2 } = opts.taylor;
+			const { m1 } = opts.taylor;
 			const A0 = 1 + m1 / 100;
-			const B0 = 1 + m2 / 100;
-			const rangeStat: StatKey = query.range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct';
-			// f(level) = dw * [A0 B0 E_level(x) + E0 B0 (m1 - m1_0)/100 + E0 A0 (m2 - m2_0)/100]
-			const res = resFactors(query.targetRes, query.range);
+			// Per range g (spells cast at range, spells cast in melee), with B = 1 + % Dommages g:
+			// f_g(level) = dw * [A0 B0 E_g(x) + E0 B0 (m1 - m1_0)/100 + E0 A0 (m_g - m_g0)/100]
 			// The target's fixed resistances (post) come off after the multipliers: a constant at
 			// one crit level, but they make the levels' damages differ.
+			const groups = RANGES.map((g) => ({ g, sub: comboAt(combo, g, query.range), ...opts.taylor[g] })).filter((x) => x.sub.length);
 			const objectiveFor = (level: CritLevel): LinearExpr => {
-				const e = comboLinear(combo, level, res);
-				const out: LinearExpr = { constant: dw * (A0 * B0 * e.constant + (e.post ?? 0)), coef: {} };
-				for (const [st, v] of Object.entries(e.coef)) out.coef[st as StatKey] = dw * A0 * B0 * (v ?? 0);
-				if (E0 > 0) {
-					out.coef.spellDmgPct = (out.coef.spellDmgPct ?? 0) + (dw * E0 * B0) / 100;
-					out.coef[rangeStat] = (out.coef[rangeStat] ?? 0) + (dw * E0 * A0) / 100;
-					out.constant -= (dw * E0 * B0 * m1) / 100 + (dw * E0 * A0 * m2) / 100;
+				const out: LinearExpr = { constant: 0, coef: {} };
+				const add = (k: StatKey, v: number) => (out.coef[k] = (out.coef[k] ?? 0) + v);
+				for (const { g, sub, E0, m } of groups) {
+					const B0 = 1 + m / 100;
+					const e = comboLinear(sub, level, query.targetRes, g);
+					out.constant += dw * (A0 * B0 * e.constant + (e.post ?? 0));
+					for (const [st, v] of Object.entries(e.coef)) add(st as StatKey, dw * A0 * B0 * (v ?? 0));
+					if (E0 > 0) {
+						add('spellDmgPct', (dw * E0 * B0) / 100);
+						add(rangeStat(g), (dw * E0 * A0) / 100);
+						out.constant -= (dw * E0 * B0 * m1) / 100 + (dw * E0 * A0 * m) / 100;
+					}
 				}
 				return out;
 			};
 			const levels: CritLevel[] = opts.levels.length ? opts.levels : [{ critMin: 0 }];
-			damageExpr = comboLinear(combo, levels[0], res);
+			damageExpr = comboLinear(combo, levels[0], query.targetRes, query.range);
 			if (levels.length === 1) {
 				const f = objectiveFor(levels[0]);
 				const cm = levels[0].critMin ?? 0;
 				if (cm > 0 && statSet.has('crit')) lp.addConstraint([[1, statVar('crit')]], '>=', cm, 'crit');
 				const tan = opts.critTangent;
 				if (tan && statSet.has('crit')) {
-					const scale = dw * A0 * B0;
-					tan.spells.forEach(({ cap, gain }, i) => {
+					tan.spells.forEach(({ cap, gain, mult = 1 }, i) => {
+						// the spell's % multipliers: spell %, and the % of its range
+						const scale = dw * A0 * mult;
 						if (gain <= 0) return;
 						// u <= Critique, u <= cap: maximizing makes u = min(Critique, cap)
 						const u = lp.addVar(`cu${i}`, 'continuous', -1000, cap);

@@ -65,13 +65,15 @@ const NO_RES: ResFactors = {
 
 const pctFactor = (pct: number | undefined) => Math.max(0, 100 - Math.min(100, pct ?? 0)) / 100;
 
-let memo: { res: TargetRes; range: RangeKind; f: ResFactors } | undefined;
+/** Last factors per range (a combo can mix ranged and melee spells). */
+const memo: Partial<Record<RangeKind, { res: TargetRes; f: ResFactors }>> = {};
 
 export function resFactors(res: TargetRes | undefined, range: RangeKind): ResFactors {
 	if (!res) return NO_RES;
-	if (memo && memo.res === res && memo.range === range) return memo.f;
+	const m = memo[range];
+	if (m && m.res === res) return m.f;
 	const f = computeFactors(res, range);
-	memo = { res, range, f };
+	memo[range] = { res, f };
 	return f;
 }
 
@@ -316,11 +318,19 @@ export function damageStats(spell: Spell, range: RangeKind, stats?: StatVec): St
 export interface ComboEntry {
 	spell: Spell;
 	casts: number;
+	/** Cast at range or in melee (% Distance / % Mêlée); unset: the query's choice. */
+	range?: RangeKind;
 }
 export type Combo = ComboEntry[];
 
+export const RANGES: readonly RangeKind[] = ['ranged', 'melee'];
+/** The % damage stat of a range. */
+export const rangeStat = (r: RangeKind): StatKey => (r === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct');
+/** The spells of a combo cast at one range (`def`: the range of entries without one). */
+export const comboAt = (combo: Combo, range: RangeKind, def: RangeKind): Combo => combo.filter((e) => (e.range ?? def) === range);
+
 export interface ComboDamage {
-	spells: Array<{ spell: Spell; casts: number; result: SpellDamageResult }>;
+	spells: Array<{ spell: Spell; casts: number; range: RangeKind; result: SpellDamageResult }>;
 	/** Sum over spells of casts × expected damage. */
 	expected: number;
 	/** The fixed crit chance used, if any (crit modes "no crit" / "always crit"). */
@@ -354,18 +364,26 @@ export function critAt(spell: Spell, level: CritLevel): number {
 }
 
 export function comboDamage(combo: Combo, stats: StatVec, opts: DamageOptions): ComboDamage {
-	const spells = combo.map(({ spell, casts }) => ({ spell, casts, result: spellDamage(spell, stats, opts) }));
+	const spells = combo.map(({ spell, casts, range = opts.range }) => ({
+		spell,
+		casts,
+		range,
+		result: spellDamage(spell, stats, { ...opts, range })
+	}));
 	const out: ComboDamage = { spells, expected: spells.reduce((s, x) => s + x.casts * x.result.expected, 0) };
 	if (opts.fixedCrit !== undefined) out.fixedCrit = opts.fixedCrit;
 	if (hasRes(opts.res)) out.res = opts.res;
 	return out;
 }
 
-/** Linear expected combo damage (before % multipliers) at a crit level, against a target. */
-export function comboLinear(combo: Combo, level: CritLevel, res?: ResFactors): LinearExpr {
+/**
+ * Linear expected combo damage (before % multipliers) at a crit level, against a target (each
+ * spell with the target's resistance for its range; `range` for spells without one).
+ */
+export function comboLinear(combo: Combo, level: CritLevel, targetRes: TargetRes | undefined, range: RangeKind): LinearExpr {
 	const out: LinearExpr = { constant: 0, coef: {} };
-	for (const { spell, casts } of combo) {
-		const e = expectedDamageLinear(spell, critAt(spell, level), res);
+	for (const { spell, casts, range: r = range } of combo) {
+		const e = expectedDamageLinear(spell, critAt(spell, level), resFactors(targetRes, r));
 		out.constant += casts * e.constant;
 		if (e.post) out.post = (out.post ?? 0) + casts * e.post;
 		for (const [k, v] of Object.entries(e.coef)) addCoef(out, k as StatKey, casts * (v ?? 0));
@@ -377,14 +395,15 @@ export function comboLinear(combo: Combo, level: CritLevel, res?: ResFactors): L
  * Expected combo damage before % multipliers, with the build's actual crit chances (what the
  * target's % resistances leave of it; its fixed resistances are not in it).
  */
-export function comboPreMultiplier(combo: Combo, stats: StatVec, res?: ResFactors): number {
+export function comboPreMultiplier(combo: Combo, stats: StatVec, targetRes: TargetRes | undefined, range: RangeKind): number {
 	let v = 0;
-	for (const { spell, casts } of combo) v += casts * evalLinear(expectedDamageLinear(spell, critChance(spell, stats), res), stats);
+	for (const { spell, casts, range: r = range } of combo)
+		v += casts * evalLinear(expectedDamageLinear(spell, critChance(spell, stats), resFactors(targetRes, r)), stats);
 	return v;
 }
 
 export function comboDamageStats(combo: Combo, range: RangeKind, fixedCrit?: number, stats?: StatVec): StatKey[] {
-	const all = new Set(combo.flatMap(({ spell }) => damageStats(spell, range, stats)));
+	const all = new Set(combo.flatMap(({ spell, range: r = range }) => damageStats(spell, r, stats)));
 	// Crit chance fixed by the crit mode: Critique no longer matters, nor crit damage without crits.
 	if (fixedCrit !== undefined) all.delete('crit');
 	if (fixedCrit === 0) all.delete('critDamage');

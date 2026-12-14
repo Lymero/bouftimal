@@ -138,6 +138,14 @@
 	}
 	/** Past this many spells, the rows under the grid give way to a one-line summary. */
 	const LIST_MAX = 4;
+	/** A spell cast at the other range than the default (the Distance / Mêlée switch). */
+	function toggleRange(i: number) {
+		const e = (query.combo ?? [])[i];
+		if (!e) return;
+		const next = (e.range ?? query.range) === 'melee' ? 'ranged' : 'melee';
+		if (next === query.range) delete e.range;
+		else e.range = next;
+	}
 	function setCasts(i: number, n: number) {
 		const list = query.combo ?? [];
 		if (n <= 0) query.combo = list.filter((_, j) => j !== i);
@@ -789,6 +797,7 @@
 						{#each query.combo ?? [] as entry, i (i)}
 							{@const sd = data.spells.find((s) => s.id === entry.spellId)}
 							{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
+							{@const r = entry.range ?? query.range}
 							<div class="spell-row">
 								<SpellImg iconId={sd?.iconId} size={22} />
 								<div class="spell-text">
@@ -805,6 +814,16 @@
 										</span>
 									{/if}
 								</div>
+								<button
+									type="button"
+									class="range-chip"
+									class:melee={r === 'melee'}
+									title={t.spellRangeHelp}
+									aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
+									onclick={() => toggleRange(i)}
+								>
+									{r === 'melee' ? t.meleeShort : t.rangedShort}
+								</button>
 								<div class="stepper" role="group" aria-label={t.casts}>
 									<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
 									<span aria-live="polite">{entry.casts}</span>
@@ -1680,6 +1699,21 @@
 	.spell-info b {
 		color: var(--text) !important;
 		font-weight: 700;
+	}
+	.range-chip {
+		flex: none;
+		min-width: 46px;
+		padding: 2px 7px;
+		border: 1px solid var(--border);
+		border-radius: 7px;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+	}
+	.range-chip.melee {
+		color: var(--text);
+		border-color: var(--muted);
 	}
 	.stepper {
 		flex: none;
