@@ -13,7 +13,7 @@ import { setBonus } from './items';
 import { expandTargets, fixedCritOf, type CritMode, type Target } from './query';
 export { fixedCritOf };
 import { CHARACTERISTICS, addInto, type Characteristic, type StatKey, type StatVec } from './stats';
-import type { ItemSet, ItemVariant } from './types';
+import type { Item, ItemSet, ItemVariant } from './types';
 
 export interface TargetReport {
 	stat: StatKey;
@@ -33,6 +33,22 @@ export interface BuildEvaluation {
 	unmetConditions: number[]; // item ids
 	targets: TargetReport[];
 	damage?: ComboDamage;
+}
+
+/**
+ * An item's conditions, parsed once per item and character (the solver's polish and the
+ * "À la place" list evaluate thousands of builds).
+ */
+const parsed = new WeakMap<Item, { key: string; dnf: ReturnType<typeof toStatDnf>; limit: number | undefined }>();
+function conditionsOf(item: Item, ctx: { level: number; breedId: number }) {
+	const key = `${ctx.level}:${ctx.breedId}`;
+	let c = parsed.get(item);
+	if (!c || c.key !== key) {
+		const tree = parseCriteria(item.criteria);
+		c = { key, dnf: toStatDnf(tree, ctx), limit: setBonusLimit(tree) };
+		parsed.set(item, c);
+	}
+	return c;
 }
 
 export function evaluateBuild(
@@ -77,9 +93,7 @@ export function evaluateBuild(
 	const unmet: number[] = [];
 	const bonusesWorn = setBonusCount([...counts.values()].map((ids) => ids.size));
 	for (const v of variants) {
-		const tree = parseCriteria(v.item.criteria);
-		const dnf = toStatDnf(tree, ctx);
-		const limit = setBonusLimit(tree);
+		const { dnf, limit } = conditionsOf(v.item, ctx);
 		const ok =
 			checkDnf(dnf, (stat, base) => (base ? (baseChars[stat] ?? 0) : (total[stat] ?? 0))) &&
 			(limit === undefined || bonusesWorn <= limit);
