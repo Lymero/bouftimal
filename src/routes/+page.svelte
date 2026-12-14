@@ -492,7 +492,7 @@
 				</div>
 				<div class="alloc-row">
 				<span class="field-label">{t.points}</span>
-				<div class="seg" role="radiogroup" aria-label={t.points}>
+				<div class="seg mini" role="radiogroup" aria-label={t.points}>
 					<label class:on={query.character.autoAllocate}>
 						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
 						{t.autoAllocate}
@@ -1227,7 +1227,7 @@
 		gap: 6px 10px;
 	}
 	.alloc-row .seg {
-		flex: 1 1 180px;
+		flex: none;
 	}
 	.row {
 		display: flex;
