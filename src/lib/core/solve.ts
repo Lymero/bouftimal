@@ -757,7 +757,9 @@ export async function solveQuery(
 		seen.add(k);
 		builds.push(b);
 	}
-	builds.sort((x, y) => y.score - x.score);
+	// Same order as the search: fewest missed targets, then smallest shortfall, then score (by
+	// score alone, a closest-match alternative that misses the targets by more could come first).
+	builds.sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0));
 
 	const allMet = builds[0].evaluation.targets.every((t) => t.met);
 	return {
