@@ -38,10 +38,10 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Effect texts: plural marks rendered ("Repousse de 2 cases", no stray "}").
 - Dofus Tacheté counted as +20 Dommages (its passive), through `PASSIVE_STATS` in normalize.ts.
 - Runes de transcendance: a switch in "Exos et overs" lets the solver add one trans per item
-  (in-game Ta/Pata/Rata list; not on exo/over items; threshold line weight + 40/60/80 ≤ 100;
+  (Ta/Pata/Rata with the Dofus wiki's bonuses and caps; not on exo/over items;
   elemental trans only on items without a Dracorune). The search settles without trans first,
-  then adds them. Benchmarks at 60 s: Huppermage 1 442 → 1 529, Eniripsa 3 341 → 3 514,
-  Huppermage crit 5 630 → 6 014.
+  then adds them. Benchmarks at 60 s: Huppermage 1 442 → 1 531, Eniripsa 3 341 → 3 514,
+  Huppermage crit 5 630 → 5 953.
 
 ### UI
 
@@ -76,8 +76,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   the weapon row has one). Decide where it goes, if it stays.
 - 6 · Exact swaps ("À la place" and the final polish) never try a Dracorune, or a trans rune, on the
   new item and keep the characteristic points fixed.
-- Trans runes: confirm the threshold rule in game, and the values of Pata Ré Cri and Rata Pod (left
-  out). With trans on, each local-search solve is slower (about 4× the variants); a smaller model
+- Trans runes: Neutral damage/resistance runes use the other elements' caps (the wiki has no
+  Neutral line); check in game. With trans on, each local-search solve is slower (about 4× the variants); a smaller model
   (e.g. trans as counted kinds like exos) could help.
 - 32 · `game.json` has a fixed URL: browsers or a CDN can keep the old file after a refresh. Add a
   content hash or version to its URL.

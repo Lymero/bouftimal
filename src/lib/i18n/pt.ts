@@ -165,7 +165,7 @@ const t: Messages = {
 	exoTag: 'Exo a fazer',
 	allowTrans: 'Runas de transcendência',
 	allowTransHelp:
-		'O solver pode adicionar uma runa de transcendência (Ta, Pata, Rata: +2% Crítico, +8 Danos críticos, +1% Danos de feitiços…) aos itens: uma por item, nunca num item com exo ou over, e abaixo do limite da característica (peso da linha + 40/60/80 ≤ 100). A busca fica mais lenta.',
+		'O solver pode adicionar uma runa de transcendência (Ta, Pata, Rata: +2% Crítico, +8 Danos críticos, +1% Danos de feitiços…) aos itens: uma por item, nunca num item com exo ou over, e abaixo do limite da característica (a linha do item não pode passar do máximo da runa: 2% Crítico para Pata Cri, 6% para Ta Cri, 301 Vitalidade para Ta Vi…). A busca fica mais lenta.',
 	transTag: 'Trans a fazer',
 	searchItem: 'Buscar um item…',
 	itemsHint: 'Procure um item para impô-lo ou excluí-lo.',

@@ -96,7 +96,7 @@ src/lib/core/           pure TypeScript, no UI
   conditions.ts         item conditions parser (CA>100&CP<12, PG=8, PL>50, pk<2…)
   dracorune.ts          Dracorune rules (Ocre/Pourpre/Turquoise/Émeraude, Ivoire, Ébène)
   exo.ts                exos and overs: which items can take them, placement by matching
-  trans.ts              runes de transcendance: the rune list, the threshold, trans variants
+  trans.ts              runes de transcendance: the runes and their caps, trans variants
   damage.ts             spell damage formula, target resistances, crit levels, linear form
   query.ts              the search query, its defaults, and sanitizing (links, old versions)
   prepare.ts            candidates: filtering, rolls, Dracorune variants, dominance pruning
@@ -213,16 +213,16 @@ its stat is in a constraint or the objective.
 
 The "Runes de transcendance" switch (in the same card, off by default) lets the solver add one
 trans rune to items: Ta / Pata / Rata, e.g. +2 % Critique (Pata Cri), +8 Dommages Critiques
-(Pata Do Cri), +1 % Dommages aux sorts (Ta Do Per So), +20 Intelligence (Rata Ine). The list
-and values are the in-game runes (`TRANS_RUNES` in `trans.ts`; Pata Ré Cri and Rata Pod are left
-out, their values could not be checked). Forgemagie rules:
+(Pata Do Cri), +1 % Dommages aux sorts (Ta Do Per So), +20 Intelligence (Rata Ine). The runes,
+their bonuses and their caps are the Dofus wiki's "Transcendence Rune" table (`TRANS_RUNES` in
+`trans.ts`). Forgemagie rules:
 
 - One trans per item, and never on an item that has an exo or an over (an item gets one or the
   other). Not on Dofus, trophies, prysmaradites, pets, mounts or shields, like exos.
-- Threshold: when the item already has a line of that stat, the line's weight (the forgemagie
-  rune weights: 1 per point of Force, 0.2 of Vitalité, 10 per % Critique, 15 per % Dommages…)
-  plus 40 (Ta), 60 (Pata) or 80 (Rata) may not go past 100. Ta Vi goes on items with up to 300
-  Vitalité, Pata Cri up to 4 % Critique, Ta Do Per So up to 4 % Dommages aux sorts.
+- Cap: each rune has a highest value the item's line of that stat may have before the rune
+  (the Dofus wiki's "max pre-transcended stat"): Ta Vi up to 301 Vitalité, Pata Vi 204, Rata Vi
+  105; Ta Cri up to 6 % Critique, Pata Cri 2 %; Ta Do Per So up to 3 % Dommages aux sorts. A stat
+  the item does not have always fits.
 - A Dracorune can still go on a transcended item. Since a Dracorune moves or merges elemental
   lines, elemental trans runes (characteristics, damages, resistances, Puissance) are only put
   on items without a Dracorune; the others go on draconized items too.
@@ -233,7 +233,7 @@ listed, a trans variant never prunes one without a trans (that one could still t
 Variants are about 4× more, so each solve is slower: the local search first settles without
 trans (pairs of slot kinds), then the best trans are put on that build by exact swaps (each worn
 item's trans changed, added or taken off) and the search goes on with them. At 60 s (4 cores):
-Huppermage 1 442 → 1 529, Eniripsa 3 341 → 3 514, Huppermage crit 5 630 → 6 014.
+Huppermage 1 442 → 1 531, Eniripsa 3 341 → 3 514, Huppermage crit 5 630 → 5 953.
 
 ### Time budget
 
@@ -324,8 +324,9 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
 - Tests and scripts run HiGHS in-process (Node), where an overrunning solve can't be stopped: a
   query there can take longer than its budget. The website is not affected.
 - Item rolls are "perfect" (or average/minimum). The only exos and overs are the ones you list.
-- Trans runes: the threshold rule (line weight + 40/60/80 ≤ 100) comes from players' reports,
-  not an official page. The rune's own level is not checked against the item's.
+- Trans runes: the caps come from the Dofus wiki, which has no Neutral line: Neutral damage and
+  resistance runes take the other elements' values. The rune's own level is not checked against
+  the item's.
 - Spell lines that need an in-fight state, a counter or a set-up are left out: Torrent Arcanique,
   for example, is computed without its combination bonuses. Lines in the best, worst or a random
   element, and poisons (ticks × turns), are counted.

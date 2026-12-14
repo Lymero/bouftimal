@@ -23,18 +23,27 @@ describe('runes de transcendance', () => {
 		expect(rune('power', 'pata').value).toBe(9);
 	});
 
-	it('threshold: line weight + 40/60/80 at most 100', () => {
-		// Ta Vi up to 300 Vitalité, Pata Vi up to 200, Rata Vi up to 100
-		expect(transFits({ vitality: 300 }, rune('vitality', 'ta'))).toBe(true);
-		expect(transFits({ vitality: 305 }, rune('vitality', 'ta'))).toBe(false);
-		expect(transFits({ vitality: 200 }, rune('vitality', 'pata'))).toBe(true);
-		expect(transFits({ vitality: 201 }, rune('vitality', 'pata'))).toBe(false);
-		expect(transFits({ vitality: 100 }, rune('vitality', 'rata'))).toBe(true);
-		// Pata Cri up to 4 % crit, Ta Cri up to 6 %
-		expect(transFits({ crit: 4 }, rune('crit', 'pata'))).toBe(true);
-		expect(transFits({ crit: 5 }, rune('crit', 'pata'))).toBe(false);
+	it('has the wiki values for the runes left out before', () => {
+		expect(rune('critRes', 'pata')).toMatchObject({ value: 12, cap: 10 });
+		expect(rune('critRes', 'ta')).toMatchObject({ value: 9, cap: 17 });
+		expect(rune('pods', 'rata')).toMatchObject({ value: 400, cap: 84 });
+	});
+
+	it('cap: the line before the rune may be at most the max pre-transcended stat', () => {
+		expect(transFits({ vitality: 301 }, rune('vitality', 'ta'))).toBe(true);
+		expect(transFits({ vitality: 302 }, rune('vitality', 'ta'))).toBe(false);
+		expect(transFits({ vitality: 204 }, rune('vitality', 'pata'))).toBe(true);
+		expect(transFits({ vitality: 205 }, rune('vitality', 'pata'))).toBe(false);
+		expect(transFits({ vitality: 105 }, rune('vitality', 'rata'))).toBe(true);
+		expect(transFits({ vitality: 106 }, rune('vitality', 'rata'))).toBe(false);
+		// Pata Cri up to 2 % crit, Ta Cri up to 6 %
+		expect(transFits({ crit: 2 }, rune('crit', 'pata'))).toBe(true);
+		expect(transFits({ crit: 3 }, rune('crit', 'pata'))).toBe(false);
 		expect(transFits({ crit: 6 }, rune('crit', 'ta'))).toBe(true);
 		expect(transFits({ crit: 7 }, rune('crit', 'ta'))).toBe(false);
+		// Ta Do Per So up to 3 %
+		expect(transFits({ spellDmgPct: 3 }, rune('spellDmgPct', 'ta'))).toBe(true);
+		expect(transFits({ spellDmgPct: 4 }, rune('spellDmgPct', 'ta'))).toBe(false);
 		// a stat the item doesn't have (or has negative) always fits
 		expect(transFits({}, rune('crit', 'pata'))).toBe(true);
 		expect(transFits({ crit: -5 }, rune('crit', 'pata'))).toBe(true);
@@ -42,11 +51,13 @@ describe('runes de transcendance', () => {
 
 	it('picks the best rank that fits, per stat', () => {
 		const best = (stats: StatVec, stat: StatKey) => bestTransRunes(variant(stats)).find((r) => r.stat === stat);
-		expect(best({ crit: 3 }, 'crit')?.rank).toBe('pata');
+		expect(best({ crit: 2 }, 'crit')?.rank).toBe('pata');
 		expect(best({ crit: 5 }, 'crit')?.rank).toBe('ta');
 		expect(best({ crit: 7 }, 'crit')).toBeUndefined();
-		expect(best({ critDamage: 10 }, 'critDamage')?.rank).toBe('ta');
+		expect(best({ critDamage: 6 }, 'critDamage')?.rank).toBe('ta');
+		expect(best({ critDamage: 10 }, 'critDamage')).toBeUndefined();
 		expect(best({ strength: 30 }, 'strength')?.rank).toBe('pata');
+		expect(best({ strength: 20 }, 'strength')?.rank).toBe('rata');
 	});
 
 	it('only on forgemageable items without an exo or a trans', () => {
@@ -68,8 +79,8 @@ describe('runes de transcendance', () => {
 	});
 
 	it('adds the rune to the stats and the key', () => {
-		const [v] = transVariants(variant({ crit: 3, vitality: 200 }), (k) => k === 'crit');
-		expect(v.stats).toEqual({ crit: 5, vitality: 200 });
+		const [v] = transVariants(variant({ crit: 2, vitality: 200 }), (k) => k === 'crit');
+		expect(v.stats).toEqual({ crit: 4, vitality: 200 });
 		expect(v.key).toBe('1+trans:crit:pata');
 		expect(v.trans).toEqual(rune('crit', 'pata'));
 	});

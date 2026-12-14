@@ -164,7 +164,7 @@ const t: Messages = {
 	exoTag: 'Exo to make',
 	allowTrans: 'Transcendence runes',
 	allowTransHelp:
-		"The solver may add a transcendence rune (Ta, Pata, Rata: +2% Critical, +8 Critical Damage, +1% Spell Damage…) to items: one per item, never on an item with an exo or an over, and under the stat's threshold (line weight + 40/60/80 ≤ 100). The search is slower.",
+		"The solver may add a transcendence rune (Ta, Pata, Rata: +2% Critical, +8 Critical Damage, +1% Spell Damage…) to items: one per item, never on an item with an exo or an over, and under the stat's threshold (the item\'s line may not be above the rune\'s maximum: 2% Critical for Pata Cri, 6% for Ta Cri, 301 Vitality for Ta Vi…). The search is slower.",
 	transTag: 'Trans to make',
 	searchItem: 'Search an item…',
 	itemsHint: 'Search an item to impose or exclude it.',

@@ -3,14 +3,13 @@
  * +8 Dommages Critiques, +1 % Dommages aux sorts, …) and locks the item against any later
  * forgemagie. The solver may add one to any item it picks, when the option is on.
  *
- * Rules (Dofus forgemagie; the rune list is the in-game one, 81 runes in three ranks):
+ * Rules (Dofus forgemagie; runes, bonuses and caps from the Dofus wiki's "Transcendence Rune" table):
  * - One trans per item, and never on an item that has an exo or an over: an item gets either one
  *   exo/over from the "Exos et overs" list or one trans, not both.
  * - Not on Dofus, trophies, prysmaradites, pets, mounts or shields (like exos, see `canExo`).
- * - Threshold: when the item already has a line of the rune's stat, that line's weight plus the
- *   rune's weight (Ta 40, Pata 60, Rata 80) must stay at most 100. So a Ta Vi (+50) goes on items
- *   with up to 300 Vitalité, a Pata Vi (+75) up to 200 and a Rata Vi (+100) up to 100; a Pata Cri
- *   (+2 %) up to 4 % Critique. A stat the item does not have is always allowed.
+ * - Cap: each rune has a highest value the item's line of that stat may have before the rune
+ *   ("max pre-transcended stat"): Ta Vi up to 301 Vitalité, Pata Vi up to 204, Rata Vi up to 105;
+ *   Pata Cri up to 2 % Critique, Ta Cri up to 6 %. A stat the item does not have always fits.
  * - A Dracorune can still be applied to a transcended item, after the trans. Elemental lines
  *   (characteristics, damages, resistances, Puissance, Dommages) are what Dracorunes move or
  *   merge, so their trans runes are only placed on items without a Dracorune (whose result
@@ -26,92 +25,136 @@ export interface TransRune {
 	stat: StatKey;
 	rank: TransRank;
 	value: number;
+	/** Highest value the item's line of that stat may have before the rune. */
+	cap: number;
 }
 
 /** "Ta", "Pata", "Rata": the rune's rank as the game names it. */
 export const transRankLabel = (rank: TransRank) => rank[0].toUpperCase() + rank.slice(1);
 
-/** Weight a trans rune counts for in the threshold, by rank. */
-export const TRANS_RANK_WEIGHT: Record<TransRank, number> = { ta: 40, pata: 60, rata: 80 };
+/** [bonus, cap] per rank (Ta, Pata, Rata); undefined where the rank does not exist. */
+type Tiers = [ta?: [number, number], pata?: [number, number], rata?: [number, number]];
 
-/** Line weight + rune weight may not go past this. */
-export const TRANS_LIMIT = 100;
+const RANKS: readonly TransRank[] = ['ta', 'pata', 'rata'];
+const runes = (stats: readonly StatKey[], tiers: Tiers): TransRune[] =>
+	stats.flatMap((stat) => tiers.flatMap((t, i) => (t ? [{ stat, rank: RANKS[i], value: t[0], cap: t[1] }] : [])));
 
-/** Forgemagie weight of one point of each stat (the rune weights of the game). */
-export const STAT_WEIGHT: Partial<Record<StatKey, number>> = {
-	vitality: 0.2,
-	strength: 1,
-	intelligence: 1,
-	chance: 1,
-	agility: 1,
-	power: 2,
-	crit: 10,
-	critDamage: 5,
-	neutralDamage: 5,
-	earthDamage: 5,
-	fireDamage: 5,
-	waterDamage: 5,
-	airDamage: 5,
-	pushDamage: 5,
-	heals: 10,
-	initiative: 0.1,
-	pods: 0.25,
-	lock: 4,
-	dodge: 4,
-	apReduction: 7,
-	mpReduction: 7,
-	apParry: 7,
-	mpParry: 7,
-	critRes: 2,
-	pushRes: 2,
-	neutralResPct: 6,
-	earthResPct: 6,
-	fireResPct: 6,
-	waterResPct: 6,
-	airResPct: 6,
-	spellDmgPct: 15,
-	weaponDmgPct: 15,
-	rangedDmgPct: 15,
-	meleeDmgPct: 15,
-	rangedResPct: 15,
-	meleeResPct: 15
-};
-
-const ranks = (stat: StatKey, ta?: number, pata?: number, rata?: number): TransRune[] =>
-	(
-		[
-			['ta', ta],
-			['pata', pata],
-			['rata', rata]
-		] as const
-	)
-		.filter(([, v]) => v !== undefined)
-		.map(([rank, value]) => ({ stat, rank, value: value! }));
-
-/**
- * The trans runes of the game (values read from the in-game items). Pata Ré Cri and Rata Pod
- * are left out: their values could not be checked.
- */
+/** Every trans rune of the game, with its bonus and cap (Dofus wiki, "Transcendence Rune"). */
 export const TRANS_RUNES: readonly TransRune[] = [
-	...(['strength', 'intelligence', 'chance', 'agility'] as const).flatMap((k) => ranks(k, 10, 15, 20)),
-	...ranks('vitality', 50, 75, 100),
-	...ranks('power', 6, 9, 12),
-	...ranks('heals', 4, 7, 10),
-	...ELEMENTS.flatMap((e) => ranks(ELEMENT_DAMAGE[e], 2, 4, 6)),
-	...ranks('crit', 1, 2),
-	...ranks('critDamage', 6, 8),
-	...ranks('pushDamage', 6, 8),
-	...ranks('critRes', 9),
-	...ranks('pushRes', 9, 12),
-	...(['apReduction', 'mpReduction'] as const).flatMap((k) => ranks(k, 2, 3, 4)),
-	...(['apParry', 'mpParry'] as const).flatMap((k) => ranks(k, 2, 4, 6)),
-	...(['lock', 'dodge'] as const).flatMap((k) => ranks(k, 4, 6, 8)),
-	...ranks('initiative', 100, 150, 200),
-	...ranks('pods', 100, 200),
-	...ELEMENTS.flatMap((e) => ranks(ELEMENT_RES_PCT[e], 2)),
-	...(['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct', 'rangedResPct', 'meleeResPct'] as const).flatMap((k) => ranks(k, 1))
+	...runes(
+		['strength', 'intelligence', 'chance', 'agility'],
+		[
+			[10, 61],
+			[15, 41],
+			[20, 21]
+		]
+	),
+	...runes(
+		ELEMENTS.map((e) => ELEMENT_DAMAGE[e]),
+		[
+			[2, 12],
+			[4, 8],
+			[6, 4]
+		]
+	),
+	...runes(
+		['vitality'],
+		[
+			[50, 301],
+			[75, 204],
+			[100, 105]
+		]
+	),
+	...runes(
+		['initiative'],
+		[
+			[100, 610],
+			[150, 410],
+			[200, 210]
+		]
+	),
+	...runes(
+		['power'],
+		[
+			[6, 30],
+			[9, 20],
+			[12, 10]
+		]
+	),
+	...runes(
+		ELEMENTS.map((e) => ELEMENT_RES_PCT[e]),
+		[[2, 3]]
+	),
+	...runes(
+		['pushRes'],
+		[
+			[9, 20],
+			[12, 10]
+		]
+	),
+	...runes(
+		['critRes'],
+		[
+			[9, 17],
+			[12, 10]
+		]
+	),
+	...runes(
+		['apReduction', 'mpReduction'],
+		[
+			[2, 8],
+			[3, 5],
+			[4, 3]
+		]
+	),
+	...runes(
+		['apParry', 'mpParry'],
+		[
+			[2, 8],
+			[4, 5],
+			[6, 3]
+		]
+	),
+	...runes(
+		['pods'],
+		[
+			[100, 250],
+			[200, 150],
+			[400, 84]
+		]
+	),
+	...runes(
+		['dodge', 'lock'],
+		[
+			[4, 15],
+			[6, 10],
+			[8, 5]
+		]
+	),
+	...runes(
+		['critDamage', 'pushDamage'],
+		[
+			[6, 8],
+			[8, 4]
+		]
+	),
+	...runes(
+		['heals'],
+		[
+			[4, 6],
+			[7, 4],
+			[10, 2]
+		]
+	),
+	...runes(
+		['crit'],
+		[
+			[1, 6],
+			[2, 2]
+		]
+	),
+	...runes(['rangedDmgPct', 'meleeDmgPct', 'spellDmgPct', 'weaponDmgPct', 'rangedResPct', 'meleeResPct'], [[1, 3]])
 ];
-
 /** Stats a Dracorune can move or merge: their trans runes only go on items without one. */
 export const DRACORUNE_STATS: ReadonlySet<StatKey> = new Set<StatKey>([
 	...ELEMENTS.flatMap((e) => [ELEMENT_STAT[e], ELEMENT_DAMAGE[e], ELEMENT_RES_PCT[e], ELEMENT_RES_FIXED[e]]),
@@ -119,11 +162,9 @@ export const DRACORUNE_STATS: ReadonlySet<StatKey> = new Set<StatKey>([
 	'damage'
 ]);
 
-/** Whether the threshold lets this rune go on an item with these stats. */
+/** Whether the cap lets this rune go on an item with these stats. */
 export function transFits(stats: ItemVariant['stats'], rune: TransRune): boolean {
-	const line = stats[rune.stat] ?? 0;
-	if (line <= 0) return true;
-	return line * (STAT_WEIGHT[rune.stat] ?? 0) + TRANS_RANK_WEIGHT[rune.rank] <= TRANS_LIMIT + 1e-9;
+	return (stats[rune.stat] ?? 0) <= rune.cap;
 }
 
 /** Whether a variant can still take a trans (forgemageable, no exo or trans yet). */
