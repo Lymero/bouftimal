@@ -41,7 +41,6 @@ const t: Messages = {
 	less: 'Menos',
 	more: 'Más',
 	weight: 'Peso',
-	importances: 'Prioridades',
 	companion: 'Compañero',
 	dracorune: 'Dracorruna',
 	stoppedNone: 'Detenido antes de encontrar un equipo.',

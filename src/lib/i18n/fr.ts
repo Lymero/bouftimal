@@ -136,7 +136,6 @@ export const fr = {
 	less: 'Moins',
 	more: 'Plus',
 	weight: 'Poids',
-	importances: 'Priorités',
 	companion: 'Compagnon',
 	dracorune: 'Dracorune',
 	stoppedNone: 'Arrêté avant d’avoir trouvé un stuff.',

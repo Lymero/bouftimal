@@ -234,14 +234,6 @@
 			query.combo = (query.combo ?? []).filter((e) => ids.has(e.spellId));
 	});
 
-	/** Priority fields stay hidden until asked for, or when a target already has one. */
-	let showPriority = $state(false);
-	$effect(() => {
-		if (query.targets.length < 2) showPriority = false;
-	});
-	const priorityShown = $derived(
-		showPriority || query.targets.some((tg) => typeof tg.weight === 'number' && Number.isFinite(tg.weight) && tg.weight !== 1)
-	);
 	const opSign = (op: Target['op']) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
 	/** The button flips between ≥ and ≤ ('=' only comes from old links and goes to ≥). */
 	const nextOp = (op: Target['op']): Target['op'] => (op === '>=' ? '<=' : '>=');
@@ -378,7 +370,6 @@
 		undo = { query: $state.snapshot(query), weightRows: $state.snapshot(weightRows), result, hash: location.hash };
 		query = defaultQuery();
 		weightRows = [];
-		showPriority = false;
 		result = null;
 		solveError = '';
 		history.replaceState(null, '', location.pathname);
@@ -531,10 +522,10 @@
 
 				<fieldset class="card a-cons">
 					{@render title(t.constraints, t.hintTargets)}
-				{#if priorityShown && query.targets.length}
-					<div class="target head" aria-hidden="true">
+				{#if query.targets.length}
+					<div class="target head">
 						<span class="grow"></span>
-						<span class="num small-num" title={t.importanceHelp}>{t.importance}</span>
+						<span class="num small-num head-prio">{t.importance}<Hint text={t.importanceHelp} align="end" /></span>
 						<span class="icon-space"></span>
 					</div>
 				{/if}
@@ -543,9 +534,7 @@
 						<StatPicker options={targetStats} bind:value={() => tg.stat, (v) => (tg.stat = v as TargetStat)} label={t.colStat} />
 						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
 						<input type="number" bind:value={tg.value} aria-label={t.colValue} placeholder="—" class="num" />
-						{#if priorityShown}
-							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
-						{/if}
+						<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
 						<button type="button" class="icon" aria-label={t.remove} onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
 					</div>
 				{/each}
@@ -554,12 +543,6 @@
 					{#each targetPresets as p (p.label)}
 						<button type="button" class="chip plus" title={p.help} onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
 					{/each}
-					{#if query.targets.length > 1 && !priorityShown}
-						<span class="push">
-							<button type="button" class="link" onclick={() => (showPriority = true)}>{t.importances}</button>
-							<Hint text={t.importanceHelp} align="end" />
-						</span>
-					{/if}
 				</div>
 
 				</fieldset>
@@ -569,11 +552,7 @@
 				<div class="exo-rows">
 				{#each query.exos ?? [] as ex, i (i)}
 					<div class="target" data-row="exos">
-						<select bind:value={ex.stat} aria-label={t.colStat}>
-							{#each STAT_KEYS as k (k)}
-								<option value={k}>{statLabels[k]}</option>
-							{/each}
-						</select>
+						<StatPicker options={statOptions} bind:value={() => ex.stat, (v) => (ex.stat = v as StatKey)} label={t.colStat} />
 						{#if !FIXED_EXO.has(ex.stat)}
 							<input type="number" bind:value={ex.value} aria-label={t.exoValue} title={t.exoValue} placeholder="—" class="num" />
 						{/if}
@@ -1323,12 +1302,6 @@
 		color: var(--text);
 		border-color: var(--muted);
 	}
-	.push {
-		margin-left: auto;
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-	}
 	.sub {
 		font-size: 0.72rem;
 		color: var(--muted);
@@ -1599,17 +1572,24 @@
 		border-color: #4a4945;
 		cursor: pointer;
 	}
-	/* Constraint rows: sized to their content, the × right after the value. */
-	.target[data-row='targets'] > :global(.stat-picker) {
-		flex: 0 1 170px;
+	/* Constraint and exo rows: the stat takes the room, the numbers keep a fixed width. */
+	.target > :global(.stat-picker) {
+		flex: 1;
 	}
-	.target[data-row='targets'] > input.num:not(.small-num) {
+	.target[data-row='targets'] > input.num,
+	.target[data-row='exos'] > input.num {
 		flex: none;
 		width: 76px;
 	}
-	/* With priorities shown, that column sits at the right edge, under its header. */
 	.target[data-row='targets'] > input.small-num {
-		margin-left: auto;
+		width: 64px;
+	}
+	.head-prio {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
+		flex: none;
+		width: 64px;
 	}
 	.exo-rows {
 		display: grid;

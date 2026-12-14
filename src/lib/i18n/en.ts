@@ -41,7 +41,6 @@ const t: Messages = {
 	less: 'Less',
 	more: 'More',
 	weight: 'Weight',
-	importances: 'Priorities',
 	companion: 'Sidekick',
 	dracorune: 'Dracorune',
 	stoppedNone: 'Stopped before finding a build.',
