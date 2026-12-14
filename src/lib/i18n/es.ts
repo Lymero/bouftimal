@@ -26,8 +26,6 @@ const t: Messages = {
 	res30: 'Res. ≥ 30 %',
 	res30Help: 'Al menos 30 % de resistencia en cada elemento',
 	targetRes: 'Resistencias del objetivo',
-	targetResHint:
-		'El daño se cuenta contra estas resistencias: primero las fijas, luego los %, y las res. críticas en los golpes críticos. Todo a 0: un objetivo sin resistencias.',
 	resPresetNone: 'Ninguna',
 	resPresetPvp: (pct) => `JcJ ${pct} %`,
 	resPresetHelp: (pct, fixed, crit, range) =>

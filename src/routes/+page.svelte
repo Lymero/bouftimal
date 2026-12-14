@@ -717,7 +717,6 @@
 					<!-- Resistances of the target the damage is counted against (none by default). -->
 					<details class="adv tres" bind:open={resOpen}>
 						<summary>{t.targetRes}{#if targetResText}<span class="tres-sum">{targetResText}</span>{/if}</summary>
-						<p class="adv-hint">{t.targetResHint}</p>
 						<div class="add-line tres-presets">
 							{#each RES_PRESETS as p (p.id)}
 								<button

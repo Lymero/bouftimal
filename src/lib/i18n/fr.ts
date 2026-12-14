@@ -121,8 +121,6 @@ export const fr = {
 	res30: 'Rés. ≥ 30 %',
 	res30Help: 'Au moins 30 % de résistance dans chaque élément',
 	targetRes: 'Résistances de la cible',
-	targetResHint:
-		'Les dommages sont comptés contre ces résistances : les fixes d’abord, puis les %, les rés. critiques sur les coups critiques. Tout à 0 : une cible sans résistance.',
 	resPresetNone: 'Aucune',
 	resPresetPvp: (pct: number) => `PvP ${pct} %`,
 	resPresetHelp: (pct: number, fixed: number, crit: number, range: number) =>
