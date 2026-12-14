@@ -102,10 +102,10 @@
 		width: max(100%, 420px);
 		max-width: calc(100vw - 32px);
 		margin: 0;
-		padding: 5px;
+		padding: 6px;
 		list-style: none;
 		display: grid;
-		grid-template-columns: repeat(auto-fill, minmax(128px, 1fr));
+		grid-template-columns: repeat(3, minmax(0, 1fr));
 		gap: 2px;
 		background: var(--panel);
 		border: 1px solid var(--line);
@@ -117,8 +117,8 @@
 		display: flex;
 		align-items: center;
 		gap: 8px;
-		padding: 5px 7px;
-		border: 1px solid transparent;
+		padding: 6px 8px;
+		border: none;
 		border-radius: 7px;
 		background: transparent;
 		color: var(--text);
@@ -129,8 +129,10 @@
 	.menu button:focus-visible {
 		background: var(--chip);
 	}
+	/* The pick is a filled cell, the same size as the others: nothing shifts. */
 	.menu button.on {
-		border-color: var(--accent);
 		background: var(--chip);
+		box-shadow: inset 0 0 0 1px var(--line);
+		font-weight: 700;
 	}
 </style>
