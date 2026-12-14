@@ -166,16 +166,21 @@ export function isGameMasterItem(raw: { name?: { en?: string }; criterions?: str
 export function effectText(template: string, e: { from: number; to?: number; value?: number }): string {
 	const p = [e.from, e.to ?? 0, e.value ?? 0];
 	const has = (n: number) => !!p[n - 1];
-	return template
-		.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1')
-		.replace(/\{\{?~(\d)(?:~(\d))?([^}]*)\}\}?/g, (_, a: string, b: string | undefined, txt: string) =>
-			(b ? has(Number(a)) && has(Number(b)) : has(Number(a))) ? txt : ''
-		)
-		.replace(/\{[^}]*\}/g, '')
-		.replace(/<[^>]+>/g, '')
-		.replace(/#([123])/g, (_, n: string) => (n !== '1' && !p[Number(n) - 1] ? '' : String(Math.abs(p[Number(n) - 1]))))
-		.replace(/\s+/g, ' ')
-		.trim();
+	return (
+		template
+			.replace(/\{\{[a-z]+,[^:}]*::([^}]*)\}\}/g, '$1')
+			// plural mark: "case{{~ps}}" is "cases" when #1 is above 1
+			.replace(/\{\{?~p([a-z]*)\}\}?/g, (_, txt: string) => (Math.abs(p[0]) > 1 ? txt : ''))
+			.replace(/\{\{?~(\d)(?:~(\d))?([^}]*)\}\}?/g, (_, a: string, b: string | undefined, txt: string) =>
+				(b ? has(Number(a)) && has(Number(b)) : has(Number(a))) ? txt : ''
+			)
+			.replace(/\{[^}]*\}/g, '')
+			.replace(/[{}]/g, '')
+			.replace(/<[^>]+>/g, '')
+			.replace(/#([123])/g, (_, n: string) => (n !== '1' && !p[Number(n) - 1] ? '' : String(Math.abs(p[Number(n) - 1]))))
+			.replace(/\s+/g, ' ')
+			.trim()
+	);
 }
 
 /** Item effect categories: 2 = weapon hit, 3 = bonus to one class spell. */

@@ -184,8 +184,9 @@ Résistance of that range. The model linearizes the multipliers per range.
 In the grid a click picks a spell (or takes off a cast) and the small + adds one. A spell's card
 (on hover; on a touch screen, a tap) is read-only: name, AP, damage, crit chance; on a touch screen
 it also has the buttons to pick the spell or change its casts. An imposed weapon's hit is not in
-the grid but on one row under it, with its settings: casts, Distance / Mêlée and forgemagie
-(choosing one picks the hit). Under that, one line counts the spells picked.
+the grid but on one row above it, with its settings: casts, Distance / Mêlée and forgemagie
+(choosing one picks the hit). The weapon's tooltip in a build then gives its hit in the FM
+element. Under the grid, one line counts the spells picked.
 
 ### Target resistances
 
@@ -296,7 +297,7 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
   for example, is computed without its combination bonuses. Lines in the best, worst or a random
   element, and poisons (ticks × turns), are counted.
 - A weapon hit can join the combo only once its weapon is imposed: the search does not pick a
-  weapon for its hit. Its row under the grid has an "FM" menu for elemental forgemagie: with the level 80
+  weapon for its hit. Its row above the grid has an "FM" menu for elemental forgemagie: with the level 80
   potions (Incendie, Tsunami, Séisme, Ouragan) every neutral damage line turns into that
   element at 100 %, as the game data says, and so does every neutral life steal (Masse de
   Glourdorak, whose lines are all steals, gets the menu too). The card marks steal lines "(vol)".

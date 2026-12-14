@@ -33,8 +33,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 16 · Weapon hits for an imposed weapon; elemental forgemagie (neutral damage and life steals →
   Feu / Eau / Terre / Air, level 80 potions, 100 %).
 - Spell picker: the grid only, with one "N sorts choisis" line under it; the hover card is
-  read-only. An imposed weapon's hit has one row under the grid with its casts, Distance / Mêlée
-  and forgemagie.
+  read-only. An imposed weapon's hit has one row above the grid with its casts, Distance / Mêlée
+  and forgemagie; the weapon's tooltip in a build gives its hit in the FM element.
+- Effect texts: plural marks rendered ("Repousse de 2 cases", no stray "}").
 
 ### UI
 

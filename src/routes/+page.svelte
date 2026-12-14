@@ -765,6 +765,55 @@
 
 				<fieldset class="card a-obj">
 					{@render title(t.objective, t.hintObjective)}
+					{#each weaponHits as w (w.id)}
+						{@const n = castsOf(w.id)}
+						{@const entry = entryOf(w.id)}
+						{@const sd = entry ? entrySpell(entry) : w}
+						{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
+						{@const r = entry?.range ?? query.range}
+						<!-- the imposed weapon's hit: one row with its settings -->
+						<div class="weapon-row" class:on={n > 0}>
+							<ItemImg iconId={w.iconId} slot="weapon" size={30} />
+							<div class="wr-text">
+								<b title="{t.weaponHit}{t.sep}{tr(w.name)}">{tr(w.name)}</b>
+								{#if g}{@const info = `${groupedText(g.normal).slice(0, 3).join(', ')} · ${g.apCost} ${statLabels.ap}`}<small title={info}>
+										{info}
+									</small>{/if}
+							</div>
+							<div class="wr-actions">
+								<div class="stepper" role="group" aria-label="{t.casts}{t.sep}{t.weaponHit}">
+									<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(w.id)}>−</button>
+									<span aria-live="polite">{n}</span>
+									<button type="button" aria-label={t.more} onclick={() => addCast(w.id)}>+</button>
+								</div>
+								<button
+									type="button"
+									class="range-chip"
+									class:melee={r === 'melee'}
+									title={t.spellRangeHelp}
+									aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
+									onclick={() => toggleRange(w.id)}
+								>
+									{r === 'melee' ? t.meleeShort : t.rangedShort}
+								</button>
+								{#if fmable(w)}
+									<select
+										class="fm-select"
+										class:on={!!entry?.fm}
+										title={t.fmHelp}
+										aria-label={t.fmHelp}
+										value={entry?.fm ?? ''}
+										onchange={(e) => setFm(w.id, e.currentTarget.value)}
+									>
+										<option value="">{t.fmNone}</option>
+										{#each MAIN_ELEMENTS as el (el)}
+											<option value={el}>{t.fmShort} {elementLabels[el]}</option>
+										{/each}
+									</select>
+								{/if}
+							</div>
+						</div>
+					{/each}
 					<div class="sub-line">
 						<span class="sub">{t.spellCombo}</span>
 						{#if hasCombo}
@@ -862,53 +911,6 @@
 							{/if}
 						</div>
 					{/if}
-					{#each weaponHits as w (w.id)}
-						{@const n = castsOf(w.id)}
-						{@const entry = entryOf(w.id)}
-						{@const sd = entry ? entrySpell(entry) : w}
-						{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-						{@const r = entry?.range ?? query.range}
-						<!-- the imposed weapon's hit: one row with its settings -->
-						<div class="weapon-row" class:on={n > 0}>
-							<ItemImg iconId={w.iconId} slot="weapon" size={30} />
-							<div class="wr-text">
-								<b>{t.weaponHit}{t.sep}{tr(w.name)}</b>
-								{#if g}<small>{g.apCost} {statLabels.ap} · {groupedText(g.normal).slice(0, 3).join(', ')}</small>{/if}
-							</div>
-							<div class="wr-actions">
-								<div class="stepper" role="group" aria-label="{t.casts}{t.sep}{t.weaponHit}">
-									<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(w.id)}>−</button>
-									<span aria-live="polite">{n}</span>
-									<button type="button" aria-label={t.more} onclick={() => addCast(w.id)}>+</button>
-								</div>
-								<button
-									type="button"
-									class="range-chip"
-									class:melee={r === 'melee'}
-									title={t.spellRangeHelp}
-									aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
-									onclick={() => toggleRange(w.id)}
-								>
-									{r === 'melee' ? t.meleeShort : t.rangedShort}
-								</button>
-								{#if fmable(w)}
-									<select
-										class="fm-select"
-										class:on={!!entry?.fm}
-										title={t.fmHelp}
-										aria-label={t.fmHelp}
-										value={entry?.fm ?? ''}
-										onchange={(e) => setFm(w.id, e.currentTarget.value)}
-									>
-										<option value="">{t.fmNone}</option>
-										{#each MAIN_ELEMENTS as el (el)}
-											<option value={el}>{t.fmShort} {elementLabels[el]}</option>
-										{/each}
-									</select>
-								{/if}
-							</div>
-						</div>
-					{/each}
 					{#if hasCombo}
 						<div class="combo-sum">
 							<span>{t.spellsPicked((query.combo ?? []).length)}</span>
@@ -1883,10 +1885,9 @@
 	}
 	.weapon-row {
 		display: flex;
-		flex-wrap: wrap;
 		align-items: center;
-		gap: 6px 10px;
-		margin-top: 8px;
+		gap: 8px;
+		margin: 4px 0 10px;
 		padding: 6px 8px;
 		border: 1px solid var(--border);
 		border-radius: 8px;
@@ -1900,28 +1901,37 @@
 		height: 30px;
 	}
 	.wr-text {
-		flex: 1 1 10rem;
+		flex: 1 1 0;
 		min-width: 0;
 		display: flex;
 		flex-direction: column;
 		font-size: 0.8rem;
 	}
+	.wr-text b,
+	.wr-text small {
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
 	.wr-text small {
 		color: var(--muted);
-		font-size: 0.74rem;
+		font-size: 0.72rem;
 	}
 	.wr-actions {
+		flex: none;
 		display: flex;
 		align-items: center;
-		gap: 6px;
+		gap: 5px;
 	}
 	.wr-actions .range-chip,
 	.wr-actions .fm-select {
 		min-height: 28px;
-		font-size: 0.75rem;
+	}
+	.wr-actions .range-chip {
+		min-width: 0;
 	}
 	.wr-actions .fm-select {
-		max-width: none;
+		max-width: 84px;
 	}
 	.stepper button:disabled {
 		opacity: 0.35;

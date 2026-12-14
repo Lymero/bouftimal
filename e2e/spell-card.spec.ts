@@ -15,7 +15,7 @@ test("a spell's hover card is read-only and lets the pointer through", async ({ 
 	await expect(card).toBeHidden();
 });
 
-test("an imposed weapon's hit has one row under the spells, with its settings", async ({ page }) => {
+test("an imposed weapon's hit has one row above the spells, with its settings", async ({ page }) => {
 	// Masse de Glourdorak imposed: its three hits are neutral life steals
 	const q = Buffer.from(JSON.stringify({ v: 2, lockedItems: [32238] })).toString('base64url');
 	await page.goto(`/#q=${q}`);

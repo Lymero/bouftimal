@@ -307,6 +307,8 @@ describe('other item effects', () => {
 	it('fills effect templates', () => {
 		expect(effectText('#1{{~1~2 à }}#2 Force', { from: 10, to: 15 })).toBe('10 à 15 Force');
 		expect(effectText('#1{{~1~2 à }}#2 Force', { from: 10, to: 0 })).toBe('10 Force');
+		expect(effectText('Repousse de #1 case{{~ps}}', { from: 2 })).toBe('Repousse de 2 cases');
+		expect(effectText('Repousse de #1 case{{~ps}}', { from: 1 })).toBe('Repousse de 1 case');
 		expect(effectText('Lance {{spell,24510,1::<color=#ebc304>Téléfrag</color>}} (#3 tours)', { from: 0, value: 2 })).toBe(
 			'Lance Téléfrag (2 tours)'
 		);

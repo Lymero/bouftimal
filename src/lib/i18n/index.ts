@@ -7,7 +7,7 @@
 import { createSubscriber } from 'svelte/reactivity';
 import type { I18nText, Lang } from '#lib/core/types.ts';
 import type { SolveMsg } from '#lib/core/solve.ts';
-import type { Element } from '#lib/core/stats.ts';
+import type { Element, MainElement } from '#lib/core/stats.ts';
 import { frDict, type Dict } from './fr';
 import { enDict } from './en';
 import { esDict } from './es';
@@ -93,6 +93,32 @@ export function tr(text: I18nText | undefined): string {
 /** A spell's name; a weapon hit with elemental forgemagie says its element ("FM Feu"). */
 export function spellTitle(s: { name: I18nText; fm?: Element }): string {
 	return s.fm ? `${tr(s.name)} (${t.fmShort} ${elementLabels[s.fm]})` : tr(s.name);
+}
+
+/** Element words as the game's own effect texts write them (DofusDB), per language. */
+const HIT_ELEMENT: Record<Lang, Record<MainElement, string>> = {
+	fr: { fire: 'Feu', water: 'Eau', earth: 'Terre', air: 'Air' },
+	en: { fire: 'Fire', water: 'Water', earth: 'Earth', air: 'Air' },
+	es: { fire: 'fuego', water: 'agua', earth: 'tierra', air: 'aire' },
+	pt: { fire: 'fogo', water: 'água', earth: 'terra', air: 'ar' }
+};
+/**
+ * A weapon effect text ("9 à 14 vol Neutre") after elemental forgemagie: its neutral damage or
+ * steal in the element instead ("9 à 14 vol Feu"). Other texts are returned as they are.
+ */
+export function fmEffectText(text: string, fm: MainElement | undefined, lang: Lang = getLang()): string {
+	if (!fm || !/^\d/.test(text)) return text;
+	const el = HIT_ELEMENT[lang][fm];
+	switch (lang) {
+		case 'fr':
+			return text.replace(/\b(dommages|vol) Neutre\b/, `$1 ${el}`);
+		case 'en':
+			return text.replace(/\bNeutral (damage|steal)\b/, `${el} $1`);
+		case 'es':
+			return text.replace(/\b(daños|robo) neutral(es)?(?![\p{L}])/u, `$1 de ${el}`);
+		case 'pt':
+			return text.replace(/\b(danos|roubo) neutros?(?![\p{L}])/u, `$1 de ${el}`);
+	}
 }
 
 /** A number written the way the current language does (1 234 / 1,234 / 1.234). */

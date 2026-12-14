@@ -20,7 +20,18 @@
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
-	import { elementLabels, fmtNum, groupLabels, runeLabels, slotLabels, spellTitle, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import {
+		elementLabels,
+		fmEffectText,
+		fmtNum,
+		groupLabels,
+		runeLabels,
+		slotLabels,
+		spellTitle,
+		statLabels,
+		t,
+		tr
+	} from '#lib/i18n/index.ts';
 	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
 	import RuneMark from './RuneMark.svelte';
 	import ItemImg from './ItemImg.svelte';
@@ -45,6 +56,8 @@
 	const signed = (n: number) => `${n >= 0 ? '+' : '−'}${fmt(Math.abs(n))}`;
 
 	const ev = $derived(build.evaluation);
+	/** Forgemagie element of a weapon's hit in this build's combo: its tooltip says that element. */
+	const fmOf = (itemId: number) => ev.damage?.spells.find((d) => d.spell.itemId === itemId)?.spell.fm;
 
 	/**
 	 * Equipment screen: slots where players expect them. Left column: hat, cape, weapon, shield,
@@ -510,7 +523,7 @@
 		{#if v.item.others?.length}
 			<ul class="tip-others" aria-label={t.otherEffects}>
 				{#each v.item.others as o, i (i)}
-					<li>{tr(o)}</li>
+					<li>{fmEffectText(tr(o), fmOf(v.item.id))}</li>
 				{/each}
 			</ul>
 		{/if}
