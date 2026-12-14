@@ -75,7 +75,8 @@ const t: Messages = {
 	pointsLeft: 'points left',
 	constraints: 'Constraints',
 	hintTargets: 'Values to reach. Priority: what matters most when not everything can be reached.',
-	hintExos: 'Exos/overs you can make. The solver picks which item gets each one.',
+	hintExos:
+		"Exos/overs you can make. The solver picks which item gets each one. With “Transcendence runes”, it may also add a trans to items (one per item, not on an item with an exo or an over, under the line's threshold).",
 	hintObjective: 'The solver maximizes the damage of these spells (× casts), plus any weights. Impose a weapon to add its hit.',
 	hintExport: 'Dracorunes and exos are sent as “global smithmagic”. “Copy details” says who wears what.',
 	addConstraint: 'Add',
@@ -161,6 +162,10 @@ const t: Messages = {
 	exoValue: 'Value',
 	exoCountHelp: 'How many times you can make this exo (on different items)',
 	exoTag: 'Exo to make',
+	allowTrans: 'Transcendence runes',
+	allowTransHelp:
+		"The solver may add a transcendence rune (Ta, Pata, Rata: +2% Critical, +8 Critical Damage, +1% Spell Damage…) to items: one per item, never on an item with an exo or an over, and under the stat's threshold (line weight + 40/60/80 ≤ 100). The search is slower.",
+	transTag: 'Trans to make',
 	searchItem: 'Search an item…',
 	itemsHint: 'Search an item to impose or exclude it.',
 	solve: 'Optimize',

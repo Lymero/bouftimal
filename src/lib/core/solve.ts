@@ -372,7 +372,7 @@ export async function solveQuery(
 	const hasMultipliers =
 		!!combo && (prep.directions.has('spellDmgPct') || prep.directions.has('rangedDmgPct') || prep.directions.has('meleeDmgPct'));
 
-	// Phase 1: a fast model (no set bonuses, no Dracorunes) gives a first valid build and tells
+	// Phase 1: a fast model (no set bonuses, no Dracorunes or trans runes) gives a first valid build and tells
 	// whether the targets look reachable. If it fails, minimize the weighted shortfall on the
 	// full model, warm-started from the closest fast build ("closest match").
 	const exactSets = prep.candidates.length <= EXACT_SETS_MAX_CANDIDATES;
@@ -380,7 +380,8 @@ export async function solveQuery(
 	let penaltyCap: number | undefined;
 	const first: CritLevel[] = [prep.levels[0]];
 	const fast = { noSets: true };
-	const prepFast = query.allowDracorunes ? prepare(data, { ...query, allowDracorunes: false }) : prep;
+	const prepFast =
+		query.allowDracorunes || query.allowTrans ? prepare(data, { ...query, allowDracorunes: false, allowTrans: false }) : prep;
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prepFast)));
 	onProgress({ key: 'first' });
@@ -500,6 +501,12 @@ export async function solveQuery(
 		for (const x of prep.levels) if ((x.critMin ?? 0) <= crit) l = x;
 		return l;
 	};
+	/**
+	 * Candidates of the local search. With trans runes, it first settles without them (5× fewer
+	 * variants, so many more solves in the time), then the best trans are added to that build
+	 * and the search goes on with them.
+	 */
+	let lsPrep: Prepared = query.allowTrans ? prepare(data, { ...query, allowTrans: false }) : prep;
 	/** Single-level options for the full models (and the alternatives) around a build. */
 	const fullOpts = (b: Evaluated): ModelOptions => ({ levels: [levelOf(b)], taylor: taylorOf(b), mode, penaltyCap });
 	const take = (b: Evaluated, opts: ModelOptions) => {
@@ -526,8 +533,8 @@ export async function solveQuery(
 		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
 		const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
 		const sub: Prepared = {
-			...prep,
-			candidates: prep.candidates.filter((c) =>
+			...lsPrep,
+			candidates: lsPrep.candidates.filter((c) =>
 				free.has(c.variant.item.slot) ? !banned?.has(c.variant.item.id) : keep.has(c.variant.item.id)
 			)
 		};
@@ -628,20 +635,39 @@ export async function solveQuery(
 	/**
 	 * Exact single swaps. The models rank items with a linearised objective, so a swap they did
 	 * not take can still be better once set bonuses, multipliers and floors are counted exactly.
+	 * With trans runes on, also each worn item's trans changed (or added, or taken off).
 	 * Takes the best such swap until none is left: the result then never shows a better item in
 	 * its "À la place" list.
 	 */
 	const ctx: SwapContext = { data, query, sets: prep.sets, combo: prep.combo };
 	const locked = new Set(query.lockedItems);
-	const byKey = new Map(prep.candidates.map((c, i) => [c.variant.key, i]));
 	const polish = () => {
 		if (!best) return false;
+		const byKey = new Map(lsPrep.candidates.map((c, i) => [c.variant.key, i]));
+		/** Candidates of each item (its Dracorune and trans variants). */
+		const sameItem = new Map<number, number[]>();
+		lsPrep.candidates.forEach((c, i) => {
+			const id = c.variant.item.id;
+			if (!sameItem.has(id)) sameItem.set(id, []);
+			sameItem.get(id)!.push(i);
+		});
 		let improved = false;
 		const polishEnd = Date.now() + 3000; // cheap (a few ms per round), but bounded
 		for (let round = 0; round < 30 && Date.now() < polishEnd && !aborted(); round++) {
 			const cur = (best as Best).build;
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;
+			// trans runes: the same item with another trans (or none), scored exactly
+			for (const v of query.allowTrans ? cur.variants : []) {
+				if (v.exo) continue;
+				for (const i of sameItem.get(v.item.id) ?? []) {
+					const w = lsPrep.candidates[i].variant;
+					if (w.key === v.key || (!w.trans && !v.trans)) continue;
+					const variants = cur.variants.map((x) => (x === v ? w : x));
+					const b = evaluate({ variants, allocation: cur.allocation, counts: new Map() });
+					if (!b.evaluation.unmetConditions.length && better(b, pick ?? cur)) pick = b;
+				}
+			}
 			for (const v of cur.variants) {
 				if (locked.has(v.item.id)) continue;
 				for (const sw of slotSwaps(ctx, cur.variants, alloc, v, cur.evaluation)) {
@@ -711,7 +737,7 @@ export async function solveQuery(
 				add(rangeStat(g), (dw * E0) / 100);
 			}
 		}
-		const score = (c: (typeof prep.candidates)[number], v: Partial<Record<StatKey, number>>) => {
+		const score = (c: (typeof lsPrep.candidates)[number], v: Partial<Record<StatKey, number>>) => {
 			let x = 0;
 			for (const [k, w] of Object.entries(v)) x += (w ?? 0) * (c.variant.stats[k as StatKey] ?? 0);
 			return x;
@@ -719,29 +745,29 @@ export async function solveQuery(
 		const pick = new Set<number>();
 		const worn = new Set(cur.variants.map((v) => v.key));
 		const bySlot = new Map<SlotKind, number[]>();
-		prep.candidates.forEach((c, i) => {
+		lsPrep.candidates.forEach((c, i) => {
 			if (worn.has(c.variant.key) || locked.has(c.variant.item.id)) pick.add(i);
 			const sl = c.variant.item.slot;
 			if (!bySlot.has(sl)) bySlot.set(sl, []);
 			bySlot.get(sl)!.push(i);
 		});
 		const top = (list: number[], v: Partial<Record<StatKey, number>>, n: number) =>
-			[...list].sort((a, b) => score(prep.candidates[b], v) - score(prep.candidates[a], v)).slice(0, n);
+			[...list].sort((a, b) => score(lsPrep.candidates[b], v) - score(lsPrep.candidates[a], v)).slice(0, n);
 		for (const [sl, list] of bySlot) {
 			const k = sl === 'dofus' ? 16 : sl === 'ring' ? 12 : 8;
 			for (const i of top(list, value, k)) pick.add(i);
 			for (const t of prep.targets)
-				if (t.op === '>=') for (const i of top(list, { [t.stat]: 1 }, 2)) if (score(prep.candidates[i], { [t.stat]: 1 }) > 0) pick.add(i);
+				if (t.op === '>=') for (const i of top(list, { [t.stat]: 1 }, 2)) if (score(lsPrep.candidates[i], { [t.stat]: 1 }) > 0) pick.add(i);
 		}
 		const setIds = new Set<number>();
 		for (const i of pick) {
-			const sid = prep.candidates[i].variant.item.setId;
+			const sid = lsPrep.candidates[i].variant.item.setId;
 			if (sid !== undefined) setIds.add(sid);
 		}
-		prep.candidates.forEach((c, i) => {
+		lsPrep.candidates.forEach((c, i) => {
 			if (c.variant.item.setId !== undefined && setIds.has(c.variant.item.setId)) pick.add(i);
 		});
-		const sub: Prepared = { ...prep, candidates: prep.candidates.filter((_, i) => pick.has(i)) };
+		const sub: Prepared = { ...lsPrep, candidates: lsPrep.candidates.filter((_, i) => pick.has(i)) };
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode, penaltyCap, critTangent: tangent };
 		const m = buildModel(sub, query, o);
 		const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
@@ -805,6 +831,11 @@ export async function solveQuery(
 
 	if (seed) take(seed, fullOpts(seed));
 	await settle([2]);
+	if (lsPrep !== prep) {
+		// trans runes from here on: the best ones on the build so far, then the search goes on
+		lsPrep = prep;
+		polish();
+	}
 	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
 	await settle();
 	await kernelRounds([2, 3]);

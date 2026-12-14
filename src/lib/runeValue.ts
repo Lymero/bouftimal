@@ -1,10 +1,11 @@
 /**
  * What the Dracorunes of a build are worth: each rune taken off in turn (same build, same
- * characteristic points, the item kept with its exo), and all of them at once. Evaluated exactly,
+ * characteristic points, the item kept with its exo or trans), and all of them at once. Evaluated exactly,
  * like the "À la place" swaps.
  */
 import { resolveItemStats } from './core/items';
 import { resolveCombo } from './core/prepare';
+import { withTrans } from './core/trans';
 import type { SolveQuery } from './core/query';
 import type { SolvedBuild } from './core/solve';
 import { evaluateVariants, type SwapContext } from './core/swaps';
@@ -24,12 +25,18 @@ export interface RuneValue {
 	stripped: SolvedBuild & { valid: boolean };
 }
 
-/** The same item without its Dracorune, keeping its exo. */
+/** The same item without its Dracorune, keeping its exo or trans. */
 export function withoutRune(v: ItemVariant, query: SolveQuery): ItemVariant {
 	if (!v.rune) return v;
-	const stats = resolveItemStats(v.item, query.rollMode);
-	if (v.exo) stats[v.exo.stat] = (stats[v.exo.stat] ?? 0) + v.exo.value;
-	return { item: v.item, key: `${v.item.id}${v.exo ? `+exo:${v.exo.stat}:${v.exo.value}` : ''}`, stats, ...(v.exo ? { exo: v.exo } : {}) };
+	const plain: ItemVariant = { item: v.item, key: String(v.item.id), stats: resolveItemStats(v.item, query.rollMode) };
+	const t = v.trans ? withTrans(plain, v.trans) : plain;
+	if (!v.exo) return t;
+	return {
+		...t,
+		key: `${t.key}+exo:${v.exo.stat}:${v.exo.value}`,
+		exo: v.exo,
+		stats: { ...t.stats, [v.exo.stat]: (t.stats[v.exo.stat] ?? 0) + v.exo.value }
+	};
 }
 
 export function runeValue(data: GameData, query: SolveQuery, build: SolvedBuild): RuneValue {

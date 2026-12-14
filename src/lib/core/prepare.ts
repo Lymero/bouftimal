@@ -6,6 +6,7 @@ import { DERIVED_STATS } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
 import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
 import { dracoruneVariants, type VariantFilter } from './dracorune';
+import { transVariants } from './trans';
 import { maxCopies, resolveItemStats } from './items';
 import { spellAtLevel, weaponHitSpell } from './spells';
 import { expandTargets, fixedCritOf, type ComboEntry, type ExpandedTarget, type SolveQuery } from './query';
@@ -215,8 +216,19 @@ function canReplace(a: Candidate, b: Candidate): boolean {
 	return true;
 }
 
-export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: Set<number>): Candidate[] {
+/**
+ * `keepExoSpots`: exos are offered, so an item that can still take one is worth more than its
+ * stats; a variant with a trans (which can't) never prunes one that has none.
+ */
+export function pruneDominated(
+	cands: Candidate[],
+	spec: DominanceSpec,
+	locked: Set<number>,
+	opts: { keepExoSpots?: boolean } = {}
+): Candidate[] {
 	const sigs = new Map<Candidate, Signature>(cands.map((c) => [c, signature(c, spec)]));
+	const dominates = (a: Candidate, b: Candidate) =>
+		!(opts.keepExoSpots && a.variant.trans && !b.variant.trans) && isDominated(sigs.get(a)!, sigs.get(b)!, true);
 	const bySlot = new Map<string, Candidate[]>();
 	for (const c of cands) {
 		const s = c.variant.item.slot;
@@ -237,7 +249,7 @@ export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: 
 			}
 			// 1) dominated by another variant of the same item (same set, same conditions)
 			const same = keptSameItem.get(id) ?? [];
-			if (same.some((o) => isDominated(sigs.get(o)!, sigs.get(c)!, true))) continue;
+			if (same.some((o) => dominates(o, c))) continue;
 			// 2) dominated by enough free items to fill the slot. Set items are never pruned this
 			//    way because their set bonus is not part of their own stats.
 			let capacity = 0;
@@ -250,7 +262,7 @@ export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: 
 			const seen = new Set<number>();
 			for (const f of keptFree) {
 				if (seen.has(f.variant.item.id) || !canReplace(f, c)) continue;
-				if (isDominated(sigs.get(f)!, sigs.get(c)!, true)) {
+				if (dominates(f, c)) {
 					seen.add(f.variant.item.id);
 					capacity += f.copies;
 					if (capacity >= cap) break;
@@ -345,14 +357,18 @@ export function prepare(data: GameData, query: SolveQuery): Prepared {
 		base.map((b) => b.dnf)
 	);
 	const filter = variantFilterFor(dirs);
+	// a trans only on a stat that helps (more of it is better)
+	const wantsTrans = (k: StatKey) => dirs.get(k) === 1;
 
 	const all: Candidate[] = [];
 	for (const { item, dnf, maxSetBonus } of base) {
 		const stats = resolveItemStats(item, query.rollMode);
 		const copies = maxCopies(item);
-		all.push({ variant: { item, key: String(item.id), stats }, dnf, copies, maxSetBonus });
-		if (query.allowDracorunes) {
-			for (const v of dracoruneVariants(item, stats, filter)) all.push({ variant: v, dnf, copies, maxSetBonus });
+		const plain: ItemVariant = { item, key: String(item.id), stats };
+		const variants = query.allowDracorunes ? [plain, ...dracoruneVariants(item, stats, filter)] : [plain];
+		for (const v of variants) {
+			all.push({ variant: v, dnf, copies, maxSetBonus });
+			if (query.allowTrans) for (const t of transVariants(v, wantsTrans)) all.push({ variant: t, dnf, copies, maxSetBonus });
 		}
 	}
 	// Critique a target already requires: crit chances are estimated from at least that.
@@ -367,7 +383,8 @@ export function prepare(data: GameData, query: SolveQuery): Prepared {
 			levels,
 			base.map((b) => b.dnf)
 		),
-		locked
+		locked,
+		{ keepExoSpots: !!query.exos?.length }
 	);
 	const sets = new Map(data.sets.map((s) => [s.id, s]));
 	return {

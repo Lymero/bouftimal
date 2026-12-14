@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest';
+import { assignExos } from './exo';
+import { item } from './test-fixtures';
+import { TRANS_RUNES, bestTransRunes, transFits, transVariants, withTrans, type TransRune } from './trans';
+import type { ItemVariant } from './types';
+import type { StatKey, StatVec } from './stats';
+
+const rune = (stat: StatKey, rank: TransRune['rank']) => TRANS_RUNES.find((r) => r.stat === stat && r.rank === rank)!;
+const variant = (stats: StatVec, slot: ItemVariant['item']['slot'] = 'hat', extra: Partial<ItemVariant> = {}): ItemVariant => ({
+	item: item(1, slot, []),
+	key: '1',
+	stats,
+	...extra
+});
+
+describe('runes de transcendance', () => {
+	it('has the in-game values', () => {
+		expect(rune('crit', 'pata').value).toBe(2);
+		expect(rune('critDamage', 'pata').value).toBe(8);
+		expect(rune('spellDmgPct', 'ta').value).toBe(1);
+		expect(rune('vitality', 'rata').value).toBe(100);
+		expect(rune('fireDamage', 'rata').value).toBe(6);
+		expect(rune('power', 'pata').value).toBe(9);
+	});
+
+	it('threshold: line weight + 40/60/80 at most 100', () => {
+		// Ta Vi up to 300 Vitalité, Pata Vi up to 200, Rata Vi up to 100
+		expect(transFits({ vitality: 300 }, rune('vitality', 'ta'))).toBe(true);
+		expect(transFits({ vitality: 305 }, rune('vitality', 'ta'))).toBe(false);
+		expect(transFits({ vitality: 200 }, rune('vitality', 'pata'))).toBe(true);
+		expect(transFits({ vitality: 201 }, rune('vitality', 'pata'))).toBe(false);
+		expect(transFits({ vitality: 100 }, rune('vitality', 'rata'))).toBe(true);
+		// Pata Cri up to 4 % crit, Ta Cri up to 6 %
+		expect(transFits({ crit: 4 }, rune('crit', 'pata'))).toBe(true);
+		expect(transFits({ crit: 5 }, rune('crit', 'pata'))).toBe(false);
+		expect(transFits({ crit: 6 }, rune('crit', 'ta'))).toBe(true);
+		expect(transFits({ crit: 7 }, rune('crit', 'ta'))).toBe(false);
+		// a stat the item doesn't have (or has negative) always fits
+		expect(transFits({}, rune('crit', 'pata'))).toBe(true);
+		expect(transFits({ crit: -5 }, rune('crit', 'pata'))).toBe(true);
+	});
+
+	it('picks the best rank that fits, per stat', () => {
+		const best = (stats: StatVec, stat: StatKey) => bestTransRunes(variant(stats)).find((r) => r.stat === stat);
+		expect(best({ crit: 3 }, 'crit')?.rank).toBe('pata');
+		expect(best({ crit: 5 }, 'crit')?.rank).toBe('ta');
+		expect(best({ crit: 7 }, 'crit')).toBeUndefined();
+		expect(best({ critDamage: 10 }, 'critDamage')?.rank).toBe('ta');
+		expect(best({ strength: 30 }, 'strength')?.rank).toBe('pata');
+	});
+
+	it('only on forgemageable items without an exo or a trans', () => {
+		expect(bestTransRunes(variant({}, 'dofus'))).toEqual([]);
+		expect(bestTransRunes(variant({}, 'pet'))).toEqual([]);
+		expect(bestTransRunes(variant({}, 'shield'))).toEqual([]);
+		expect(bestTransRunes(variant({ ap: 1 }, 'hat', { exo: { stat: 'ap', value: 1 } }))).toEqual([]);
+		expect(bestTransRunes(withTrans(variant({}), rune('crit', 'ta')))).toEqual([]);
+	});
+
+	it('elemental trans only on items without a Dracorune', () => {
+		const draco = variant({ fireDamage: 5 }, 'hat', { rune: { rune: 'pourpre', from: 'earth', to: 'fire' } });
+		const stats = bestTransRunes(draco).map((r) => r.stat);
+		expect(stats).toContain('crit');
+		expect(stats).toContain('spellDmgPct');
+		expect(stats).not.toContain('fireDamage');
+		expect(stats).not.toContain('intelligence');
+		expect(stats).not.toContain('power');
+	});
+
+	it('adds the rune to the stats and the key', () => {
+		const [v] = transVariants(variant({ crit: 3, vitality: 200 }), (k) => k === 'crit');
+		expect(v.stats).toEqual({ crit: 5, vitality: 200 });
+		expect(v.key).toBe('1+trans:crit:pata');
+		expect(v.trans).toEqual(rune('crit', 'pata'));
+	});
+
+	it('exos skip items with a trans', () => {
+		const vs = [withTrans(variant({}), rune('crit', 'ta')), { ...variant({}), key: '2', item: item(2, 'cape', []) }];
+		const out = assignExos(vs, [{ stat: 'ap', value: 1, count: 2 }], [2]);
+		expect(out.filter((v) => v.exo).map((v) => v.item.id)).toEqual([2]);
+	});
+});

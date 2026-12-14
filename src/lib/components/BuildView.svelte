@@ -20,6 +20,7 @@
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
+	import { transRankLabel } from '#lib/core/trans.ts';
 	import {
 		elementLabels,
 		fmEffectText,
@@ -291,7 +292,7 @@
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if rg}
 					<span class="rgain" class:needed={rg.needed} title="{signed(rg.gain)} {t.runeAlone}">{signed(rg.gain)}</span>
-				{:else if v.rune || v.exo}<span class="mark" title={v.rune ? t.dracorune : t.exoTag}></span>{/if}
+				{:else if v.rune || v.exo || v.trans}<span class="mark" title={v.rune ? t.dracorune : v.exo ? t.exoTag : t.transTag}></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
 			<span class="cap">
@@ -493,8 +494,8 @@
 				<button type="button" class="tip-close" aria-label={t.close} onclick={() => (tip = null)}>×</button>
 			{/if}
 		</div>
-		{#if v.rune || v.exo}
-			<!-- What to add to the item: the Dracorune (what it converts, what it's worth) and the exo. -->
+		{#if v.rune || v.exo || v.trans}
+			<!-- What to add to the item: the trans, the Dracorune (what it converts, what it's worth) and the exo. -->
 			<div class="mods">
 				{#if v.rune}
 					{@const rg = runeGains?.get(v.key)}
@@ -505,6 +506,12 @@
 							<span class="mod-gain"><b>{signed(rg.gain)}</b> {t.runeAlone}</span>
 							{#if rg.needed}<span class="mod-warn">⚠ {t.runeNeeded}</span>{/if}
 						{/if}
+					</div>
+				{/if}
+				{#if v.trans}
+					<div class="mod">
+						<b>{t.transTag}</b>
+						<span>{transRankLabel(v.trans.rank)} · {fmtSigned(v.trans.value)} {statLabels[v.trans.stat]}</span>
 					</div>
 				{/if}
 				{#if v.exo}

@@ -75,7 +75,8 @@ const t: Messages = {
 	pointsLeft: 'puntos restantes',
 	constraints: 'Restricciones',
 	hintTargets: 'Valores a alcanzar. Prioridad: lo que más importa si no se puede alcanzar todo.',
-	hintExos: 'Exos/overs que puedes hacer. El solver elige en qué objeto ponerlos.',
+	hintExos:
+		'Exos/overs que puedes hacer. El solver elige en qué objeto ponerlos. Con «Runas de trascendencia», también puede añadir una trans a los objetos (una por objeto, no en un objeto con exo u over, bajo el umbral de la línea).',
 	hintObjective:
 		'El solver maximiza los daños de estos hechizos (× lanzamientos), más los pesos que haya. Impón un arma para añadir su golpe.',
 	hintExport: 'Las Dracorrunas y los exos se envían como «Forjamagia global». «Copiar detalle» dice quién lleva qué.',
@@ -163,6 +164,10 @@ const t: Messages = {
 	exoValue: 'Valor',
 	exoCountHelp: 'Cuántas veces puedes hacer este exo (en objetos distintos)',
 	exoTag: 'Exo a hacer',
+	allowTrans: 'Runas de trascendencia',
+	allowTransHelp:
+		'El solver puede añadir una runa de trascendencia (Ta, Pata, Rata: +2 % Crítico, +8 Daños críticos, +1 % Daños de hechizos…) a los objetos: una por objeto, nunca en un objeto con un exo o un over, y bajo el umbral de la característica (peso de la línea + 40/60/80 ≤ 100). La búsqueda es más lenta.',
+	transTag: 'Trans a hacer',
 	searchItem: 'Buscar un objeto…',
 	itemsHint: 'Busca un objeto para imponerlo o excluirlo.',
 	solve: 'Optimizar',

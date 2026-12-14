@@ -2,7 +2,7 @@
  * Solver benchmark: runs one realistic query in-process and prints when the best build improved.
  * Usage: npx tsx scripts/bench.ts [seconds] [label]
  *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts); RUNES=0 disables
- *   Dracorunes; ALT=n sets alternatives; *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
+ *   Dracorunes; TRANS=1 allows trans runes; ALT=n sets alternatives; *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
  *   in-process (overrunning solves are not stopped, unlike in the browser).
  */
 import highsLoader from 'highs';
@@ -17,6 +17,7 @@ const name = (process.env.QUERY ?? 'hupper') as BenchmarkName;
 if (!(name in BENCHMARKS)) throw new Error(`QUERY must be one of ${Object.keys(BENCHMARKS).join(', ')}`);
 const q = benchmarkQuery(name, {
 	...(process.env.RUNES ? { allowDracorunes: process.env.RUNES !== '0' } : {}),
+	...(process.env.TRANS ? { allowTrans: process.env.TRANS !== '0' } : {}),
 	alternatives: Number(process.env.ALT ?? 0),
 	timeLimit: time
 });

@@ -57,7 +57,7 @@ export function assignExos(variants: ItemVariant[], exos: ExoOffer[], counts: nu
 	const tryUnit = (u: number, seen: Set<number>): boolean => {
 		const e = exos[units[u]];
 		for (let i = 0; i < variants.length; i++) {
-			if (seen.has(i) || variants[i].exo || !exoEligible(variants[i].item, e.stat)) continue;
+			if (seen.has(i) || variants[i].exo || variants[i].trans || !exoEligible(variants[i].item, e.stat)) continue;
 			seen.add(i);
 			const prev = owner[i];
 			if (prev === undefined || tryUnit(prev, seen)) {

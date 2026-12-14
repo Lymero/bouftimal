@@ -13,19 +13,25 @@ import { solveQuery } from './solve';
 import { localRunner, type HighsInstance } from './highsRunner';
 import { fixtureData } from './test-fixtures';
 import { slotSwaps } from './swaps';
+import { TRANS_RUNES, bestTransRunes, transFits, withTrans } from './trans';
 import { resolveCombo } from './prepare';
 import { SLOT_CAPACITY, type ItemVariant, type SlotKind } from './types';
 import type { StatKey } from './stats';
 
 const getHighs = localRunner(() => highsLoader() as unknown as Promise<HighsInstance>);
 
-function allVariants(allow: boolean, excluded: number[] = []): ItemVariant[] {
+/** With `trans`, also every variant with a trans rune of those stats that fits (all ranks). */
+function allVariants(allow: boolean, excluded: number[] = [], trans?: StatKey[]): ItemVariant[] {
 	const out: ItemVariant[] = [];
 	for (const item of fixtureData.items) {
 		if (excluded.includes(item.id)) continue;
 		const stats = resolveItemStats(item, 'max');
-		out.push({ item, key: String(item.id), stats });
-		if (allow) out.push(...dracoruneVariants(item, stats));
+		const vs: ItemVariant[] = [{ item, key: String(item.id), stats }];
+		if (allow) vs.push(...dracoruneVariants(item, stats));
+		out.push(...vs);
+		for (const v of trans ? vs : [])
+			for (const r of TRANS_RUNES)
+				if (trans!.includes(r.stat) && bestTransRunes(v).some((b) => b.stat === r.stat) && transFits(v.stats, r)) out.push(withTrans(v, r));
 	}
 	return out;
 }
@@ -65,7 +71,7 @@ function exoPlacements(build: ItemVariant[], exos: ExoOffer[]): ItemVariant[][] 
 		rec(u + 1, cur);
 		const e = units[u];
 		cur.forEach((v, i) => {
-			if (v.exo || !exoEligible(v.item, e.stat)) return;
+			if (v.exo || v.trans || !exoEligible(v.item, e.stat)) return;
 			const next = [...cur];
 			next[i] = { ...v, exo: { stat: e.stat, value: e.value }, stats: { ...v.stats, [e.stat]: (v.stats[e.stat] ?? 0) + e.value } };
 			rec(u + 1, next);
@@ -76,7 +82,8 @@ function exoPlacements(build: ItemVariant[], exos: ExoOffer[]): ItemVariant[][] 
 }
 
 function bruteForce(query: SolveQuery) {
-	const vs = allVariants(query.allowDracorunes, query.excludedItems);
+	const transStats = query.allowTrans ? (Object.keys(query.weights) as StatKey[]) : undefined;
+	const vs = allVariants(query.allowDracorunes, query.excludedItems, transStats);
 	const slots = [...new Set(vs.map((v) => v.item.slot))];
 	const options = slots.map((s) => slotOptions(vs, s));
 	const sets = new Map(fixtureData.sets.map((s) => [s.id, s]));
@@ -392,5 +399,51 @@ describe('exos and overs', () => {
 		for (const v of placed) expect(exoEligible(v.item, v.exo!.stat)).toBe(true);
 		// at most what was offered (two copies of the same ring are two items, each may get one)
 		for (const e of q.exos!) expect(placed.filter((v) => v.exo!.stat === e.stat).length).toBeLessThanOrEqual(e.count);
+	});
+});
+
+describe('runes de transcendance', () => {
+	const q = (over: Partial<SolveQuery> = {}) =>
+		baseQuery({
+			allowDracorunes: false,
+			allowTrans: true,
+			weights: { agility: 1, airDamage: 5 },
+			targets: [
+				{ stat: 'ap', op: '>=', value: 10 },
+				{ stat: 'mp', op: '>=', value: 6 }
+			],
+			...over
+		});
+
+	it('solver adds the best trans runes (vs brute force)', async () => {
+		const query = q();
+		const res = await solveQuery(fixtureData, query, getHighs);
+		const bf = bruteForce(query);
+		expect(res.status).toBe('met');
+		expect(res.builds[0].score).toBeCloseTo(bf.best, 6);
+		const trans = res.builds[0].variants.filter((v) => v.trans);
+		expect(trans.length).toBeGreaterThan(0);
+		for (const v of trans) expect(v.item.slot).not.toBe('dofus');
+	});
+
+	it('never puts a trans and an exo on the same item (vs brute force)', async () => {
+		const query = q({
+			exos: [
+				{ stat: 'ap', value: 1, count: 1 },
+				{ stat: 'agility', value: 30, count: 2 }
+			]
+		});
+		const res = await solveQuery(fixtureData, query, getHighs);
+		const bf = bruteForce(query);
+		expect(res.builds[0].score).toBeCloseTo(bf.best, 6);
+		const vs = res.builds[0].variants;
+		expect(vs.some((v) => v.exo)).toBe(true);
+		expect(vs.some((v) => v.trans)).toBe(true);
+		for (const v of vs) expect(!!v.exo && !!v.trans).toBe(false);
+	});
+
+	it('is off unless asked', async () => {
+		const res = await solveQuery(fixtureData, q({ allowTrans: false }), getHighs);
+		expect(res.builds[0].variants.some((v) => v.trans)).toBe(false);
 	});
 });

@@ -79,6 +79,8 @@ export interface SolveQuery {
 	minSetItemLevel?: number;
 	/** Exos/overs the player can make; the solver places them (one per item). */
 	exos?: ExoOffer[];
+	/** Let the solver add a rune de transcendance to items (one per item, not on an exo/over item). */
+	allowTrans?: boolean;
 	/** Finer crit search: try a crit level every `critStep` % (slower; default: 25 % steps, at most 6 levels). */
 	critStep?: number;
 	/** Total time budget in seconds (the best build found so far is returned when it runs out). */
@@ -218,6 +220,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		exos: list<ExoOffer>(q.exos)
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
 			.map((e) => ({ stat: e.stat, value: Number(e.value), count: int(e.count, 1, 1, 15) })),
+		allowTrans: bool(q.allowTrans, false),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,
 		timeLimit: int(q.timeLimit, DEFAULT_TIME_LIMIT, 3, 3600)

@@ -162,7 +162,8 @@ export const fr = {
 	pointsLeft: 'points restants',
 	constraints: 'Contraintes',
 	hintTargets: 'Valeurs à atteindre. Priorité : ce qui compte le plus si tout n’est pas atteignable.',
-	hintExos: 'Exos/overs que vous pouvez faire. Le solveur choisit sur quel objet les poser.',
+	hintExos:
+		'Exos/overs que vous pouvez faire. Le solveur choisit sur quel objet les poser. Avec « Runes de transcendance », il peut aussi ajouter une trans aux objets (une par objet, pas sur un objet qui a un exo ou un over, sous le seuil de la ligne).',
 	hintObjective:
 		'Le solveur maximise les dommages de ces sorts (× lancers), plus les poids éventuels. Imposez une arme pour ajouter son coup.',
 	hintExport: 'Dracorunes et exos sont envoyés en « Forgemagie globale ». « Copier le détail » dit qui porte quoi.',
@@ -249,6 +250,10 @@ export const fr = {
 	exoValue: 'Valeur',
 	exoCountHelp: 'Combien de fois vous pouvez faire cet exo (sur des objets différents)',
 	exoTag: 'Exo à faire',
+	allowTrans: 'Runes de transcendance',
+	allowTransHelp:
+		'Le solveur peut ajouter une rune de transcendance (Ta, Pata, Rata : +2 % Critique, +8 Dommages Critiques, +1 % Dommages aux sorts…) aux objets : une par objet, jamais sur un objet qui a un exo ou un over, et sous le seuil de la caractéristique (poids de la ligne + 40/60/80 ≤ 100). La recherche est plus lente.',
+	transTag: 'Trans à faire',
 	searchItem: 'Chercher un objet…',
 	itemsHint: 'Cherchez un objet pour l’imposer ou l’exclure.',
 	solve: 'Optimiser',

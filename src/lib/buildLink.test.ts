@@ -7,6 +7,7 @@ import { resolveCombo } from './core/prepare';
 import { defaultQuery } from './core/query';
 import type { SolvedBuild } from './core/solve';
 import { evaluateVariants } from './core/swaps';
+import { transVariants } from './core/trans';
 import type { GameData, ItemSet, ItemVariant } from './core/types';
 import { toBase64Url } from './share';
 
@@ -43,6 +44,22 @@ describe('builds in the share link', () => {
 		expect(b.variants[1].exo).toEqual({ stat: 'ap', value: 1 });
 		expect(b.allocation).toEqual(build.allocation);
 		expect(b.score).toBeCloseTo(build.score, 6);
+	});
+
+	it('round-trips trans runes, also on a Dracorune variant', () => {
+		const [hatTrans] = transVariants(hat, () => true);
+		const boots = plain('boots');
+		const [bootsTrans] = transVariants(boots, () => true);
+		const vs = [hatTrans, bootsTrans];
+		const e = evaluateVariants(ctx, vs, allocation);
+		const r = decodeBuilds(encodeBuilds([{ variants: vs, allocation: e.evaluation.allocation, ...e }]), data, query)!;
+		expect(r.builds[0].variants.map((v) => v.key)).toEqual(vs.map((v) => v.key));
+		expect(r.builds[0].variants[0].trans).toEqual(hatTrans.trans);
+		expect(r.builds[0].variants[0].rune).toEqual(hat.rune);
+		expect(r.builds[0].score).toBeCloseTo(e.score, 6);
+		// a rune that no longer exists drops the build
+		const bad = toBase64Url(JSON.stringify([{ i: [[`${boots.key}+trans:vitality:mega`]], a: {} }]));
+		expect(decodeBuilds(bad, data, query)).toBeNull();
 	});
 
 	it('skips builds that no longer match the data, and unreadable text', () => {

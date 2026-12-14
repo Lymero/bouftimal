@@ -174,7 +174,8 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		}
 	});
 
-	// --- exos/overs: e_j = how many of kind j are used. One per item, eligible items only:
+	// --- exos/overs: e_j = how many of kind j are used. One per item, eligible items only (not
+	// an item with a rune de transcendance: its variant already holds the item's one finality):
 	// by Hall's theorem a placement exists iff, for every subset J of kinds, the exos of J are
 	// at most the worn items eligible for some kind of J.
 	const exoVars: BuiltModel['exoVars'] = [];
@@ -190,7 +191,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const kinds = exoVars.filter((_, j) => mask & (1 << j));
 		const terms: Term[] = kinds.map((k) => [1, k.name] as Term);
 		prep.candidates.forEach((c, i) => {
-			if (kinds.some((k) => exoEligible(c.variant.item, k.offer.stat))) terms.push([-1, `x${i}`]);
+			if (!c.variant.trans && kinds.some((k) => exoEligible(c.variant.item, k.offer.stat))) terms.push([-1, `x${i}`]);
 		});
 		lp.addConstraint(terms, '<=', 0, 'exo');
 	}

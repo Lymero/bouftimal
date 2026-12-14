@@ -1,10 +1,11 @@
 /**
- * The builds of a search in the share link: items (with their Dracorune and exo) and
+ * The builds of a search in the share link: items (with their Dracorune, exo or trans) and
  * characteristic points. Opening the link evaluates them again with the current data, so the
  * results show at once, without a new search.
  */
 import { dracoruneVariants } from './core/dracorune';
 import { resolveItemStats } from './core/items';
+import { TRANS_RUNES, bestTransRunes, transFits, withTrans } from './core/trans';
 import { resolveCombo } from './core/prepare';
 import type { SolveQuery } from './core/query';
 import type { SolveResult, SolvedBuild } from './core/solve';
@@ -13,7 +14,7 @@ import { evaluateVariants, type SwapContext } from './core/swaps';
 import type { GameData, ItemSet, ItemVariant } from './core/types';
 import { fromBase64Url, toBase64Url } from './share';
 
-/** One item: its variant key ("id" or "id:rune:from:to"), then its exo if any. */
+/** One item: its variant key ("id" or "id:rune:from:to", then "+trans:stat:rank"), then its exo if any. */
 type LinkedItem = [string] | [string, StatKey, number];
 interface LinkedBuild {
 	i: LinkedItem[];
@@ -36,14 +37,23 @@ export function encodeBuilds(builds: SolvedBuild[]): string {
 
 /** The item variant a link names, rebuilt from the current data; undefined if it no longer exists. */
 function variantOf(data: GameData, query: SolveQuery, [key, stat, value]: LinkedItem): ItemVariant | undefined {
-	const id = Number(key.split(':')[0]);
+	const [base, transPart] = key.split('+trans:');
+	const id = Number(base.split(':')[0]);
 	const item = data.items.find((i) => i.id === id);
 	if (!item) return undefined;
 	const stats = resolveItemStats(item, query.rollMode);
-	const v: ItemVariant | undefined = key.includes(':')
-		? dracoruneVariants(item, stats).find((x) => x.key === key)
+	const plain: ItemVariant | undefined = base.includes(':')
+		? dracoruneVariants(item, stats).find((x) => x.key === base)
 		: { item, key: String(item.id), stats };
-	if (!v) return undefined;
+	if (!plain) return undefined;
+	let v = plain;
+	if (transPart !== undefined) {
+		// "+trans:stat:rank": the rune again, if it still fits the item's current stats
+		const [tStat, tRank] = transPart.split(':');
+		const rune = TRANS_RUNES.find((r) => r.stat === tStat && r.rank === tRank);
+		if (!rune || !bestTransRunes(plain).some((r) => r.stat === rune.stat) || !transFits(plain.stats, rune)) return undefined;
+		v = withTrans(plain, rune);
+	}
 	if (stat === undefined) return v;
 	if (!STAT_KEYS.includes(stat) || typeof value !== 'number' || !Number.isFinite(value)) return undefined;
 	return { ...v, key: `${v.key}+exo:${stat}:${value}`, exo: { stat, value }, stats: { ...v.stats, [stat]: (v.stats[stat] ?? 0) + value } };

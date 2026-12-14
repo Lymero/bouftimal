@@ -152,5 +152,7 @@ export interface ItemVariant {
 	rune?: RuneApplication;
 	/** Exo/over placed on this item by the solver. */
 	exo?: { stat: StatKey; value: number };
+	/** Rune de transcendance on this item (see trans.ts). */
+	trans?: import('./trans').TransRune;
 	stats: StatVec;
 }

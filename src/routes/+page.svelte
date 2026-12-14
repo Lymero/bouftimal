@@ -757,6 +757,11 @@
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
 							{/each}
 						</div>
+						<!-- runes de transcendance: one per item, on items without an exo/over -->
+						<label class="check trans-toggle" title={t.allowTransHelp}>
+							<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
+							{t.allowTrans}
+						</label>
 					</fieldset>
 				</div>
 
@@ -2019,6 +2024,9 @@
 		gap: 4px;
 		flex: none;
 		width: 64px;
+	}
+	.trans-toggle {
+		margin-top: 0.6rem;
 	}
 	.exo-rows {
 		display: grid;
