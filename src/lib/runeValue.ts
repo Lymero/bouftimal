@@ -33,7 +33,12 @@ export function withoutRune(v: ItemVariant, query: SolveQuery): ItemVariant {
 }
 
 export function runeValue(data: GameData, query: SolveQuery, build: SolvedBuild): RuneValue {
-	const ctx: SwapContext = { data, query, sets: new Map<number, ItemSet>(data.sets.map((s) => [s.id, s])), combo: resolveCombo(data, query) };
+	const ctx: SwapContext = {
+		data,
+		query,
+		sets: new Map<number, ItemSet>(data.sets.map((s) => [s.id, s])),
+		combo: resolveCombo(data, query)
+	};
 	const base = evaluateVariants(ctx, build.variants, build.allocation);
 	const met = base.evaluation.targets.filter((t) => t.met).length;
 	const valid = (ev: typeof base.evaluation) =>

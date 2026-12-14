@@ -1,7 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { allocationCost, derivedStats, nakedStats, statPoints, valueForPoints } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
-import { comboDamageStats, critAt, elementOf, critLevels, evalLinear, expectedDamageLinear, hasRes, lineHit, resFactors, spellDamage } from './damage';
+import {
+	comboDamageStats,
+	critAt,
+	elementOf,
+	critLevels,
+	evalLinear,
+	expectedDamageLinear,
+	hasRes,
+	lineHit,
+	resFactors,
+	spellDamage
+} from './damage';
 import { evaluateBuild } from './evaluate';
 import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
@@ -53,7 +64,11 @@ describe('target resistances', () => {
 		expect(lineHit(hp, 10, {}, false, { range: 'ranged', res })).toBe(47);
 	});
 	it('stay linear for the solver: % as a factor, fixed ones after the multipliers', () => {
-		const sp = { ...airSpell, normal: [{ ...line, element: 'air' as const }], critical: [{ ...line, element: 'air' as const, min: 36, max: 36 }] };
+		const sp = {
+			...airSpell,
+			normal: [{ ...line, element: 'air' as const }],
+			critical: [{ ...line, element: 'air' as const, min: 36, max: 36 }]
+		};
 		const st: StatVec = { agility: 400, damage: 50, critDamage: 40 };
 		const res = { pct: { air: 20 }, fixed: { air: 10 }, crit: 5, ranged: 10 };
 		const f = resFactors(res, 'ranged');

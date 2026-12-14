@@ -1,12 +1,5 @@
 /** Exact evaluation of a build: totals with set bonuses, conditions, targets and damage. */
-import {
-	allocationStats,
-	allocationTotalCost,
-	derivedStats,
-	nakedStats,
-	statPoints,
-	type CharacterBase
-} from './character';
+import { allocationStats, allocationTotalCost, derivedStats, nakedStats, statPoints, type CharacterBase } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
 import { comboDamage, type Combo, type ComboDamage, type RangeKind, type TargetRes } from './damage';
 import { setBonus } from './items';
@@ -95,15 +88,13 @@ export function evaluateBuild(
 	for (const v of variants) {
 		const { dnf, limit } = conditionsOf(v.item, ctx);
 		const ok =
-			checkDnf(dnf, (stat, base) => (base ? (baseChars[stat] ?? 0) : (total[stat] ?? 0))) &&
-			(limit === undefined || bonusesWorn <= limit);
+			checkDnf(dnf, (stat, base) => (base ? (baseChars[stat] ?? 0) : (total[stat] ?? 0))) && (limit === undefined || bonusesWorn <= limit);
 		if (!ok && !unmet.includes(v.item.id)) unmet.push(v.item.id);
 	}
 
 	const reports: TargetReport[] = expandTargets(targets).map((t) => {
 		const actual = total[t.stat] ?? 0;
-		const met =
-			t.op === '>=' ? actual >= t.value : t.op === '<=' ? actual <= t.value : actual === t.value;
+		const met = t.op === '>=' ? actual >= t.value : t.op === '<=' ? actual <= t.value : actual === t.value;
 		return { stat: t.stat, op: t.op, value: t.value, actual, met, source: t.source };
 	});
 

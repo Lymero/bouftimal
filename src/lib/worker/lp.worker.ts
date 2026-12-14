@@ -11,8 +11,7 @@ export type LpResponse =
 	| { type: 'result'; id: number; result: LpRun }
 	| { type: 'error'; id: number; message: string };
 
-const load = () =>
-	highsLoader({ locateFile: (f: string) => (f.endsWith('.wasm') ? wasmUrl : f) }) as unknown as Promise<HighsInstance>;
+const load = () => highsLoader({ locateFile: (f: string) => (f.endsWith('.wasm') ? wasmUrl : f) }) as unknown as Promise<HighsInstance>;
 let highs = load();
 
 self.onmessage = async (ev: MessageEvent<LpRequest>) => {

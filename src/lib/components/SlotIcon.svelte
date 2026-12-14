@@ -5,7 +5,17 @@
 </script>
 
 <!-- Simple line glyphs for the gear slots (drawn for this app). -->
-<svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+<svg
+	width={size}
+	height={size}
+	viewBox="0 0 24 24"
+	fill="none"
+	stroke="currentColor"
+	stroke-width="1.7"
+	stroke-linecap="round"
+	stroke-linejoin="round"
+	aria-hidden="true"
+>
 	{#if slot === 'hat'}
 		<path d="M4 17h16M7 17c0-5 2-9 5-11 3 2 5 6 5 11" /><path d="M9.5 12.5h5" />
 	{:else if slot === 'amulet'}
@@ -23,7 +33,11 @@
 	{:else if slot === 'cape'}
 		<path d="M8 4h8l1 3 3 13H4L7 7z" /><path d="M8 4c1 2 7 2 8 0" />
 	{:else if slot === 'pet'}
-		<circle cx="7" cy="9" r="1.8" /><circle cx="11" cy="6.5" r="1.8" /><circle cx="15.5" cy="7.5" r="1.8" /><circle cx="18" cy="11.5" r="1.8" /><path d="M8.5 17c0-3 2-5 4-5s4 2 3.5 4.5c-.3 2-2.5 2.5-4 2-1.5.5-3.5.5-3.5-1.5z" />
+		<circle cx="7" cy="9" r="1.8" /><circle cx="11" cy="6.5" r="1.8" /><circle cx="15.5" cy="7.5" r="1.8" /><circle
+			cx="18"
+			cy="11.5"
+			r="1.8"
+		/><path d="M8.5 17c0-3 2-5 4-5s4 2 3.5 4.5c-.3 2-2.5 2.5-4 2-1.5.5-3.5.5-3.5-1.5z" />
 	{:else if slot === 'companion'}
 		<circle cx="12" cy="8" r="3.5" /><path d="M5 20c.5-4 3.5-6.5 7-6.5s6.5 2.5 7 6.5" />
 	{:else}

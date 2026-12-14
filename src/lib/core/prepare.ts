@@ -142,19 +142,13 @@ export function dominanceSpec(
 /** Which Dracorune variants are worth generating for these directions. */
 export function variantFilterFor(dirs: Map<StatKey, Direction>): VariantFilter {
 	const wants = (k: StatKey) => dirs.has(k);
-	const elementTargets: MainElement[] = MAIN_ELEMENTS.filter(
-		(e) => wants(ELEMENT_STAT[e]) || wants(ELEMENT_DAMAGE[e])
-	);
-	const resTargets: Element[] = MAIN_ELEMENTS.filter(
-		(e) => wants(ELEMENT_RES_PCT[e]) || wants(ELEMENT_RES_FIXED[e])
-	);
+	const elementTargets: MainElement[] = MAIN_ELEMENTS.filter((e) => wants(ELEMENT_STAT[e]) || wants(ELEMENT_DAMAGE[e]));
+	const resTargets: Element[] = MAIN_ELEMENTS.filter((e) => wants(ELEMENT_RES_PCT[e]) || wants(ELEMENT_RES_FIXED[e]));
 	// Converting away from an element matters when that element is unwanted too, but a
 	// conversion into an irrelevant element is equivalent to dropping the line, which is never
 	// better than the best relevant conversion unless the source is harmful (direction -1).
 	const harmful = (keys: StatKey[]) => keys.some((k) => dirs.has(k) && dirs.get(k) !== 1);
-	const elemHarmful = harmful(
-		MAIN_ELEMENTS.flatMap((e) => [ELEMENT_STAT[e], ELEMENT_DAMAGE[e]]).concat(['neutralDamage'])
-	);
+	const elemHarmful = harmful(MAIN_ELEMENTS.flatMap((e) => [ELEMENT_STAT[e], ELEMENT_DAMAGE[e]]).concat(['neutralDamage']));
 	const resHarmful = harmful(ELEMENTS.flatMap((e) => [ELEMENT_RES_PCT[e], ELEMENT_RES_FIXED[e]]));
 	return {
 		elementTargets: elemHarmful ? MAIN_ELEMENTS : elementTargets,
@@ -210,9 +204,7 @@ function isDominated(a: Signature, b: Signature, tieBreak: boolean): boolean {
 
 /** "Free" items have no set and no condition, so they can always replace another one. */
 function isFree(c: Candidate, locked: Set<number>) {
-	return (
-		c.variant.item.setId === undefined && c.dnf === null && c.maxSetBonus === undefined && !locked.has(c.variant.item.id)
-	);
+	return c.variant.item.setId === undefined && c.dnf === null && c.maxSetBonus === undefined && !locked.has(c.variant.item.id);
 }
 
 function canReplace(a: Candidate, b: Candidate): boolean {
@@ -223,11 +215,7 @@ function canReplace(a: Candidate, b: Candidate): boolean {
 	return true;
 }
 
-export function pruneDominated(
-	cands: Candidate[],
-	spec: DominanceSpec,
-	locked: Set<number>
-): Candidate[] {
+export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: Set<number>): Candidate[] {
 	const sigs = new Map<Candidate, Signature>(cands.map((c) => [c, signature(c, spec)]));
 	const bySlot = new Map<string, Candidate[]>();
 	for (const c of cands) {
@@ -238,9 +226,7 @@ export function pruneDominated(
 	const out: Candidate[] = [];
 	for (const [slot, list] of bySlot) {
 		const cap = SLOT_CAPACITY[slot as keyof typeof SLOT_CAPACITY];
-		const sorted = list
-			.map((c, i) => ({ c, i, s: sigs.get(c)!.sum }))
-			.sort((x, y) => y.s - x.s || x.i - y.i);
+		const sorted = list.map((c, i) => ({ c, i, s: sigs.get(c)!.sum })).sort((x, y) => y.s - x.s || x.i - y.i);
 		const keptFree: Candidate[] = [];
 		const keptSameItem = new Map<number, Candidate[]>();
 		for (const { c } of sorted) {
@@ -322,12 +308,14 @@ function withElementGuesses(combo: Combo): Combo {
 		}
 		return { ...l, element: l.pick === 'best' ? best : worst };
 	};
-	return combo.map(({ spell, casts }) => ({ spell: { ...spell, normal: spell.normal.map(fix), critical: spell.critical.map(fix) }, casts }));
+	return combo.map(({ spell, casts }) => ({
+		spell: { ...spell, normal: spell.normal.map(fix), critical: spell.critical.map(fix) },
+		casts
+	}));
 }
 
 /** True when the query asks for spell damage. */
-export const wantsDamage = (query: SolveQuery) =>
-	!!(query.combo?.some((e) => e.casts > 0) || query.spellId !== undefined);
+export const wantsDamage = (query: SolveQuery) => !!(query.combo?.some((e) => e.casts > 0) || query.spellId !== undefined);
 
 export function prepare(data: GameData, query: SolveQuery): Prepared {
 	const ch = query.character;
@@ -368,7 +356,17 @@ export function prepare(data: GameData, query: SolveQuery): Prepared {
 	// Critique a target already requires: crit chances are estimated from at least that.
 	const critFloor = Math.max(0, ...targets.filter((t) => t.stat === 'crit' && t.op !== '<=').map((t) => t.value));
 	const levels = critLevels(combo, query.critMode, critFloor, query.critStep ? { step: query.critStep, max: 40 } : undefined);
-	const kept = pruneDominated(all, dominanceSpec(query, combo, targets, levels, base.map((b) => b.dnf)), locked);
+	const kept = pruneDominated(
+		all,
+		dominanceSpec(
+			query,
+			combo,
+			targets,
+			levels,
+			base.map((b) => b.dnf)
+		),
+		locked
+	);
 	const sets = new Map(data.sets.map((s) => [s.id, s]));
 	return {
 		candidates: kept,

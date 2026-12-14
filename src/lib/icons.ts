@@ -5,8 +5,7 @@
  */
 import { asset } from '$app/paths';
 
-const icon = (dir: string, id: number | undefined) =>
-	id ? (asset as (file: string) => string)(`icons/${dir}/${id}.webp`) : undefined;
+const icon = (dir: string, id: number | undefined) => (id ? (asset as (file: string) => string)(`icons/${dir}/${id}.webp`) : undefined);
 
 export const itemIconUrl = (iconId: number | undefined) => icon('items', iconId);
 export const spellIconUrl = (iconId: number | undefined) => icon('spells', iconId);

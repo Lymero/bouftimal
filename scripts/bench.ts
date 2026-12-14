@@ -20,12 +20,17 @@ const q = benchmarkQuery(name, {
 	alternatives: Number(process.env.ALT ?? 0),
 	timeLimit: time
 });
-const inner = process.env.INPROC ? localRunner(() => highsLoader() as unknown as Promise<HighsInstance>) : threadRunner(1000, Number(process.env.PAR ?? 1));
+const inner = process.env.INPROC
+	? localRunner(() => highsLoader() as unknown as Promise<HighsInstance>)
+	: threadRunner(1000, Number(process.env.PAR ?? 1));
 const runner: typeof inner = async (lp, opts) => {
 	const ts = Date.now();
 	const r = await inner(lp, opts);
 	const cols = (lp.match(/\n(general|generals|binary|binaries)\n([\s\S]*?)(\n[a-z]+\n|\nend)/gi) ?? []).join(' ').split(/\s+/).length;
-	if (process.env.VERBOSE) console.error(`    solve ${((ts - t0) / 1000).toFixed(1)}s cap ${opts.timeLimit.toFixed(1)}s took ${((Date.now() - ts) / 1000).toFixed(1)}s ${r.status} obj ${r.objective?.toFixed?.(1)} lp ${(lp.length / 1024).toFixed(0)}KB ints~${cols} start ${opts.start ? 'y' : 'n'}`);
+	if (process.env.VERBOSE)
+		console.error(
+			`    solve ${((ts - t0) / 1000).toFixed(1)}s cap ${opts.timeLimit.toFixed(1)}s took ${((Date.now() - ts) / 1000).toFixed(1)}s ${r.status} obj ${r.objective?.toFixed?.(1)} lp ${(lp.length / 1024).toFixed(0)}KB ints~${cols} start ${opts.start ? 'y' : 'n'}`
+		);
 	return r;
 };
 const t0 = Date.now();
@@ -48,5 +53,18 @@ const r = await solveQuery(
 	{ parallel: Number(process.env.PAR ?? 1) }
 );
 const b = r.builds[0];
-console.log(JSON.stringify({ label: process.argv[3] ?? '', time, status: r.status, score: b?.score, crit: b?.evaluation.total.crit, alts: r.builds.slice(1).map((x) => [Math.round(x.score * 10) / 10, x.variants.filter((v) => !b.variants.some((w) => w.item.id === v.item.id)).length]), info: r.info, items: b?.variants.map((v) => v.key) }));
+console.log(
+	JSON.stringify({
+		label: process.argv[3] ?? '',
+		time,
+		status: r.status,
+		score: b?.score,
+		crit: b?.evaluation.total.crit,
+		alts: r.builds
+			.slice(1)
+			.map((x) => [Math.round(x.score * 10) / 10, x.variants.filter((v) => !b.variants.some((w) => w.item.id === v.item.id)).length]),
+		info: r.info,
+		items: b?.variants.map((v) => v.key)
+	})
+);
 process.exit(0);

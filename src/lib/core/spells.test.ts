@@ -8,7 +8,12 @@ const ALL4 = ['earth', 'fire', 'water', 'air'] as const;
 describe('alternative and random lines', () => {
 	it('hits once on the best of its elements (Runification)', () => {
 		const line: SpellDamageLine = { element: 'earth', min: 15, max: 15, kind: 'steal', pick: 'best', alts: [...ALL4] };
-		const sd: SpellData = { id: 1, name: { fr: 'Runification' }, breedId: 17, grades: [{ level: 1, apCost: 2, critChance: 0, normal: [line], critical: [] }] };
+		const sd: SpellData = {
+			id: 1,
+			name: { fr: 'Runification' },
+			breedId: 17,
+			grades: [{ level: 1, apCost: 2, critChance: 0, normal: [line], critical: [] }]
+		};
 		// 400 Intelligence: 15 fire (75), not 4 × 15
 		const r = spellDamage(spellAtLevel(sd, 200)!, { intelligence: 400, strength: 100 }, { range: 'ranged' });
 		expect(r.expected).toBe(75);

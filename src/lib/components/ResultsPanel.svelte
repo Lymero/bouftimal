@@ -92,7 +92,10 @@
 			);
 			if (!slots.length) return { short: t.sameItems, full: t.sameItems };
 			const names = slots.map((s) => (s === 'dofus' ? 'Dofus' : s === 'pet' ? slotLabels.pet.split(' / ')[0] : slotLabels[s]));
-			return { short: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', '), full: names.join(', ') };
+			return {
+				short: names.length > 2 ? `${names.slice(0, 2).join(', ')} +${names.length - 2}` : names.join(', '),
+				full: names.join(', ')
+			};
 		});
 	});
 
@@ -108,7 +111,11 @@
 	 * Dracorunes: the best build without them (the second search, or Stuff 1 with its runes taken
 	 * off when that is better), the gap to Stuff 1, and what each rune of the shown build adds.
 	 */
-	const stripped = $derived(!solving && tools && result?.builds[0]?.variants.some((v) => v.rune) ? runeValue(tools.data, tools.query, result.builds[0]).stripped : null);
+	const stripped = $derived(
+		!solving && tools && result?.builds[0]?.variants.some((v) => v.rune)
+			? runeValue(tools.data, tools.query, result.builds[0]).stripped
+			: null
+	);
 	const noRuneBuild = $derived.by(() => {
 		if (!noRune || noRune.running) return undefined;
 		const s = stripped?.valid ? stripped : undefined;
@@ -118,7 +125,8 @@
 	/** Number shown for a build: its combo damage (as in the middle of the build), else its score. */
 	const valueOf = (b: SolvedBuild) => b.evaluation.damage?.expected ?? b.score;
 	/** With stat weights the score differs from the damage: said on hover. */
-	const scoreTip = (b: SolvedBuild) => (b.evaluation.damage && Math.abs(b.score - b.evaluation.damage.expected) >= 0.5 ? `${t.score}${t.sep}${nf(b.score)}` : '');
+	const scoreTip = (b: SolvedBuild) =>
+		b.evaluation.damage && Math.abs(b.score - b.evaluation.damage.expected) >= 0.5 ? `${t.score}${t.sep}${nf(b.score)}` : '';
 	const gap = $derived.by(() => {
 		const top = result?.builds[0];
 		if (!top || !noRuneBuild) return null;
@@ -149,10 +157,10 @@
 	<div class="top">
 		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
-			<small class="muted info" title={result.info.timeLimited || stopped ? undefined : t.searchDone(result.info.ms)}
-				>{t.searchTime(result.info.ms)}
-				<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" /></small
-			>
+			<small class="muted info" title={result.info.timeLimited || stopped ? undefined : t.searchDone(result.info.ms)}>
+				{t.searchTime(result.info.ms)}
+				<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" />
+			</small>
 		{/if}
 	</div>
 
@@ -186,8 +194,12 @@
 		{#if !solving && (result.status !== 'met' || stopped || lateGain)}
 			<div class="statuses">
 				{#if result.status !== 'met'}
-					<div class="status" class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
-						{result.status === 'closest' ? t.statusClosest : (result.message ? solveMsgText(result.message) : t.statusInfeasible)}
+					<div
+						class="status"
+						class:warn={result.status === 'closest'}
+						class:bad={result.status === 'infeasible' || result.status === 'error'}
+					>
+						{result.status === 'closest' ? t.statusClosest : result.message ? solveMsgText(result.message) : t.statusInfeasible}
 					</div>
 				{/if}
 				{#if stopped}
@@ -208,7 +220,14 @@
 				{#if noRune && !solving}
 					<!-- With / without Dracorunes: a switch, the gap on the "without" side. -->
 					<div class="rseg" role="tablist" aria-label={t.withRunes}>
-						<button type="button" role="tab" aria-selected={active !== -1} class:on={active !== -1} title={scoreTip(result.builds[0]) || undefined} onclick={() => ((active = 0), (comparing = false))}>
+						<button
+							type="button"
+							role="tab"
+							aria-selected={active !== -1}
+							class:on={active !== -1}
+							title={scoreTip(result.builds[0]) || undefined}
+							onclick={() => ((active = 0), (comparing = false))}
+						>
 							{t.withRunes} <strong>{nf(valueOf(result.builds[0]))}</strong>
 						</button>
 						{#if noRuneBuild}
@@ -222,14 +241,18 @@
 							>
 								{t.withoutShort}
 								<strong>{nf(valueOf(noRuneBuild))}</strong>
-								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title="{pctText(-gap.pct)}. {t.runesHint}">({signed(-gap.abs)})</small>{/if}
+								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title="{pctText(-gap.pct)}. {t.runesHint}">
+										({signed(-gap.abs)})
+									</small>{/if}
 							</button>
 						{:else}
 							<!-- the search without runes is running: spinner, and × to skip it -->
 							<span class="running">
 								{t.withoutShort}
 								<span class="spinner" aria-label={t.solving}></span>
-								{#if noRune.running}<button type="button" class="skip" title={t.runesSkip} aria-label={t.runesSkip} onclick={onStopNoRune}>×</button>{/if}
+								{#if noRune.running}<button type="button" class="skip" title={t.runesSkip} aria-label={t.runesSkip} onclick={onStopNoRune}>
+										×
+									</button>{/if}
 							</span>
 						{/if}
 					</div>
@@ -243,30 +266,39 @@
 								class="pill"
 								aria-selected={!comparing && i === active}
 								class:on={!comparing && i === active}
-								title={[i > 0 && diffs[i] ? `${t.differsBy}${t.sep}${diffs[i]?.full}` : '', scoreTip(b)].filter(Boolean).join('. ') || undefined}
+								title={[i > 0 && diffs[i] ? `${t.differsBy}${t.sep}${diffs[i]?.full}` : '', scoreTip(b)].filter(Boolean).join('. ') ||
+									undefined}
 								onclick={() => ((active = i), (comparing = false))}
 							>
-								{t.build} {i + 1} <strong>{nf(valueOf(b))}</strong>
+								{t.build}
+								{i + 1} <strong>{nf(valueOf(b))}</strong>
 							</button>
 						{/each}
 						{#if !solving}
-							<button type="button" role="tab" class="pill cmp" aria-selected={comparing} class:on={comparing} onclick={() => (comparing = true)}>
-								<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true"
-									><path d="M2 3h5v10H2zM9 3h5v10H9z" fill="none" stroke="currentColor" stroke-width="1.4" /></svg
-								>
+							<button
+								type="button"
+								role="tab"
+								class="pill cmp"
+								aria-selected={comparing}
+								class:on={comparing}
+								onclick={() => (comparing = true)}
+							>
+								<svg width="13" height="13" viewBox="0 0 16 16" aria-hidden="true">
+									<path d="M2 3h5v10H2zM9 3h5v10H9z" fill="none" stroke="currentColor" stroke-width="1.4" />
+								</svg>
 								{t.compare}
 							</button>
 						{/if}
 					</div>
 				{/if}
 				{#if !solving && shown && !comparing}
-				<div class="export">
-					<a class="btn" href={dofusbookUrl(shown, level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer"
-						>{t.openDofusbook} ↗</a
-					>
-					<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
-					<Hint text={t.hintExport} align="end" />
-				</div>
+					<div class="export">
+						<a class="btn" href={dofusbookUrl(shown, level, rollMode, scrolls)} target="_blank" rel="noopener noreferrer">
+							{t.openDofusbook} ↗
+						</a>
+						<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
+						<Hint text={t.hintExport} align="end" />
+					</div>
 				{/if}
 			</div>
 		{/if}

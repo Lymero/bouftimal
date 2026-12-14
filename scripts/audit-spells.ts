@@ -13,7 +13,8 @@ const PAGE = 50;
 
 type Params = Array<[string, string | number]>;
 const enc = (s: string) => encodeURIComponent(s).replace(/%24/g, '$').replace(/%5B/g, '[').replace(/%5D/g, ']');
-const url = (path: string, params: Params) => `${API}/${path}?${params.map(([k, v]) => `${enc(k)}=${encodeURIComponent(String(v))}`).join('&')}`;
+const url = (path: string, params: Params) =>
+	`${API}/${path}?${params.map(([k, v]) => `${enc(k)}=${encodeURIComponent(String(v))}`).join('&')}`;
 const select = (...f: string[]): Params => f.map((x) => ['$select[]', x]);
 const inList = (field: string, values: number[]): Params => values.map((v) => [`${field}[$in][]`, v]);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -66,11 +67,20 @@ async function main() {
 	const breedOf = new Map<number, number>();
 	for (const v of variants) for (const id of v.spellIds) breedOf.set(id, v.breedId);
 	const ids = [...breedOf.keys()];
-	const spells = (await Promise.all(chunks(ids, 40).map((c) => fetchAll<{ id: number; name?: Text }>('spells', [...inList('id', c), ...select('id', 'name')])))).flat();
+	const spells = (
+		await Promise.all(
+			chunks(ids, 40).map((c) => fetchAll<{ id: number; name?: Text }>('spells', [...inList('id', c), ...select('id', 'name')]))
+		)
+	).flat();
 	const spellName = new Map(spells.map((s) => [s.id, fr(s.name)]));
 	const levels: Level[] = [];
 	for (const c of chunks(ids, 20))
-		levels.push(...(await fetchAll<Level>('spell-levels', [...inList('spellId', c), ...select('spellId', 'grade', 'apCost', 'criticalHitProbability', 'effects', 'criticalEffect')])));
+		levels.push(
+			...(await fetchAll<Level>('spell-levels', [
+				...inList('spellId', c),
+				...select('spellId', 'grade', 'apCost', 'criticalHitProbability', 'effects', 'criticalEffect')
+			]))
+		);
 	const effectDefs = await fetchAll<{ id: number; description?: Text }>('effects', select('id', 'description'));
 	const effectText = new Map(effectDefs.map((e) => [e.id, fr(e.description).replace(/\s+/g, ' ')]));
 
@@ -106,7 +116,12 @@ async function main() {
 		}
 	}
 
-	const out: string[] = ['# Audit des sorts', '', 'Effets sur les ennemis que le modèle de dommages ignore (plus haut grade de chaque sort).', ''];
+	const out: string[] = [
+		'# Audit des sorts',
+		'',
+		'Effets sur les ennemis que le modèle de dommages ignore (plus haut grade de chaque sort).',
+		''
+	];
 	const groups = [...ignored].sort((a, b) => b[1].length - a[1].length);
 	for (const [key, hits] of groups) {
 		out.push(`## Effet ${key} — ${effectText.get(Number(key)) ?? '?'} (${hits.length} sorts)`);
@@ -115,7 +130,11 @@ async function main() {
 		out.push('');
 	}
 	out.push(`## Sorts de dommages sans critique (${noCrit.length})`, ...noCrit.map((h) => `- ${h.breed} · ${h.spell} · ${h.detail}`), '');
-	out.push(`## Dommages à retardement comptés comme immédiats (${delayed.length})`, ...delayed.map((h) => `- ${h.breed} · ${h.spell} · ${h.detail}`), '');
+	out.push(
+		`## Dommages à retardement comptés comme immédiats (${delayed.length})`,
+		...delayed.map((h) => `- ${h.breed} · ${h.spell} · ${h.detail}`),
+		''
+	);
 	console.log(out.join('\n'));
 }
 

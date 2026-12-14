@@ -31,8 +31,19 @@ const sets = new Map<number, ItemSet>(data.sets.map((s) => [s.id, s]));
 describe('real spells, damage worked by hand', () => {
 	it('Chœur Strident (fire 40-44, crit 48-53, 25 % crit): multipliers, crits, expected damage', () => {
 		const s = spell(25861);
-		expect([s.apCost, s.critChance, s.normal[0].min, s.normal[0].max, s.critical[0].min, s.critical[0].max]).toEqual([5, 25, 40, 44, 48, 53]);
-		const stats: StatVec = { intelligence: 1000, power: 200, fireDamage: 100, damage: 20, critDamage: 50, spellDmgPct: 10, rangedDmgPct: 20, crit: 40 };
+		expect([s.apCost, s.critChance, s.normal[0].min, s.normal[0].max, s.critical[0].min, s.critical[0].max]).toEqual([
+			5, 25, 40, 44, 48, 53
+		]);
+		const stats: StatVec = {
+			intelligence: 1000,
+			power: 200,
+			fireDamage: 100,
+			damage: 20,
+			critDamage: 50,
+			spellDmgPct: 10,
+			rangedDmgPct: 20,
+			crit: 40
+		};
 		const r = spellDamage(s, stats, { range: 'ranged' });
 		// normal 40: floor(40 × 13 + 120) = 640, × 1.1 = 704, × 1.2 = 844.8 -> 844
 		// normal 44: floor(44 × 13 + 120) = 692, × 1.1 = 761.2 -> 761, × 1.2 = 913.2 -> 913
@@ -52,7 +63,16 @@ describe('real spells, damage worked by hand', () => {
 
 	it('Chœur Strident against a resistant target: Rés. distance, then fixed (crits: + Rés. critiques), then %', () => {
 		const s = spell(25861);
-		const stats: StatVec = { intelligence: 1000, power: 200, fireDamage: 100, damage: 20, critDamage: 50, spellDmgPct: 10, rangedDmgPct: 20, crit: 40 };
+		const stats: StatVec = {
+			intelligence: 1000,
+			power: 200,
+			fireDamage: 100,
+			damage: 20,
+			critDamage: 50,
+			spellDmgPct: 10,
+			rangedDmgPct: 20,
+			crit: 40
+		};
 		const r = spellDamage(s, stats, { range: 'ranged', res: RESISTANT_TARGET });
 		// RESISTANT_TARGET: 20 % fire, 30 fixed fire, 25 Rés. critiques, 10 % Rés. distance
 		// 844 × 0.9 = 759.6 -> 759, (759 - 30) × 0.8 = 583.2 -> 583
@@ -118,7 +138,15 @@ describe('Dracorunes and exos on real items', () => {
 	it('Ébène on Cape Ovri: 70 % of the highest characteristic and of the highest damage', () => {
 		const s = variant(14161, '14161:ebene::')!;
 		// 0.7 × 60 = 42 Puissance, floor(0.7 × 16) = 11 Dommages
-		expect([s.power, s.damage, s.strength, s.chance, s.earthDamage, s.waterDamage, s.neutralDamage]).toEqual([42, 11, undefined, undefined, undefined, undefined, undefined]);
+		expect([s.power, s.damage, s.strength, s.chance, s.earthDamage, s.waterDamage, s.neutralDamage]).toEqual([
+			42,
+			11,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined
+		]);
 	});
 
 	it('Pourpre on Bracelet du Piloztère moves its Terre damage only (no Force line)', () => {
@@ -152,12 +180,30 @@ function evaluatePinned(c: PinnedCase) {
 function summary(c: PinnedCase) {
 	const { evaluation: ev, score } = evaluatePinned(c);
 	const t = ev.total;
-	const pick = ['ap', 'mp', 'range', 'crit', 'critDamage', 'power', 'damage', 'vitality', 'intelligence', 'agility', 'fireDamage', 'airDamage', 'spellDmgPct', 'rangedDmgPct'] as const;
+	const pick = [
+		'ap',
+		'mp',
+		'range',
+		'crit',
+		'critDamage',
+		'power',
+		'damage',
+		'vitality',
+		'intelligence',
+		'agility',
+		'fireDamage',
+		'airDamage',
+		'spellDmgPct',
+		'rangedDmgPct'
+	] as const;
 	return {
 		score: Math.round(score * 1000) / 1000,
 		stats: Object.fromEntries(pick.filter((k) => t[k]).map((k) => [k, t[k]])),
 		sets: ev.setCounts.map((s) => `${s.set.id}×${s.count}`).sort(),
-		spells: ev.damage?.spells.map(({ spell: s, result: r }) => `${s.id}: ${r.normal.min}-${r.normal.max} / crit ${r.critical.min}-${r.critical.max} @ ${Math.round(r.critChance * 100)} %`)
+		spells: ev.damage?.spells.map(
+			({ spell: s, result: r }) =>
+				`${s.id}: ${r.normal.min}-${r.normal.max} / crit ${r.critical.min}-${r.critical.max} @ ${Math.round(r.critChance * 100)} %`
+		)
 	};
 }
 
@@ -333,7 +379,7 @@ describe('best known builds of the benchmarks, evaluated exactly', () => {
 		`);
 	});
 
-	it('the solver\'s linear damage matches the exact damage on every pinned build (within flooring)', () => {
+	it("the solver's linear damage matches the exact damage on every pinned build (within flooring)", () => {
 		for (const c of PINNED) {
 			const { query, combo, evaluation } = evaluatePinned(c);
 			if (!combo?.length) continue;
@@ -344,7 +390,8 @@ describe('best known builds of the benchmarks, evaluated exactly', () => {
 			let floors = 0;
 			for (const { spell: s, casts } of combo) {
 				// "best element" lines are resolved before the model is built (prepare.ts)
-				const resolved = (ls: Spell['normal']) => ls.map((l) => (l.pick && l.pick !== 'random' ? { ...l, element: elementOf(l, t), pick: undefined } : l));
+				const resolved = (ls: Spell['normal']) =>
+					ls.map((l) => (l.pick && l.pick !== 'random' ? { ...l, element: elementOf(l, t), pick: undefined } : l));
 				const sp = { ...s, normal: resolved(s.normal), critical: resolved(s.critical) };
 				const e = expectedDamageLinear(sp, critChance(s, t), res);
 				linear += casts * (evalLinear(e, t) * mult + (e.post ?? 0));

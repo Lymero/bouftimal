@@ -8,7 +8,15 @@
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
-	import { DEFAULT_TIME_LIMIT, MAX_CASTS, defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
+	import {
+		DEFAULT_TIME_LIMIT,
+		MAX_CASTS,
+		defaultQuery,
+		sanitizeQuery,
+		type SolveQuery,
+		type Target,
+		type TargetStat
+	} from '#lib/core/query.ts';
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
@@ -83,7 +91,8 @@
 	/** Identical lines in a row (a spell that hits twice) shown once, as "12–14 Air ×2". */
 	const groupedText = (lines: SpellDamageLine[]) => {
 		const out: string[] = [];
-		let prev = '', n = 0;
+		let prev = '',
+			n = 0;
 		for (const l of lines) {
 			const s = lineText(l);
 			if (s === prev) n++;
@@ -148,7 +157,13 @@
 
 	/** Quick-add chips: only the ones whose stats have no row yet. */
 	const TARGET_PRESETS: Array<{ label: string; help?: string; targets: Target[] }> = $derived([
-		{ label: `12 ${statLabels.ap} 6 ${statLabels.mp}`, targets: [{ stat: 'ap', op: '>=', value: 12 }, { stat: 'mp', op: '>=', value: 6 }] },
+		{
+			label: `12 ${statLabels.ap} 6 ${statLabels.mp}`,
+			targets: [
+				{ stat: 'ap', op: '>=', value: 12 },
+				{ stat: 'mp', op: '>=', value: 6 }
+			]
+		},
 		{ label: t.res30, help: t.res30Help, targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
 		{ label: `6 ${t.rangeShort}`, targets: [{ stat: 'range', op: '>=', value: 6 }] }
 	]);
@@ -166,7 +181,9 @@
 	});
 	// Crit chance is irrelevant when the crit mode fixes it: no "+4 % crit." shortcut then.
 	const exoPresets = $derived(
-		EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat) && (p.exo.stat !== 'crit' || query.critMode === 'expected'))
+		EXO_PRESETS.filter(
+			(p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat) && (p.exo.stat !== 'crit' || query.critMode === 'expected')
+		)
 	);
 
 	/**
@@ -227,8 +244,7 @@
 	// Spells of another class (after a class change) can't be cast: drop them right away.
 	$effect(() => {
 		const ids = new Set(spells.map((s) => s.id));
-		if (data && (query.combo ?? []).some((e) => !ids.has(e.spellId)))
-			query.combo = (query.combo ?? []).filter((e) => ids.has(e.spellId));
+		if (data && (query.combo ?? []).some((e) => !ids.has(e.spellId))) query.combo = (query.combo ?? []).filter((e) => ids.has(e.spellId));
 	});
 
 	const opSign = (op: Target['op']) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
@@ -334,7 +350,8 @@
 	function pickLang(l: Lang) {
 		setLang(l);
 		// Keep an existing link in step with the language shown.
-		if (/[#&]q=/.test(location.hash)) history.replaceState(null, '', location.hash.replace(/([#&])l=[a-z]{2}/, `$1l=${l}`).replace(/^(?!.*[#&]l=)(.*)$/, `$1&l=${l}`));
+		if (/[#&]q=/.test(location.hash))
+			history.replaceState(null, '', location.hash.replace(/([#&])l=[a-z]{2}/, `$1l=${l}`).replace(/^(?!.*[#&]l=)(.*)$/, `$1&l=${l}`));
 	}
 
 	function stop() {
@@ -391,7 +408,6 @@
 		const goal = n ? t.spellCount(n) : t.weightCount(w);
 		return [breed ? `${tr(breed.name)} ${t.lvl(query.character.level)}` : '', goal, `${budgetS} s max`].filter(Boolean);
 	});
-
 </script>
 
 {#snippet addPicker(label: string, options: Array<{ value: string; label: string }>, onPick: (v: string) => void)}
@@ -405,7 +421,11 @@
 	</legend>
 {/snippet}
 
-<svelte:window onscroll={() => (spellTip = null)} onclick={() => (langOpen = false)} onkeydown={(e) => e.key === 'Escape' && (langOpen = false)} />
+<svelte:window
+	onscroll={() => (spellTip = null)}
+	onclick={() => (langOpen = false)}
+	onkeydown={(e) => e.key === 'Escape' && (langOpen = false)}
+/>
 
 <svelte:head>
 	<title>{t.appTitle}</title>
@@ -421,18 +441,44 @@
 	</div>
 	<!-- Language menu: "FR ▾" opens a small styled list (Escape or a click outside closes it). -->
 	<div class="langs">
-		<button type="button" class="lang-btn" aria-haspopup="menu" aria-expanded={langOpen} aria-label={t.language} title={t.language} onclick={(e) => (e.stopPropagation(), (langOpen = !langOpen))}>
+		<button
+			type="button"
+			class="lang-btn"
+			aria-haspopup="menu"
+			aria-expanded={langOpen}
+			aria-label={t.language}
+			title={t.language}
+			onclick={(e) => (e.stopPropagation(), (langOpen = !langOpen))}
+		>
 			{getLang().toUpperCase()}
-			<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" /></svg>
+			<svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+				<path d="M2 3.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.5" />
+			</svg>
 		</button>
 		{#if langOpen}
 			<ul class="lang-menu" role="menu">
 				{#each LANGS as l (l)}
 					<li role="none">
-						<button type="button" role="menuitemradio" aria-checked={getLang() === l} class:on={getLang() === l} lang={l} onclick={() => ((langOpen = false), pickLang(l))}>
+						<button
+							type="button"
+							role="menuitemradio"
+							aria-checked={getLang() === l}
+							class:on={getLang() === l}
+							lang={l}
+							onclick={() => ((langOpen = false), pickLang(l))}
+						>
 							<span class="code">{l.toUpperCase()}</span>
 							<span>{LANG_NAMES[l]}</span>
-							{#if getLang() === l}<svg class="check" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" /></svg>{/if}
+							{#if getLang() === l}<svg class="check" width="12" height="12" viewBox="0 0 16 16" aria-hidden="true">
+									<path
+										d="M3.5 8.5l3 3 6-7"
+										fill="none"
+										stroke="currentColor"
+										stroke-width="2"
+										stroke-linecap="round"
+										stroke-linejoin="round"
+									/>
+								</svg>{/if}
 						</button>
 					</li>
 				{/each}
@@ -450,318 +496,375 @@
 		<form class="setup" onsubmit={(e) => (e.preventDefault(), solve())}>
 			<div class="grid">
 				<div class="quad">
-				<fieldset class="card a-perso">
-					{@render title(t.character)}
-				<div class="row">
-					<div class="field grow-field">
-						<span class="field-label">{t.breed}</span>
-						<BreedPicker {breeds} bind:value={query.character.breedId} />
-					</div>
-					<label class="level">
-						{t.level}
-						<input type="number" min="1" max="200" bind:value={query.character.level} />
-					</label>
-				</div>
-				<div class="toggles">
-					<label class="check" title={t.scrolls}><input type="checkbox" class="switch" bind:checked={query.character.scrolls} /> {t.scrollsShort}</label>
-					<label class="check" title={t.allowDracorunes}><input type="checkbox" class="switch" bind:checked={query.allowDracorunes} /> {t.dracorunesShort}</label>
-				</div>
-				<div class="alloc-row">
-				<span class="field-label">{t.points}</span>
-				<div class="seg mini" role="radiogroup" aria-label={t.points}>
-					<label class:on={query.character.autoAllocate}>
-						<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
-						{t.autoAllocate}
-					</label>
-					<label class:on={!query.character.autoAllocate}>
-						<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
-						{t.manualAllocate}
-					</label>
-				</div>
-				</div>
-				{#if !query.character.autoAllocate}
-					<div class="alloc">
-						{#each CHARACTERISTICS as c (c)}
-							<label>
-								{statLabels[c]}
-								<input type="number" min="0" bind:value={query.character.allocation[c]} placeholder="0" />
-							</label>
-						{/each}
-					</div>
-					<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
-				{/if}
-					<details class="adv">
-						<summary>{t.advanced}</summary>
+					<fieldset class="card a-perso">
+						{@render title(t.character)}
 						<div class="row">
-							<label>
-								{t.rolls}
-								<select bind:value={query.rollMode}>
-									<option value="max">{t.rollMax}</option>
-									<option value="avg">{t.rollAvg}</option>
-									<option value="min">{t.rollMin}</option>
-								</select>
-							</label>
-							<label class="small">
-								{t.alternatives}
-								<input type="number" min="0" max="5" bind:value={query.alternatives} />
-							</label>
-							<label class="small">
-								{t.timeLimit}
-								<input type="number" min="3" max="600" bind:value={query.timeLimit} />
+							<div class="field grow-field">
+								<span class="field-label">{t.breed}</span>
+								<BreedPicker {breeds} bind:value={query.character.breedId} />
+							</div>
+							<label class="level">
+								{t.level}
+								<input type="number" min="1" max="200" bind:value={query.character.level} />
 							</label>
 						</div>
-					</details>
-				</fieldset>
-				<fieldset class="card a-items">
-					{@render title(t.itemsCard)}
-					<ItemsBox items={data.items} bind:locked={query.lockedItems} bind:excluded={query.excludedItems} />
-				</fieldset>
-
-				<fieldset class="card a-cons">
-					{@render title(t.constraints, t.hintTargets)}
-				{#if query.targets.length}
-					<div class="target head">
-						<span class="grow"></span>
-						<span class="num small-num head-prio">{t.importance}<Hint text={t.importanceHelp} align="end" /></span>
-						<span class="icon-space"></span>
-					</div>
-				{/if}
-				{#each query.targets as tg, i (i)}
-					<div class="target" data-row="targets">
-						<StatPicker options={targetStats} bind:value={() => tg.stat, (v) => (tg.stat = v as TargetStat)} label={t.colStat} />
-						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
-						<input type="number" bind:value={tg.value} aria-label={t.colValue} placeholder="—" class="num" />
-						<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
-						<button type="button" class="icon" aria-label={t.remove} onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}>×</button>
-					</div>
-				{/each}
-				<div class="add-line">
-					{@render addPicker(t.addConstraint, targetStats, pickTarget)}
-					{#each targetPresets as p (p.label)}
-						<button type="button" class="chip plus" title={p.help} onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
-					{/each}
-				</div>
-
-				</fieldset>
-				<fieldset class="card a-exos">
-					{@render title(t.exos, t.hintExos)}
-				<!-- rows in two columns on a wide card; "×n" is how many items may get the exo -->
-				<div class="exo-rows">
-				{#each query.exos ?? [] as ex, i (i)}
-					<div class="target" data-row="exos">
-						<StatPicker options={statOptions} bind:value={() => ex.stat, (v) => (ex.stat = v as StatKey)} label={t.colStat} />
-						{#if !FIXED_EXO.has(ex.stat)}
-							<input type="number" bind:value={ex.value} aria-label={t.exoValue} title={t.exoValue} placeholder="—" class="num" />
+						<div class="toggles">
+							<label class="check" title={t.scrolls}>
+								<input type="checkbox" class="switch" bind:checked={query.character.scrolls} />
+								{t.scrollsShort}
+							</label>
+							<label class="check" title={t.allowDracorunes}>
+								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
+								{t.dracorunesShort}
+							</label>
+						</div>
+						<div class="alloc-row">
+							<span class="field-label">{t.points}</span>
+							<div class="seg mini" role="radiogroup" aria-label={t.points}>
+								<label class:on={query.character.autoAllocate}>
+									<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
+									{t.autoAllocate}
+								</label>
+								<label class:on={!query.character.autoAllocate}>
+									<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
+									{t.manualAllocate}
+								</label>
+							</div>
+						</div>
+						{#if !query.character.autoAllocate}
+							<div class="alloc">
+								{#each CHARACTERISTICS as c (c)}
+									<label>
+										{statLabels[c]}
+										<input type="number" min="0" bind:value={query.character.allocation[c]} placeholder="0" />
+									</label>
+								{/each}
+							</div>
+							<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
 						{/if}
-						<label class="pre-input" title={t.exoCountHelp}>
-							<span aria-hidden="true">×</span>
-							<input type="number" min="1" max="15" bind:value={ex.count} aria-label={t.exoCount} />
-						</label>
-						<button type="button" class="icon" aria-label={t.remove} onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}>×</button>
-					</div>
-				{/each}
-				</div>
-				<div class="add-line">
-					{@render addPicker(t.addExo, statOptions, pickExo)}
-					{#each exoPresets as p (p.label)}
-						<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
-					{/each}
-				</div>
-				</fieldset>
+						<details class="adv">
+							<summary>{t.advanced}</summary>
+							<div class="row">
+								<label>
+									{t.rolls}
+									<select bind:value={query.rollMode}>
+										<option value="max">{t.rollMax}</option>
+										<option value="avg">{t.rollAvg}</option>
+										<option value="min">{t.rollMin}</option>
+									</select>
+								</label>
+								<label class="small">
+									{t.alternatives}
+									<input type="number" min="0" max="5" bind:value={query.alternatives} />
+								</label>
+								<label class="small">
+									{t.timeLimit}
+									<input type="number" min="3" max="600" bind:value={query.timeLimit} />
+								</label>
+							</div>
+						</details>
+					</fieldset>
+					<fieldset class="card a-items">
+						{@render title(t.itemsCard)}
+						<ItemsBox items={data.items} bind:locked={query.lockedItems} bind:excluded={query.excludedItems} />
+					</fieldset>
+
+					<fieldset class="card a-cons">
+						{@render title(t.constraints, t.hintTargets)}
+						{#if query.targets.length}
+							<div class="target head">
+								<span class="grow"></span>
+								<span class="num small-num head-prio">{t.importance}<Hint text={t.importanceHelp} align="end" /></span>
+								<span class="icon-space"></span>
+							</div>
+						{/if}
+						{#each query.targets as tg, i (i)}
+							<div class="target" data-row="targets">
+								<StatPicker options={targetStats} bind:value={() => tg.stat, (v) => (tg.stat = v as TargetStat)} label={t.colStat} />
+								<button
+									type="button"
+									class="op"
+									title={t.operatorHelp}
+									aria-label="{t.operator}{t.sep}{opSign(tg.op)}"
+									onclick={() => (tg.op = nextOp(tg.op))}
+								>
+									{opSign(tg.op)}
+								</button>
+								<input type="number" bind:value={tg.value} aria-label={t.colValue} placeholder="—" class="num" />
+								<input
+									type="number"
+									min="0"
+									step="0.5"
+									bind:value={tg.weight}
+									placeholder="1"
+									title={t.importance}
+									aria-label={t.importance}
+									class="num small-num"
+								/>
+								<button
+									type="button"
+									class="icon"
+									aria-label={t.remove}
+									onclick={() => (query.targets = query.targets.filter((_, j) => j !== i))}
+								>
+									×
+								</button>
+							</div>
+						{/each}
+						<div class="add-line">
+							{@render addPicker(t.addConstraint, targetStats, pickTarget)}
+							{#each targetPresets as p (p.label)}
+								<button type="button" class="chip plus" title={p.help} onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
+							{/each}
+						</div>
+					</fieldset>
+					<fieldset class="card a-exos">
+						{@render title(t.exos, t.hintExos)}
+						<!-- rows in two columns on a wide card; "×n" is how many items may get the exo -->
+						<div class="exo-rows">
+							{#each query.exos ?? [] as ex, i (i)}
+								<div class="target" data-row="exos">
+									<StatPicker options={statOptions} bind:value={() => ex.stat, (v) => (ex.stat = v as StatKey)} label={t.colStat} />
+									{#if !FIXED_EXO.has(ex.stat)}
+										<input type="number" bind:value={ex.value} aria-label={t.exoValue} title={t.exoValue} placeholder="—" class="num" />
+									{/if}
+									<label class="pre-input" title={t.exoCountHelp}>
+										<span aria-hidden="true">×</span>
+										<input type="number" min="1" max="15" bind:value={ex.count} aria-label={t.exoCount} />
+									</label>
+									<button
+										type="button"
+										class="icon"
+										aria-label={t.remove}
+										onclick={() => (query.exos = (query.exos ?? []).filter((_, j) => j !== i))}
+									>
+										×
+									</button>
+								</div>
+							{/each}
+						</div>
+						<div class="add-line">
+							{@render addPicker(t.addExo, statOptions, pickExo)}
+							{#each exoPresets as p (p.label)}
+								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
+							{/each}
+						</div>
+					</fieldset>
 				</div>
 
 				<fieldset class="card a-obj">
 					{@render title(t.objective, t.hintObjective)}
-				<div class="sub-line">
-					<span class="sub">{t.spellCombo}</span>
-					{#if hasCombo}
-						<span class="ap-cost parts" title={t.comboAp}><span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}</span>
-					{/if}
-				</div>
-				<!-- Spell picker: a click picks a spell or removes one cast, the small + adds one; the badge shows counts above 1. -->
-				<div class="spell-grid" role="group" aria-label={t.spellCombo}>
-					{#each spells as s (s.id)}
-						{@const g = spellAtLevel(s, query.character.level)}
-						{@const n = castsOf(s.id)}
-						{@const tip = (e: Event) => g && showSpellTip(e, s.id, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
-						<div class="spell-cell">
-							<button
-								type="button"
-								class="spell-tile"
-								class:on={n > 0}
-								aria-label="{tr(s.name)}{n > 0 ? ` × ${n}` : ''}"
-								onclick={() => (n > 0 ? removeCast(s.id) : addCast(s.id))}
-								onkeydown={(e) => {
-									if (e.key === '+' && n > 0) {
-										e.preventDefault();
-										addCast(s.id);
-									}
-								}}
-								onpointerenter={tip}
-								onfocus={tip}
-								onpointerleave={() => (spellTip = null)}
-								onblur={() => (spellTip = null)}
-							>
-								{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
-								{#if n > 1}<span class="badge">{n}</span>{/if}
-							</button>
-							{#if n > 0}
-								<button type="button" class="plus-btn" aria-label="{t.addCastLabel}{t.sep}{tr(s.name)}" onclick={() => addCast(s.id)}>+</button>
-							{/if}
-						</div>
-					{/each}
-				</div>
-				{#if spellTip}
-					{@const n = castsOf(spellTip.id)}
-					<div class="spell-tip" class:below={spellTip.below} role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
-						<b>{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}</b>
-						<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
-						<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
+					<div class="sub-line">
+						<span class="sub">{t.spellCombo}</span>
+						{#if hasCombo}
+							<span class="ap-cost parts" title={t.comboAp}>
+								<span>{comboAp} {statLabels.ap}</span>{#if turns > 1}<span>{turns} {t.turns}</span>{/if}
+							</span>
+						{/if}
 					</div>
-				{/if}
-				{#if (query.combo ?? []).length > LIST_MAX}
-					<div class="combo-sum">
-						<span>{t.spellsPicked((query.combo ?? []).length)}</span>
-						<button type="button" class="link" onclick={() => (query.combo = [])}>{t.clearCombo}</button>
-					</div>
-				{:else}
-					{#each query.combo ?? [] as entry, i (i)}
-						{@const sd = data.spells.find((s) => s.id === entry.spellId)}
-						{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-						<div class="spell-row">
-							<SpellImg iconId={sd?.iconId} size={22} />
-							<div class="spell-text">
-								<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
-								{#if g}
-									{@const texts = groupedText(g.normal)}
-									<span class="spell-info">
-										<b>{g.apCost} {statLabels.ap}</b>
-										{#each texts.length > 5 ? texts.slice(0, 4) : texts as text, j (j)}
-											<span>{text}</span>
-										{/each}
-										{#if texts.length > 5}<span>{t.moreOutcomes(texts.length - 4)}</span>{/if}
-										{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
-									</span>
-								{/if}
-							</div>
-							<div class="stepper" role="group" aria-label={t.casts}>
-								<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
-								<span aria-live="polite">{entry.casts}</span>
-								<button type="button" aria-label={t.more} onclick={() => setCasts(i, entry.casts + 1)}>+</button>
-							</div>
-						</div>
-					{/each}
-				{/if}
-				{#if hasCombo}
-					<div class="spell-opts">
-						<div class="seg mini" role="radiogroup" aria-label={t.range}>
-							<label class:on={query.range === 'ranged'}><input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}</label>
-							<label class:on={query.range === 'melee'}><input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}</label>
-						</div>
-						<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
-							<option value="expected">{t.critExpectedShort}</option>
-							<option value="normal">{t.critNormal}</option>
-							<option value="critical">{t.critCritical}</option>
-						</select>
-					</div>
-				{/if}
-				{#if hasCombo}
-					<!-- Resistances of the target the damage is counted against (none by default). -->
-					<details class="adv tres" bind:open={resOpen}>
-						<summary>{t.targetRes}{#if targetResText}<span class="tres-sum">{targetResText}</span>{/if}</summary>
-						<div class="add-line tres-presets">
-							{#each RES_PRESETS as p (p.id)}
+					<!-- Spell picker: a click picks a spell or removes one cast, the small + adds one; the badge shows counts above 1. -->
+					<div class="spell-grid" role="group" aria-label={t.spellCombo}>
+						{#each spells as s (s.id)}
+							{@const g = spellAtLevel(s, query.character.level)}
+							{@const n = castsOf(s.id)}
+							{@const tip = (e: Event) =>
+								g && showSpellTip(e, s.id, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
+							<div class="spell-cell">
 								<button
 									type="button"
-									class="chip"
-									class:on={sameRes(query.targetRes, p.res)}
-									aria-pressed={sameRes(query.targetRes, p.res)}
-									title={p.res ? t.resPresetHelp(p.pct, p.fixed, p.crit, p.range) : undefined}
-									onclick={() => applyRes(p)}>{presetLabel(p)}</button
+									class="spell-tile"
+									class:on={n > 0}
+									aria-label="{tr(s.name)}{n > 0 ? ` × ${n}` : ''}"
+									onclick={() => (n > 0 ? removeCast(s.id) : addCast(s.id))}
+									onkeydown={(e) => {
+										if (e.key === '+' && n > 0) {
+											e.preventDefault();
+											addCast(s.id);
+										}
+									}}
+									onpointerenter={tip}
+									onfocus={tip}
+									onpointerleave={() => (spellTip = null)}
+									onblur={() => (spellTip = null)}
 								>
-							{/each}
-						</div>
-						<div class="tres-grid" role="group" aria-label={t.targetRes}>
-							<span></span>
-							{#each ELEMENTS as el (el)}<span class="tres-el">{elementLabels[el]}</span>{/each}
-							<span class="tres-kind">%</span>
-							{#each ELEMENTS as el (el)}
-								<input
-									type="number"
-									min="-100"
-									max="100"
-									placeholder="0"
-									aria-label={statLabels[`${el}ResPct`]}
-									title={statLabels[`${el}ResPct`]}
-									bind:value={() => query.targetRes?.pct?.[el], (v) => setRes('pct', el, v)}
-								/>
-							{/each}
-							<span class="tres-kind">{t.resFixed}</span>
-							{#each ELEMENTS as el (el)}
-								<input
-									type="number"
-									placeholder="0"
-									aria-label={statLabels[`${el}Res`]}
-									title={statLabels[`${el}Res`]}
-									bind:value={() => query.targetRes?.fixed?.[el], (v) => setRes('fixed', el, v)}
-								/>
-							{/each}
-						</div>
-						<div class="tres-extra">
-							<label>
-								<span>{statLabels.critRes}</span>
-								<input type="number" placeholder="0" bind:value={() => query.targetRes?.crit, (v) => setRes('crit', null, v)} />
-							</label>
-							<label>
-								<span>{statLabels[resRangeKey === 'melee' ? 'meleeResPct' : 'rangedResPct']}</span>
-								<input
-									type="number"
-									min="-100"
-									max="100"
-									placeholder="0"
-									bind:value={() => query.targetRes?.[resRangeKey], (v) => setRes(resRangeKey, null, v)}
-								/>
-							</label>
-						</div>
-					</details>
-				{/if}
-				<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
-				<details class="adv" open={weightRows.length > 0}>
-					<summary>{t.advanced}</summary>
-					<div class="weights">
-						<p class="adv-hint">{t.weightsHint}</p>
-						{#each weightRows as w, i (i)}
-							<div class="target" data-row="weights">
-								<select bind:value={w.stat} aria-label={t.colStat}>
-									{#each STAT_KEYS as k (k)}
-										<option value={k}>{statLabels[k]}</option>
-									{/each}
-								</select>
-								<!-- the unit sits inside the field: what one point is worth -->
-								<label class="unit-input">
-									{#if hasCombo}
-										<!-- typed as "N points for 1 damage", stored as the weight 1 / N -->
-										<input
-											type="number"
-											step="1"
-											min="0"
-											bind:value={() => perDamage(w.value), (v) => (w.value = v ? 1 / Number(v) : EMPTY)}
-											aria-label={t.weight}
-											placeholder="—"
-										/>
-									{:else}
-										<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
-									{/if}
-									<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
-								</label>
-								<button type="button" class="icon" aria-label={t.remove} onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}>×</button>
+									{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
+									{#if n > 1}<span class="badge">{n}</span>{/if}
+								</button>
+								{#if n > 0}
+									<button type="button" class="plus-btn" aria-label="{t.addCastLabel}{t.sep}{tr(s.name)}" onclick={() => addCast(s.id)}>
+										+
+									</button>
+								{/if}
 							</div>
 						{/each}
-						{@render addPicker(t.addWeight, statOptions, pickWeight)}
 					</div>
-				</details>
+					{#if spellTip}
+						{@const n = castsOf(spellTip.id)}
+						<div class="spell-tip" class:below={spellTip.below} role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
+							<b>
+								{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}
+							</b>
+							<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
+							<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
+						</div>
+					{/if}
+					{#if (query.combo ?? []).length > LIST_MAX}
+						<div class="combo-sum">
+							<span>{t.spellsPicked((query.combo ?? []).length)}</span>
+							<button type="button" class="link" onclick={() => (query.combo = [])}>{t.clearCombo}</button>
+						</div>
+					{:else}
+						{#each query.combo ?? [] as entry, i (i)}
+							{@const sd = data.spells.find((s) => s.id === entry.spellId)}
+							{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
+							<div class="spell-row">
+								<SpellImg iconId={sd?.iconId} size={22} />
+								<div class="spell-text">
+									<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
+									{#if g}
+										{@const texts = groupedText(g.normal)}
+										<span class="spell-info">
+											<b>{g.apCost} {statLabels.ap}</b>
+											{#each texts.length > 5 ? texts.slice(0, 4) : texts as text, j (j)}
+												<span>{text}</span>
+											{/each}
+											{#if texts.length > 5}<span>{t.moreOutcomes(texts.length - 4)}</span>{/if}
+											{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
+										</span>
+									{/if}
+								</div>
+								<div class="stepper" role="group" aria-label={t.casts}>
+									<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
+									<span aria-live="polite">{entry.casts}</span>
+									<button type="button" aria-label={t.more} onclick={() => setCasts(i, entry.casts + 1)}>+</button>
+								</div>
+							</div>
+						{/each}
+					{/if}
+					{#if hasCombo}
+						<div class="spell-opts">
+							<div class="seg mini" role="radiogroup" aria-label={t.range}>
+								<label class:on={query.range === 'ranged'}>
+									<input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}
+								</label>
+								<label class:on={query.range === 'melee'}>
+									<input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}
+								</label>
+							</div>
+							<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
+								<option value="expected">{t.critExpectedShort}</option>
+								<option value="normal">{t.critNormal}</option>
+								<option value="critical">{t.critCritical}</option>
+							</select>
+						</div>
+					{/if}
+					{#if hasCombo}
+						<!-- Resistances of the target the damage is counted against (none by default). -->
+						<details class="adv tres" bind:open={resOpen}>
+							<summary>
+								{t.targetRes}{#if targetResText}<span class="tres-sum">{targetResText}</span>{/if}
+							</summary>
+							<div class="add-line tres-presets">
+								{#each RES_PRESETS as p (p.id)}
+									<button
+										type="button"
+										class="chip"
+										class:on={sameRes(query.targetRes, p.res)}
+										aria-pressed={sameRes(query.targetRes, p.res)}
+										title={p.res ? t.resPresetHelp(p.pct, p.fixed, p.crit, p.range) : undefined}
+										onclick={() => applyRes(p)}
+									>
+										{presetLabel(p)}
+									</button>
+								{/each}
+							</div>
+							<div class="tres-grid" role="group" aria-label={t.targetRes}>
+								<span></span>
+								{#each ELEMENTS as el (el)}<span class="tres-el">{elementLabels[el]}</span>{/each}
+								<span class="tres-kind">%</span>
+								{#each ELEMENTS as el (el)}
+									<input
+										type="number"
+										min="-100"
+										max="100"
+										placeholder="0"
+										aria-label={statLabels[`${el}ResPct`]}
+										title={statLabels[`${el}ResPct`]}
+										bind:value={() => query.targetRes?.pct?.[el], (v) => setRes('pct', el, v)}
+									/>
+								{/each}
+								<span class="tres-kind">{t.resFixed}</span>
+								{#each ELEMENTS as el (el)}
+									<input
+										type="number"
+										placeholder="0"
+										aria-label={statLabels[`${el}Res`]}
+										title={statLabels[`${el}Res`]}
+										bind:value={() => query.targetRes?.fixed?.[el], (v) => setRes('fixed', el, v)}
+									/>
+								{/each}
+							</div>
+							<div class="tres-extra">
+								<label>
+									<span>{statLabels.critRes}</span>
+									<input type="number" placeholder="0" bind:value={() => query.targetRes?.crit, (v) => setRes('crit', null, v)} />
+								</label>
+								<label>
+									<span>{statLabels[resRangeKey === 'melee' ? 'meleeResPct' : 'rangedResPct']}</span>
+									<input
+										type="number"
+										min="-100"
+										max="100"
+										placeholder="0"
+										bind:value={() => query.targetRes?.[resRangeKey], (v) => setRes(resRangeKey, null, v)}
+									/>
+								</label>
+							</div>
+						</details>
+					{/if}
+					<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
+					<details class="adv" open={weightRows.length > 0}>
+						<summary>{t.advanced}</summary>
+						<div class="weights">
+							<p class="adv-hint">{t.weightsHint}</p>
+							{#each weightRows as w, i (i)}
+								<div class="target" data-row="weights">
+									<select bind:value={w.stat} aria-label={t.colStat}>
+										{#each STAT_KEYS as k (k)}
+											<option value={k}>{statLabels[k]}</option>
+										{/each}
+									</select>
+									<!-- the unit sits inside the field: what one point is worth -->
+									<label class="unit-input">
+										{#if hasCombo}
+											<!-- typed as "N points for 1 damage", stored as the weight 1 / N -->
+											<input
+												type="number"
+												step="1"
+												min="0"
+												bind:value={() => perDamage(w.value), (v) => (w.value = v ? 1 / Number(v) : EMPTY)}
+												aria-label={t.weight}
+												placeholder="—"
+											/>
+										{:else}
+											<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
+										{/if}
+										<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
+									</label>
+									<button
+										type="button"
+										class="icon"
+										aria-label={t.remove}
+										onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}
+									>
+										×
+									</button>
+								</div>
+							{/each}
+							{@render addPicker(t.addWeight, statOptions, pickWeight)}
+						</div>
+					</details>
 				</fieldset>
-
 			</div>
 
 			<div class="actions" class:busy={solving}>
@@ -778,24 +881,64 @@
 					{:else if noObjective}
 						<span class="hint" title={t.noObjective}>{t.noObjectiveShort}</span>
 					{:else}
-						<span class="summary parts">{#each runSummary as part (part)}<span>{part}</span>{/each}</span>
+						<span class="summary parts">
+							{#each runSummary as part (part)}<span>{part}</span>{/each}
+						</span>
 					{/if}
 				</div>
 				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
-					<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" /></svg>
+					<svg
+						viewBox="0 0 16 16"
+						width="15"
+						height="15"
+						aria-hidden="true"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="1.6"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					>
+						<path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" />
+					</svg>
 					<span class="lbl">{t.reset}</span>
 				</button>
 				<button type="button" class="bar-btn" onclick={share} aria-label={t.share} title={t.share}>
 					{#if copied}
-						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5l3 3 6-7" /></svg>
+						<svg
+							viewBox="0 0 16 16"
+							width="15"
+							height="15"
+							aria-hidden="true"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M3.5 8.5l3 3 6-7" />
+						</svg>
 					{:else}
-						<svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" /></svg>
+						<svg
+							viewBox="0 0 16 16"
+							width="15"
+							height="15"
+							aria-hidden="true"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="1.6"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+						>
+							<path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.8 2.8 0 0 1 4 4L11 8.5M9 11.5l-1.2 1.2a2.8 2.8 0 0 1-4-4L5 7.5" />
+						</svg>
 					{/if}
 					<span class="lbl">{copied ? t.copied : t.share}</span>
 				</button>
 				{#if solving}
 					<button type="button" class="go stop" onclick={stop}>
-						<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" /></svg>
+						<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
+							<rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" />
+						</svg>
 						{t.cancel}
 					</button>
 				{:else}
@@ -1326,7 +1469,9 @@
 		border: 1px solid var(--border);
 		opacity: 0.55;
 		filter: grayscale(0.6);
-		transition: opacity 0.12s, filter 0.12s;
+		transition:
+			opacity 0.12s,
+			filter 0.12s;
 	}
 	.spell-tile:hover {
 		opacity: 0.9;

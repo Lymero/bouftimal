@@ -59,9 +59,11 @@ async function download(u: string): Promise<Buffer | null> {
 
 async function pool<T>(items: T[], n: number, f: (x: T) => Promise<void>) {
 	let next = 0;
-	await Promise.all(Array.from({ length: n }, async () => {
-		while (next < items.length) await f(items[next++]);
-	}));
+	await Promise.all(
+		Array.from({ length: n }, async () => {
+			while (next < items.length) await f(items[next++]);
+		})
+	);
 }
 
 for (const kind of KINDS) {
@@ -88,7 +90,7 @@ for (const kind of KINDS) {
 	const files = readdirSync(dir).filter((f) => f.endsWith('.webp'));
 	const unused = files.filter((f) => !kind.ids.has(Number(f.slice(0, -5))));
 	if (prune) for (const f of unused) unlinkSync(join(dir, f));
-	const kept = files.filter((f) => prune ? kind.ids.has(Number(f.slice(0, -5))) : true);
+	const kept = files.filter((f) => (prune ? kind.ids.has(Number(f.slice(0, -5))) : true));
 	const bytes = kept.reduce((n, f) => n + statSync(join(dir, f)).size, 0);
 	console.log(
 		`${kind.dir}: ${kind.ids.size} used, ${saved} downloaded, ${missing.length} not on DofusDB, ${failed.length} failed, ` +

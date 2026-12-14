@@ -36,9 +36,15 @@ describe('sanitizeQuery', () => {
 		const q = sanitizeQuery({
 			...defaultQuery(),
 			character: { ...defaultQuery().character, level: 999 },
-			targets: [{ stat: 'ap', op: '>=', value: null as never }, { stat: 'mp', op: '>=', value: 6 }],
+			targets: [
+				{ stat: 'ap', op: '>=', value: null as never },
+				{ stat: 'mp', op: '>=', value: 6 }
+			],
 			combo: [{ spellId: 1, casts: 0 }],
-			exos: [{ stat: 'ap', value: 1, count: null as never }, { stat: 'mp', value: 0, count: 1 }],
+			exos: [
+				{ stat: 'ap', value: 1, count: null as never },
+				{ stat: 'mp', value: 0, count: 1 }
+			],
 			timeLimit: null as never,
 			alternatives: 99
 		});
@@ -53,7 +59,11 @@ describe('sanitizeQuery', () => {
 	it('keeps only known stats and options from a link (stat names become LP variable names)', () => {
 		const q = sanitizeQuery({
 			weights: { vitality: 1, 'agility\nsubject to\n bad: s_ap <= 1': 5 },
-			targets: [{ stat: 'nope', op: '>=', value: 1 }, { stat: 'ap', op: 'x', value: 12 }, { stat: 'resPctAll', op: '>=', value: 30 }],
+			targets: [
+				{ stat: 'nope', op: '>=', value: 1 },
+				{ stat: 'ap', op: 'x', value: 12 },
+				{ stat: 'resPctAll', op: '>=', value: 30 }
+			],
 			exos: [{ stat: 'ap\nend', value: 1, count: 1 }],
 			character: { level: 200, breedId: 17, scrolls: 'yes', autoAllocate: true, allocation: { vitality: 100, 'ap\n': 5 } },
 			range: 'far',
@@ -65,7 +75,10 @@ describe('sanitizeQuery', () => {
 			combo: Array.from({ length: 5000 }, (_, i) => ({ spellId: i, casts: 1 }))
 		} as never);
 		expect(q.weights).toEqual({ vitality: 1 });
-		expect(q.targets.map((t) => [t.stat, t.op])).toEqual([['ap', '>='], ['resPctAll', '>=']]);
+		expect(q.targets.map((t) => [t.stat, t.op])).toEqual([
+			['ap', '>='],
+			['resPctAll', '>=']
+		]);
 		expect(q.exos).toEqual([]);
 		expect(q.character.allocation).toEqual({ vitality: 100 });
 		expect(q.character.scrolls).toBe(defaultQuery().character.scrolls);
@@ -86,7 +99,14 @@ describe('combo with the same spell twice', () => {
 	it('merges the rows into one entry with the casts added (no duplicate rows in the results)', async () => {
 		const { resolveCombo } = await import('./prepare');
 		const { fixtureData } = await import('./test-fixtures');
-		const q = { ...defaultQuery(), combo: [{ spellId: 900, casts: 1 }, { spellId: 901, casts: 1 }, { spellId: 900, casts: 2 }] };
+		const q = {
+			...defaultQuery(),
+			combo: [
+				{ spellId: 900, casts: 1 },
+				{ spellId: 901, casts: 1 },
+				{ spellId: 900, casts: 2 }
+			]
+		};
 		const combo = resolveCombo(fixtureData, q)!;
 		expect(combo.map((c) => [c.spell.id, c.casts])).toEqual([
 			[900, 3],

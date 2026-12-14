@@ -1,6 +1,15 @@
 import type { CharacterBase } from './character';
 import type { RangeKind, TargetRes } from './damage';
-import { CHARACTERISTICS, ELEMENT_RES_PCT, ELEMENT_RES_FIXED, ELEMENTS, STAT_KEYS, type Element, type StatKey, type StatVec } from './stats';
+import {
+	CHARACTERISTICS,
+	ELEMENT_RES_PCT,
+	ELEMENT_RES_FIXED,
+	ELEMENTS,
+	STAT_KEYS,
+	type Element,
+	type StatKey,
+	type StatVec
+} from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
 
@@ -87,8 +96,7 @@ export function expandTargets(targets: Target[]): ExpandedTarget[] {
 
 /** A real number (an emptied number field gives null or '', which Number() turns into 0). */
 const isNum = (v: unknown) => v !== null && v !== '' && v !== undefined && Number.isFinite(Number(v));
-const num = (v: unknown, def: number, min: number, max: number) =>
-	isNum(v) ? Math.min(max, Math.max(min, Number(v))) : def;
+const num = (v: unknown, def: number, min: number, max: number) => (isNum(v) ? Math.min(max, Math.max(min, Number(v))) : def);
 const int = (v: unknown, def: number, min: number, max: number) => Math.round(num(v, def, min, max));
 /** An array from a link, cut to `max` entries (a crafted link could hold thousands). */
 const list = <T>(v: unknown, max = 200): T[] => (Array.isArray(v) ? (v as T[]).slice(0, max) : []);
@@ -122,7 +130,11 @@ export function sanitizeRes(raw: unknown): TargetRes | undefined {
 	const fixed = perElement(r.fixed, -5000, 5000);
 	if (pct) out.pct = pct;
 	if (fixed) out.fixed = fixed;
-	for (const [k, min, max] of [['crit', -5000, 5000], ['ranged', -100, 100], ['melee', -100, 100]] as const) {
+	for (const [k, min, max] of [
+		['crit', -5000, 5000],
+		['ranged', -100, 100],
+		['melee', -100, 100]
+	] as const) {
 		const x = r[k];
 		if (isNum(x) && Number(x) !== 0) out[k] = int(x, 0, min, max);
 	}
@@ -162,7 +174,12 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		character: ch,
 		targets: list<Target>(raw?.targets ?? d.targets)
 			.filter((t) => t && isTargetStat(t.stat) && isNum(t.value))
-			.map((t) => ({ stat: t.stat, op: oneOf(t.op, TARGET_OPS, '>='), value: Number(t.value), weight: t.weight === undefined || t.weight === null ? undefined : num(t.weight, 1, 0, 100) })),
+			.map((t) => ({
+				stat: t.stat,
+				op: oneOf(t.op, TARGET_OPS, '>='),
+				value: Number(t.value),
+				weight: t.weight === undefined || t.weight === null ? undefined : num(t.weight, 1, 0, 100)
+			})),
 		weights: Object.fromEntries(
 			Object.entries(weightsIn)
 				.filter(([k, w]) => isStat(k) && isNum(w) && Number(w) !== 0)

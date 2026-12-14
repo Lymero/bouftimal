@@ -37,7 +37,10 @@
 		open = !open;
 		if (open) {
 			filter = '';
-			hl = Math.max(0, options.findIndex((o) => o.value === value));
+			hl = Math.max(
+				0,
+				options.findIndex((o) => o.value === value)
+			);
 			queueMicrotask(() => {
 				input?.focus();
 				list?.querySelector('.hl')?.scrollIntoView({ block: 'nearest' });
@@ -77,19 +80,44 @@
 	{#if add}
 		<button type="button" class="trigger add-btn" aria-haspopup="listbox" aria-expanded={open} onclick={toggle}>+ {add}</button>
 	{:else}
-		<button type="button" class="trigger field" aria-haspopup="listbox" aria-expanded={open} aria-label="{label}{t.sep}{current?.label ?? ''}" title={current?.label} onclick={toggle}>
+		<button
+			type="button"
+			class="trigger field"
+			aria-haspopup="listbox"
+			aria-expanded={open}
+			aria-label="{label}{t.sep}{current?.label ?? ''}"
+			title={current?.label}
+			onclick={toggle}
+		>
 			{#if value}<StatIcon stat={value} />{/if}
 			<span class="nm">{current?.label ?? '—'}</span>
-			<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+			<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+				<path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+			</svg>
 		</button>
 	{/if}
 	{#if open}
 		<div class="menu">
-			<input bind:this={input} type="search" bind:value={filter} placeholder={label} aria-label={label} oninput={() => (hl = 0)} onkeydown={onKey} />
+			<input
+				bind:this={input}
+				type="search"
+				bind:value={filter}
+				placeholder={label}
+				aria-label={label}
+				oninput={() => (hl = 0)}
+				onkeydown={onKey}
+			/>
 			<ul role="listbox" aria-label={label} bind:this={list}>
 				{#each shown as o, i (o.value)}
 					<li role="option" aria-selected={o.value === value}>
-						<button type="button" tabindex="-1" class:hl={i === hl} class:on={o.value === value} onmousedown={(e) => e.preventDefault()} onclick={() => choose(o.value)}>
+						<button
+							type="button"
+							tabindex="-1"
+							class:hl={i === hl}
+							class:on={o.value === value}
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => choose(o.value)}
+						>
 							<StatIcon stat={o.value} /><span>{o.label}</span>
 						</button>
 					</li>

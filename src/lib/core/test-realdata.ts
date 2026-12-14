@@ -113,9 +113,7 @@ export function variantFromKey(data: GameData, key: string, roll: RollMode = 'ma
 	const item = data.items.find((i) => i.id === Number(base.split(':')[0]));
 	if (!item) throw new Error(`no item ${base}`);
 	const stats = resolveItemStats(item, roll);
-	const v = base.includes(':')
-		? dracoruneVariants(item, stats).find((x) => x.key === base)
-		: { item, key: base, stats };
+	const v = base.includes(':') ? dracoruneVariants(item, stats).find((x) => x.key === base) : { item, key: base, stats };
 	if (!v) throw new Error(`no Dracorune variant ${base}`);
 	if (!exo) return v;
 	const [stat, value] = exo.split(':') as [StatKey, string];
@@ -127,7 +125,6 @@ export interface PinnedBuild {
 	items: string[];
 	allocation: Partial<Record<Characteristic, number>>;
 }
-
 
 /** A target with resistances in every form: %, fixed, Rés. critiques and Rés. distance. */
 export const RESISTANT_TARGET: TargetRes = {
@@ -144,12 +141,10 @@ export const RESISTANT_TARGET: TargetRes = {
  * between items of the other builds.
  */
 export const BENCH_POOL = [
-	694, 739, 6980, 7043, 7711, 7754, 12113, 12719, 13114, 13115, 13116, 13123, 13124, 13465,
-	13641, 13642, 13762, 13786, 14001, 14050, 14052, 14091, 14092, 14093, 14094, 14095, 14161,
-	14162, 14168, 14169, 15190, 15746, 15747, 16193, 16204, 16333, 17581, 17582, 18003, 18596,
-	18599, 18700, 18715, 18718, 19609, 20286, 20356, 20924, 20925, 20926, 21996, 22020, 30453,
-	30455, 30858, 31799, 32121, 32234, 32235, 32236, 32237, 32238, 33161, 33258, 33607, 33608,
-	34331, 34737, 34738, 34739, 34740
+	694, 739, 6980, 7043, 7711, 7754, 12113, 12719, 13114, 13115, 13116, 13123, 13124, 13465, 13641, 13642, 13762, 13786, 14001, 14050, 14052,
+	14091, 14092, 14093, 14094, 14095, 14161, 14162, 14168, 14169, 15190, 15746, 15747, 16193, 16204, 16333, 17581, 17582, 18003, 18596,
+	18599, 18700, 18715, 18718, 19609, 20286, 20356, 20924, 20925, 20926, 21996, 22020, 30453, 30455, 30858, 31799, 32121, 32234, 32235,
+	32236, 32237, 32238, 33161, 33258, 33607, 33608, 34331, 34737, 34738, 34739, 34740
 ];
 
 export interface PinnedCase {
@@ -170,7 +165,24 @@ export const PINNED: PinnedCase[] = [
 		over: {},
 		score: 5629.5,
 		build: {
-			items: ['739', '6980', '7043', '7754', '13465', '13641', '13642+exo:crit:4', '14092+exo:mp:1', '14093', '14094', '14095+exo:ap:1', '18718', '30453', '30455', '32237', '32238'],
+			items: [
+				'739',
+				'6980',
+				'7043',
+				'7754',
+				'13465',
+				'13641',
+				'13642+exo:crit:4',
+				'14092+exo:mp:1',
+				'14093',
+				'14094',
+				'14095+exo:ap:1',
+				'18718',
+				'30453',
+				'30455',
+				'32237',
+				'32238'
+			],
 			allocation: { strength: 100, intelligence: 348, agility: 100 }
 		}
 	},
@@ -180,7 +192,24 @@ export const PINNED: PinnedCase[] = [
 		over: { allowDracorunes: true },
 		score: 1481.66,
 		build: {
-			items: ['7043', '7754', '13114:emeraude:earth:air', '13115:emeraude:earth:air', '13116:emeraude:earth:air', '13123', '13124', '13786', '14168:emeraude:earth:air', '18715:emeraude:water:air', '21996', '30453', '30455', '33258', '33607', '33608:emeraude:fire:air'],
+			items: [
+				'7043',
+				'7754',
+				'13114:emeraude:earth:air',
+				'13115:emeraude:earth:air',
+				'13116:emeraude:earth:air',
+				'13123',
+				'13124',
+				'13786',
+				'14168:emeraude:earth:air',
+				'18715:emeraude:water:air',
+				'21996',
+				'30453',
+				'30455',
+				'33258',
+				'33607',
+				'33608:emeraude:fire:air'
+			],
 			allocation: { agility: 398 }
 		}
 	},
@@ -190,7 +219,24 @@ export const PINNED: PinnedCase[] = [
 		over: { allowDracorunes: false },
 		score: 1395.64,
 		build: {
-			items: ['7043', '7754', '13786', '14050', '14052', '17581', '17582', '21996', '30453', '30455', '32121', '32234', '32235', '32236', '33258', '34740'],
+			items: [
+				'7043',
+				'7754',
+				'13786',
+				'14050',
+				'14052',
+				'17581',
+				'17582',
+				'21996',
+				'30453',
+				'30455',
+				'32121',
+				'32234',
+				'32235',
+				'32236',
+				'33258',
+				'34740'
+			],
 			allocation: { agility: 398 }
 		}
 	},
@@ -200,7 +246,24 @@ export const PINNED: PinnedCase[] = [
 		over: { allowDracorunes: true },
 		score: 3340.625,
 		build: {
-			items: ['694', '7711', '7754', '12719', '13641', '13642+exo:mp:1', '13762', '14161:pourpre:earth:fire', '14162:pourpre:water:fire', '14169', '15190:pourpre:earth:fire+exo:ap:1', '18700:pourpre:water:fire', '20356:pourpre:air:fire', '30453', '30455', '32121'],
+			items: [
+				'694',
+				'7711',
+				'7754',
+				'12719',
+				'13641',
+				'13642+exo:mp:1',
+				'13762',
+				'14161:pourpre:earth:fire',
+				'14162:pourpre:water:fire',
+				'14169',
+				'15190:pourpre:earth:fire+exo:ap:1',
+				'18700:pourpre:water:fire',
+				'20356:pourpre:air:fire',
+				'30453',
+				'30455',
+				'32121'
+			],
 			allocation: { intelligence: 398 }
 		}
 	},
@@ -210,7 +273,24 @@ export const PINNED: PinnedCase[] = [
 		over: { allowDracorunes: false },
 		score: 3198.53,
 		build: {
-			items: ['694', '7711', '12719', '13641', '13642+exo:ap:1', '13762', '15746', '15747', '18718', '22020', '30453', '30455', '32121', '34737', '34738+exo:mp:1', '34739'],
+			items: [
+				'694',
+				'7711',
+				'12719',
+				'13641',
+				'13642+exo:ap:1',
+				'13762',
+				'15746',
+				'15747',
+				'18718',
+				'22020',
+				'30453',
+				'30455',
+				'32121',
+				'34737',
+				'34738+exo:mp:1',
+				'34739'
+			],
 			allocation: { intelligence: 398 }
 		}
 	},
@@ -220,7 +300,24 @@ export const PINNED: PinnedCase[] = [
 		over: {},
 		score: 7965,
 		build: {
-			items: ['7754', '14168:pourpre:earth:fire', '16193', '16204', '16333', '18003', '18596:pourpre:air:fire', '18599:ivoire:water:air', '20286', '20924:pourpre:water:fire', '20925:ivoire:air:earth', '21996', '30858:pourpre:earth:fire', '31799:ivoire:fire:earth', '33161', '33607:pourpre:air:fire'],
+			items: [
+				'7754',
+				'14168:pourpre:earth:fire',
+				'16193',
+				'16204',
+				'16333',
+				'18003',
+				'18596:pourpre:air:fire',
+				'18599:ivoire:water:air',
+				'20286',
+				'20924:pourpre:water:fire',
+				'20925:ivoire:air:earth',
+				'21996',
+				'30858:pourpre:earth:fire',
+				'31799:ivoire:fire:earth',
+				'33161',
+				'33607:pourpre:air:fire'
+			],
 			allocation: { vitality: 895, intelligence: 100 }
 		}
 	},
@@ -230,7 +327,24 @@ export const PINNED: PinnedCase[] = [
 		over: { allowDracorunes: false, targetRes: RESISTANT_TARGET },
 		score: 2176.655,
 		build: {
-			items: ['694', '7711', '12719', '13641', '13642+exo:ap:1', '13762', '15746', '15747', '18718', '22020', '30453', '30455', '32121', '34737', '34738+exo:mp:1', '34739'],
+			items: [
+				'694',
+				'7711',
+				'12719',
+				'13641',
+				'13642+exo:ap:1',
+				'13762',
+				'15746',
+				'15747',
+				'18718',
+				'22020',
+				'30453',
+				'30455',
+				'32121',
+				'34737',
+				'34738+exo:mp:1',
+				'34739'
+			],
 			allocation: { intelligence: 398 }
 		}
 	},
@@ -240,7 +354,24 @@ export const PINNED: PinnedCase[] = [
 		over: { allowDracorunes: true, targetRes: RESISTANT_TARGET },
 		score: 1128.54,
 		build: {
-			items: ['7043', '7754', '13114:emeraude:earth:air', '13115:emeraude:earth:air', '13116:emeraude:earth:air', '13123', '13124', '13786', '14168:emeraude:earth:air', '18715:emeraude:water:air', '21996', '30453', '30455', '33258', '33607', '33608:emeraude:fire:air'],
+			items: [
+				'7043',
+				'7754',
+				'13114:emeraude:earth:air',
+				'13115:emeraude:earth:air',
+				'13116:emeraude:earth:air',
+				'13123',
+				'13124',
+				'13786',
+				'14168:emeraude:earth:air',
+				'18715:emeraude:water:air',
+				'21996',
+				'30453',
+				'30455',
+				'33258',
+				'33607',
+				'33608:emeraude:fire:air'
+			],
 			allocation: { agility: 398 }
 		}
 	}

@@ -79,8 +79,7 @@ export function runSolve(
 			else if (m.type === 'snapshot') {
 				snapshot = m.result;
 				onSnapshot(m.result);
-			}
-			else if (m.type === 'done') finish(stopping && !m.result.builds.length ? (snapshot ?? new Error(t.stoppedNone)) : m.result);
+			} else if (m.type === 'done') finish(stopping && !m.result.builds.length ? (snapshot ?? new Error(t.stoppedNone)) : m.result);
 			else finish(new Error(m.message));
 		};
 		w.addEventListener('message', onMessage);

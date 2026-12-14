@@ -61,7 +61,10 @@ export function resSummary(res: TargetRes | undefined, range: RangeKind, w: ResW
 		const vals = ELEMENTS.map((e) => n(v?.[e]));
 		if (vals.every((x) => x === 0)) return;
 		// the most common value, then the elements that differ: "30 % (Feu -10 %)"
-		const common = vals.reduce((best, x) => (vals.filter((y) => y === x).length > vals.filter((y) => y === best).length ? x : best), vals[0]);
+		const common = vals.reduce(
+			(best, x) => (vals.filter((y) => y === x).length > vals.filter((y) => y === best).length ? x : best),
+			vals[0]
+		);
 		const count = vals.filter((x) => x === common).length;
 		const base = count >= 3 && common !== 0 ? common : 0;
 		const others = ELEMENTS.filter((_, i) => vals[i] !== base).map((e) => `${w.elementLabels[e]} ${fmt(n(v?.[e]))}`);

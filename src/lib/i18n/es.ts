@@ -200,7 +200,8 @@ const t: Messages = {
 	searchDetails: (c, v, s) => `Búsqueda entre ${c} variantes de objetos retenidas de ${v}, en ${s} cálculos.`,
 	timeLimited: 'La búsqueda no terminó en el tiempo máx.: con más tiempo puede encontrar algo mejor.',
 	moreTime: (s) => `Buscar de nuevo con ${s} s`,
-	searchDone: (ms) => `Búsqueda terminada en ${(ms / 1000).toFixed(1).replace('.', ',')} s, antes del tiempo máx.: no le quedaba nada por mejorar.`,
+	searchDone: (ms) =>
+		`Búsqueda terminada en ${(ms / 1000).toFixed(1).replace('.', ',')} s, antes del tiempo máx.: no le quedaba nada por mejorar.`,
 	lock: 'Imponer',
 	exclude: 'Excluir',
 	ebeneShort: 'elementos → Potencia / Daños'

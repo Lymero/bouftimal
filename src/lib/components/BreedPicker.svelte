@@ -38,9 +38,18 @@
 {/snippet}
 
 <div class="breed" bind:this={root}>
-	<button type="button" class="trigger" aria-haspopup="listbox" aria-expanded={open} aria-label="{t.breed}{t.sep}{current ? tr(current.name) : ''}" onclick={() => (open = !open)}>
+	<button
+		type="button"
+		class="trigger"
+		aria-haspopup="listbox"
+		aria-expanded={open}
+		aria-label="{t.breed}{t.sep}{current ? tr(current.name) : ''}"
+		onclick={() => (open = !open)}
+	>
 		{#if current}{@render symbol(current, 22)}<span class="nm">{tr(current.name)}</span>{/if}
-		<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg>
+		<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+			<path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+		</svg>
 	</button>
 	{#if open}
 		<ul class="menu" role="listbox" aria-label={t.breed}>

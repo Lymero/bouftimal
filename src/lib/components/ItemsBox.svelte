@@ -8,11 +8,7 @@
 	 * Imposed and excluded items: one search, each result can be imposed or excluded, and the
 	 * picks are listed below with their picture.
 	 */
-	let {
-		items,
-		locked = $bindable([]),
-		excluded = $bindable([])
-	}: { items: Item[]; locked: number[]; excluded: number[] } = $props();
+	let { items, locked = $bindable([]), excluded = $bindable([]) }: { items: Item[]; locked: number[]; excluded: number[] } = $props();
 
 	let query = $state('');
 	let open = $state(false);
@@ -62,14 +58,23 @@
 </script>
 
 {#snippet lockIcon()}
-	<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"
-		><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor" /><path d="M4 5.5V4a2 2 0 0 1 4 0v1.5" fill="none" stroke="currentColor" stroke-width="1.4" /></svg
-	>
+	<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+		<rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor" /><path
+			d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
+			fill="none"
+			stroke="currentColor"
+			stroke-width="1.4"
+		/>
+	</svg>
 {/snippet}
 {#snippet banIcon()}
-	<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true"
-		><circle cx="6" cy="6" r="4.3" fill="none" stroke="currentColor" stroke-width="1.4" /><path d="M3 9 9 3" stroke="currentColor" stroke-width="1.4" /></svg
-	>
+	<svg viewBox="0 0 12 12" width="11" height="11" aria-hidden="true">
+		<circle cx="6" cy="6" r="4.3" fill="none" stroke="currentColor" stroke-width="1.4" /><path
+			d="M3 9 9 3"
+			stroke="currentColor"
+			stroke-width="1.4"
+		/>
+	</svg>
 {/snippet}
 
 {#snippet list(ids: number[], kind: 'lock' | 'ban', label: string)}
@@ -80,15 +85,21 @@
 				{#each ids as id (id)}
 					{@const it = byId.get(id)}
 					<li title={it ? `${tr(it.name)}, ${slotLabels[it.slot]}, ${t.lvl(it.level)}` : undefined}>
-						<span class="pic">{#if it}<ItemImg iconId={it.iconId} slot={it.slot} size={26} />{/if}</span>
+						<span class="pic">
+							{#if it}<ItemImg iconId={it.iconId} slot={it.slot} size={26} />{/if}
+						</span>
 						<span class="nm">{it ? tr(it.name) : `#${id}`}</span>
-						<span class="kind" aria-hidden="true">{#if kind === 'lock'}{@render lockIcon()}{:else}{@render banIcon()}{/if}</span>
+						<span class="kind" aria-hidden="true">
+							{#if kind === 'lock'}{@render lockIcon()}{:else}{@render banIcon()}{/if}
+						</span>
 						<button
 							type="button"
 							class="rm"
 							aria-label="{t.remove}{t.sep}{it ? tr(it.name) : id}"
-							onclick={() => (kind === 'lock' ? (locked = locked.filter((x) => x !== id)) : (excluded = excluded.filter((x) => x !== id)))}>×</button
+							onclick={() => (kind === 'lock' ? (locked = locked.filter((x) => x !== id)) : (excluded = excluded.filter((x) => x !== id)))}
 						>
+							×
+						</button>
 					</li>
 				{/each}
 			</ul>
@@ -122,12 +133,30 @@
 							{tr(it.name)}
 							<small>{slotLabels[it.slot]}&nbsp;&nbsp;{t.lvl(it.level)}</small>
 						</span>
-						<button type="button" tabindex="-1" class="act" class:on={isLocked} onmousedown={(e) => e.preventDefault()} onclick={() => lock(it.id)}
-							aria-label={t.lockItem} title={t.lockItem}>{@render lockIcon()}<span class="act-t">{t.lockItem}</span></button
+						<button
+							type="button"
+							tabindex="-1"
+							class="act"
+							class:on={isLocked}
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => lock(it.id)}
+							aria-label={t.lockItem}
+							title={t.lockItem}
 						>
-						<button type="button" tabindex="-1" class="act ban" class:on={isExcluded} onmousedown={(e) => e.preventDefault()} onclick={() => exclude(it.id)}
-							aria-label={t.excludeItem} title={t.excludeItem}>{@render banIcon()}<span class="act-t">{t.excludeItem}</span></button
+							{@render lockIcon()}<span class="act-t">{t.lockItem}</span>
+						</button>
+						<button
+							type="button"
+							tabindex="-1"
+							class="act ban"
+							class:on={isExcluded}
+							onmousedown={(e) => e.preventDefault()}
+							onclick={() => exclude(it.id)}
+							aria-label={t.excludeItem}
+							title={t.excludeItem}
 						>
+							{@render banIcon()}<span class="act-t">{t.excludeItem}</span>
+						</button>
 					</li>
 				{/each}
 			</ul>

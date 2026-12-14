@@ -258,7 +258,16 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			const name = `w${s}_${k}`;
 			lp.addVar(name, 'binary');
 			count.push([1, name]);
-			if (k > 1) lp.addConstraint([[1, name], [-1, `w${s}_${k - 1}`]], '<=', 0, 'set');
+			if (k > 1)
+				lp.addConstraint(
+					[
+						[1, name],
+						[-1, `w${s}_${k - 1}`]
+					],
+					'<=',
+					0,
+					'set'
+				);
 			const cur = bonusAt(k);
 			const prev = bonusAt(k - 1);
 			for (const st of new Set([...Object.keys(cur), ...Object.keys(prev)])) {
@@ -281,8 +290,24 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			if (!q) {
 				q = `dq_${d.from}_${d.div}`;
 				lp.addVar(q, 'integer', -Infinity, Infinity);
-				lp.addConstraint([[d.div, q], [-1, statVar(d.from)]], '<=', 0, 'der');
-				lp.addConstraint([[d.div, q], [-1, statVar(d.from)]], '>=', -(d.div - 1), 'der');
+				lp.addConstraint(
+					[
+						[d.div, q],
+						[-1, statVar(d.from)]
+					],
+					'<=',
+					0,
+					'der'
+				);
+				lp.addConstraint(
+					[
+						[d.div, q],
+						[-1, statVar(d.from)]
+					],
+					'>=',
+					-(d.div - 1),
+					'der'
+				);
 				derivedVars.push({ name: q, from: d.from, div: d.div });
 			}
 			statTerms.get(d.stat)!.push([-1, q]);
@@ -416,23 +441,45 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			return p;
 		};
 		if (t.op === '>=' || t.op === '=') {
-			if (soft) lp.addConstraint([[1, sv], [1, addSoft()]], '>=', t.value, 'tgt');
+			if (soft)
+				lp.addConstraint(
+					[
+						[1, sv],
+						[1, addSoft()]
+					],
+					'>=',
+					t.value,
+					'tgt'
+				);
 			else lp.addConstraint([[1, sv]], '>=', t.value, 'tgt');
 		}
 		if (t.op === '<=' || t.op === '=') {
-			if (soft) lp.addConstraint([[1, sv], [-1, addSoft()]], '<=', t.value, 'tgt');
+			if (soft)
+				lp.addConstraint(
+					[
+						[1, sv],
+						[-1, addSoft()]
+					],
+					'<=',
+					t.value,
+					'tgt'
+				);
 			else lp.addConstraint([[1, sv]], '<=', t.value, 'tgt');
 		}
 	});
-	if (opts.mode === 'penaltyCapped' && penaltyTerms.length)
-		lp.addConstraint(penaltyTerms, '<=', opts.penaltyCap ?? 0, 'pen');
+	if (opts.mode === 'penaltyCapped' && penaltyTerms.length) lp.addConstraint(penaltyTerms, '<=', opts.penaltyCap ?? 0, 'pen');
 
 	// --- no-good cuts
 	for (const cut of opts.cuts ?? []) {
 		// the previous picks cannot all be taken again
 		const total = cut.reduce((a, [, v]) => a + v, 0);
 		if (cut.length && cut.every(([n]) => lp.hasVar(n)))
-			lp.addConstraint(cut.map(([n]) => [1, n] as Term), '<=', total - 1, 'cut');
+			lp.addConstraint(
+				cut.map(([n]) => [1, n] as Term),
+				'<=',
+				total - 1,
+				'cut'
+			);
 	}
 
 	// --- objective
@@ -480,14 +527,21 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 						if (gain <= 0) return;
 						// u <= Critique, u <= cap: maximizing makes u = min(Critique, cap)
 						const u = lp.addVar(`cu${i}`, 'continuous', -1000, cap);
-						lp.addConstraint([[1, u], [-1, statVar('crit')]], '<=', 0, 'cu');
+						lp.addConstraint(
+							[
+								[1, u],
+								[-1, statVar('crit')]
+							],
+							'<=',
+							0,
+							'cu'
+						);
 						lp.addObjective(scale * gain, u);
 						lp.addObjectiveConstant(-scale * gain * Math.min(tan.c0, cap));
 					});
 				}
 				lp.addObjectiveConstant(f.constant);
-				for (const [st, c] of Object.entries(f.coef))
-					if (c && statSet.has(st as StatKey)) lp.addObjective(c, statVar(st as StatKey));
+				for (const [st, c] of Object.entries(f.coef)) if (c && statSet.has(st as StatKey)) lp.addObjective(c, statVar(st as StatKey));
 			} else {
 				const pick: Term[] = [];
 				const critTerms: Term[] = [];
@@ -504,17 +558,26 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 					M = M * 1.1 + 100;
 					const zv = lp.addVar(`dz${i}`, 'continuous', -M, M);
 					// z <= f(x) + M (1 - t)
-					const terms: Term[] = [[1, zv], [M, tv]];
-					for (const [st, c] of Object.entries(f.coef))
-						if (c && statSet.has(st as StatKey)) terms.push([-c, statVar(st as StatKey)]);
+					const terms: Term[] = [
+						[1, zv],
+						[M, tv]
+					];
+					for (const [st, c] of Object.entries(f.coef)) if (c && statSet.has(st as StatKey)) terms.push([-c, statVar(st as StatKey)]);
 					lp.addConstraint(terms, '<=', f.constant + M, 'dmg');
 					// z <= M t
-					lp.addConstraint([[1, zv], [-M, tv]], '<=', 0, 'dmg');
+					lp.addConstraint(
+						[
+							[1, zv],
+							[-M, tv]
+						],
+						'<=',
+						0,
+						'dmg'
+					);
 					lp.addObjective(1, zv);
 				});
 				lp.addConstraint(pick, '=', 1, 'lvl');
-				if (critTerms.length && statSet.has('crit'))
-					lp.addConstraint([[1, statVar('crit')], ...critTerms], '>=', 0, 'crit');
+				if (critTerms.length && statSet.has('crit')) lp.addConstraint([[1, statVar('crit')], ...critTerms], '>=', 0, 'crit');
 			}
 		}
 	}

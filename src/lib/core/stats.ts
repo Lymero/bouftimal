@@ -163,14 +163,7 @@ export const ELEMENT_RES_FIXED: Record<Element, StatKey> = {
 };
 
 /** Main characteristics, the ones you can put points into. */
-export const CHARACTERISTICS = [
-	'vitality',
-	'wisdom',
-	'strength',
-	'intelligence',
-	'chance',
-	'agility'
-] as const;
+export const CHARACTERISTICS = ['vitality', 'wisdom', 'strength', 'intelligence', 'chance', 'agility'] as const;
 export type Characteristic = (typeof CHARACTERISTICS)[number];
 
 export function addInto(target: StatVec, src: StatVec, factor = 1): StatVec {

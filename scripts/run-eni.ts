@@ -18,9 +18,21 @@ if (process.env.WEAPON) {
 		return { element, min, max, kind: 'damage' };
 	});
 	const critical = normal.map((l) => ({ ...l, min: l.min + Number(cb), max: l.max + Number(cb) }));
-	data.spells.push({ id: 999999, weapon: true, name: { fr: 'Coup d\'arme', en: 'Weapon hit' }, breedId: 7, grades: [{ level: 1, apCost: Number(ap), critChance: Number(cc), normal, critical }] });
-	const extra = (process.env.EXTRA ?? '').split(',').filter(Boolean).map((x) => { const [id, c] = x.split(':').map(Number); return { spellId: id, casts: c }; });
-weaponCombo = [{ spellId: 999999, casts: Number(process.env.CASTS ?? 1) }, ...extra];
+	data.spells.push({
+		id: 999999,
+		weapon: true,
+		name: { fr: "Coup d'arme", en: 'Weapon hit' },
+		breedId: 7,
+		grades: [{ level: 1, apCost: Number(ap), critChance: Number(cc), normal, critical }]
+	});
+	const extra = (process.env.EXTRA ?? '')
+		.split(',')
+		.filter(Boolean)
+		.map((x) => {
+			const [id, c] = x.split(':').map(Number);
+			return { spellId: id, casts: c };
+		});
+	weaponCombo = [{ spellId: 999999, casts: Number(process.env.CASTS ?? 1) }, ...extra];
 }
 const time = Number(process.argv[2] ?? 120);
 const q = sanitizeQuery({

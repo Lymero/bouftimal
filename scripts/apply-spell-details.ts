@@ -80,7 +80,11 @@ function tagged(effects: RawSpellEffect[]) {
 
 /** Lines for a lower grade: its own rolls where it had the line, else scaled from the top grade. */
 function gradeLines(t: ReturnType<typeof tagged>, stored: SpellDamageLine[], opts: ReturnType<typeof resolveOptions>, isTop: boolean) {
-	if (isTop) return resolveDamage(t.list.map((x) => x.cand), opts);
+	if (isTop)
+		return resolveDamage(
+			t.list.map((x) => x.cand),
+			opts
+		);
 	const aligned = stored.length === t.old.length && stored.every((l, i) => sig(l) === sig(t.old[i]));
 	const sumOld = t.old.reduce((s, l) => s + avg(l), 0);
 	const sumStored = stored.reduce((s, l) => s + avg(l), 0);
@@ -111,20 +115,21 @@ for (const d of details.classSpells) {
 		const top = existing.grades.length - 1;
 		const topMatches = existing.grades[top].normal.map(sig).join() === tn.old.map(sig).join();
 		if (!topMatches) stats.push(`top grade differs: ${d.name}`);
-		existing.grades = existing.grades.map(
-			(g, i): SpellGrade => ({
-				...g,
-				normal: gradeLines(tn, g.normal, opts, i === top),
-				critical: gradeLines(tc, g.critical, opts, i === top)
-			})
-		);
+		existing.grades = existing.grades.map((g, i): SpellGrade => ({
+			...g,
+			normal: gradeLines(tn, g.normal, opts, i === top),
+			critical: gradeLines(tc, g.critical, opts, i === top)
+		}));
 		if (!existing.grades.some((g) => g.normal.length)) {
 			game.spells = game.spells.filter((s) => s !== existing);
 			removed++;
 		} else updated++;
 		continue;
 	}
-	const normal = resolveDamage(tn.list.map((x) => x.cand), opts);
+	const normal = resolveDamage(
+		tn.list.map((x) => x.cand),
+		opts
+	);
 	if (!normal.length || !breeds.has(d.breedId)) continue;
 	game.spells.push({
 		id: d.id,
@@ -136,7 +141,10 @@ for (const d of details.classSpells) {
 				apCost: d.maxGrade.apCost,
 				critChance: d.maxGrade.criticalHitProbability,
 				normal,
-				critical: resolveDamage(tc.list.map((x) => x.cand), opts)
+				critical: resolveDamage(
+					tc.list.map((x) => x.cand),
+					opts
+				)
 			}
 		]
 	} as SpellData);

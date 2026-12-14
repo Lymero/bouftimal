@@ -38,7 +38,17 @@ export function exactScore(query: SolveQuery, ev: BuildEvaluation): number {
 
 export function evaluateVariants(ctx: SwapContext, variants: ItemVariant[], allocation: Partial<Record<Characteristic, number>>) {
 	const { query } = ctx;
-	const evaluation = evaluateBuild(variants, ctx.sets, query.character, allocation, query.targets, ctx.combo, query.range, query.critMode, query.targetRes);
+	const evaluation = evaluateBuild(
+		variants,
+		ctx.sets,
+		query.character,
+		allocation,
+		query.targets,
+		ctx.combo,
+		query.range,
+		query.critMode,
+		query.targetRes
+	);
 	return { evaluation, score: exactScore(query, evaluation) };
 }
 

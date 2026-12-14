@@ -5,7 +5,15 @@ import { relevantStats, statImpacts } from './statImpact.ts';
 
 describe('statImpacts', () => {
 	const character = { level: 200, breedId: 17, scrolls: true, allocation: {}, autoAllocate: true };
-	const ev = evaluateBuild([], new Map(), character, { agility: 100 }, [{ stat: 'ap', op: '>=', value: 10 }], [{ spell: airSpell, casts: 2 }], 'ranged');
+	const ev = evaluateBuild(
+		[],
+		new Map(),
+		character,
+		{ agility: 100 },
+		[{ stat: 'ap', op: '>=', value: 10 }],
+		[{ spell: airSpell, casts: 2 }],
+		'ranged'
+	);
 
 	it('measures what more points of each damage stat add', () => {
 		const m = statImpacts(ev, 'ranged');

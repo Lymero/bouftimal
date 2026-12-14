@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { effectText, otherEffects, isGameMasterItem, normalizeItem, normalizeSet, normalizeSpell, spellDamageLines, resolveOptions, maskTokens, type RawItem, type RawSpellEffect } from './normalize';
+import {
+	effectText,
+	otherEffects,
+	isGameMasterItem,
+	normalizeItem,
+	normalizeSet,
+	normalizeSpell,
+	spellDamageLines,
+	resolveOptions,
+	maskTokens,
+	type RawItem,
+	type RawSpellEffect
+} from './normalize';
 
 // Trimmed copy of the DofusDB document for "Anneau du Comte Harebourg" (id 14077).
 const harebourgRing: RawItem = {
@@ -61,7 +73,13 @@ describe('normalizeSet', () => {
 				id: 270,
 				name: { fr: 'Panoplie du Comte Harebourg' },
 				items: [14076, 14077, 14078],
-				effects: [[], [{ from: 300, characteristic: 11, effectId: 125 }, { from: 1, characteristic: 19, effectId: 117 }]]
+				effects: [
+					[],
+					[
+						{ from: 300, characteristic: 11, effectId: 125 },
+						{ from: 1, characteristic: 19, effectId: 117 }
+					]
+				]
 			},
 			ops
 		)!;
@@ -73,10 +91,7 @@ describe('normalizeSet', () => {
 	});
 
 	it('accepts item documents instead of ids (DofusDB format)', () => {
-		const s = normalizeSet(
-			{ id: 1, name: { fr: 'Panoplie' }, items: [{ id: 2411 }, { id: 2414 }], effects: [[], []] },
-			ops
-		)!;
+		const s = normalizeSet({ id: 1, name: { fr: 'Panoplie' }, items: [{ id: 2411 }, { id: 2414 }], effects: [[], []] }, ops)!;
 		expect(s.items).toEqual([2411, 2414]);
 	});
 });
@@ -134,8 +149,26 @@ describe('spells', () => {
 
 	it('keeps grades ordered and drops non-damage spells', () => {
 		const sd = normalizeSpell({ id: 13669, name: { fr: 'Éther' } }, 17, [
-			{ id: 2, spellId: 13669, grade: 2, minPlayerLevel: 66, apCost: 3, criticalHitProbability: 10, effects: [{ effectId: 98, diceNum: 20, diceSide: 22, targetMask: 'a,A' }], criticalEffect: [] },
-			{ id: 1, spellId: 13669, grade: 1, minPlayerLevel: 1, apCost: 3, criticalHitProbability: 10, effects: [{ effectId: 98, diceNum: 15, diceSide: 17, targetMask: 'a,A' }], criticalEffect: [] }
+			{
+				id: 2,
+				spellId: 13669,
+				grade: 2,
+				minPlayerLevel: 66,
+				apCost: 3,
+				criticalHitProbability: 10,
+				effects: [{ effectId: 98, diceNum: 20, diceSide: 22, targetMask: 'a,A' }],
+				criticalEffect: []
+			},
+			{
+				id: 1,
+				spellId: 13669,
+				grade: 1,
+				minPlayerLevel: 1,
+				apCost: 3,
+				criticalHitProbability: 10,
+				effects: [{ effectId: 98, diceNum: 15, diceSide: 17, targetMask: 'a,A' }],
+				criticalEffect: []
+			}
 		])!;
 		expect(sd.grades.map((g) => g.level)).toEqual([1, 66]);
 		expect(normalizeSpell({ id: 1, name: { fr: 'Soin' } }, 7, [])).toBeNull();
@@ -188,13 +221,13 @@ describe('spell conditions (target masks, random, tooltip-only lines)', () => {
 	});
 
 	it('caster states with different damage: the best one (Pandawa Sobre / Saoul)', () => {
-		expect(spellDamageLines([fx(98, 28, 'A,*E3531'), fx(98, 34, 'A,*E498')])).toEqual([{ element: 'air', min: 34, max: 37, kind: 'damage' }]);
+		expect(spellDamageLines([fx(98, 28, 'A,*E3531'), fx(98, 34, 'A,*E498')])).toEqual([
+			{ element: 'air', min: 34, max: 37, kind: 'damage' }
+		]);
 	});
 
 	it('random outcomes count with their chance (Tromperie tiers, Topkaj)', () => {
-		const tiers = [19, 28].flatMap((roll, t) =>
-			[93, 91, 94, 92].map((id, i) => fx(id, roll, `A,*E${5538 + i * 4 + t}`))
-		);
+		const tiers = [19, 28].flatMap((roll, t) => [93, 91, 94, 92].map((id, i) => fx(id, roll, `A,*E${5538 + i * 4 + t}`)));
 		const lines = spellDamageLines(tiers, undefined, resolveOptions({}, 6));
 		expect(lines).toEqual([
 			{ element: 'air', min: 19, max: 22, kind: 'steal', pick: 'random', alts: ['air', 'water', 'fire', 'earth'], share: 0.5 },
@@ -215,7 +248,11 @@ describe('spell conditions (target masks, random, tooltip-only lines)', () => {
 	it('rebounds on entities without the state the spell just applied do not hit the target again', () => {
 		const sub = (id: number) =>
 			id === 2
-				? [{ effectId: 950, diceNum: 0, diceSide: 0, value: 5309, targetMask: 'a,A', triggers: 'I' }, fx(98, 31, 'A'), fx(1160, 3, 'a,A', { diceSide: 1 })]
+				? [
+						{ effectId: 950, diceNum: 0, diceSide: 0, value: 5309, targetMask: 'a,A', triggers: 'I' },
+						fx(98, 31, 'A'),
+						fx(1160, 3, 'a,A', { diceSide: 1 })
+					]
 				: id === 3
 					? [fx(98, 31, 'A,e5309')]
 					: undefined;
@@ -227,7 +264,9 @@ describe('other item effects', () => {
 	it('fills effect templates', () => {
 		expect(effectText('#1{{~1~2 à }}#2 Force', { from: 10, to: 15 })).toBe('10 à 15 Force');
 		expect(effectText('#1{{~1~2 à }}#2 Force', { from: 10, to: 0 })).toBe('10 Force');
-		expect(effectText('Lance {{spell,24510,1::<color=#ebc304>Téléfrag</color>}} (#3 tours)', { from: 0, value: 2 })).toBe('Lance Téléfrag (2 tours)');
+		expect(effectText('Lance {{spell,24510,1::<color=#ebc304>Téléfrag</color>}} (#3 tours)', { from: 0, value: 2 })).toBe(
+			'Lance Téléfrag (2 tours)'
+		);
 	});
 
 	it('keeps weapon hits, class-spell bonuses, special effects; drops the rest', () => {
@@ -239,7 +278,10 @@ describe('other item effects', () => {
 			[984, { description: {} }]
 		]);
 		const raw = {
-			id: 1, name: { fr: 'X' }, level: 200, typeId: 1,
+			id: 1,
+			name: { fr: 'X' },
+			level: 200,
+			typeId: 1,
 			description: { fr: 'Au début du tour, <b>+10 %</b> dommages.' },
 			effects: [
 				{ effectId: 118, characteristic: 10, from: 50, to: 0 },
@@ -259,14 +301,19 @@ describe('other item effects', () => {
 
 	it('shows the passive spell of Dofus and legendary items, not their lore', () => {
 		const raw = {
-			id: 20360, name: { fr: 'Diadème de Ganymède' }, level: 200, typeId: 16,
+			id: 20360,
+			name: { fr: 'Diadème de Ganymède' },
+			level: 200,
+			typeId: 16,
 			description: { fr: '« Quand une jeune âme quitte le temple... »' },
 			effects: [{ effectId: 984, characteristic: 0, category: 0, from: 0, to: 0 }],
 			possibleEffects: [{ effectId: 1175, diceNum: 11361, diceSide: 1 }]
 		} as RawItem;
 		const passive = (id: number) =>
 			id === 11361
-				? { fr: '{{spell,11361,1::Sagesse de Ganymède}} :\n• Le porteur gagne 2 PA les tours pairs, mais perd 1 PA et 1 PM les tours impairs.' }
+				? {
+						fr: '{{spell,11361,1::Sagesse de Ganymède}} :\n• Le porteur gagne 2 PA les tours pairs, mais perd 1 PA et 1 PM les tours impairs.'
+					}
 				: undefined;
 		expect(otherEffects(raw, new Map([[984, { description: {} }]]), undefined, passive).map((o) => o.fr)).toEqual([
 			'Sagesse de Ganymède :\n• Le porteur gagne 2 PA les tours pairs, mais perd 1 PA et 1 PM les tours impairs.'
@@ -279,7 +326,10 @@ describe('other item effects', () => {
 			[981, { description: { fr: 'Lié au personnage' }, showInTooltip: true }]
 		]);
 		const raw = {
-			id: 1, name: { fr: 'X' }, level: 200, typeId: 1,
+			id: 1,
+			name: { fr: 'X' },
+			level: 200,
+			typeId: 1,
 			description: { fr: 'Passif : +1 PM au début du tour.' },
 			effects: [{ effectId: 2800, characteristic: 0, category: 0, from: 0, to: 0 }]
 		} as RawItem;

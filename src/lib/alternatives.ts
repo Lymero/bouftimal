@@ -20,14 +20,13 @@ export interface SlotAlternative {
 	breaks: boolean;
 }
 
-export function slotAlternatives(
-	data: GameData,
-	query: SolveQuery,
-	build: SolvedBuild,
-	replaced: ItemVariant,
-	n = 5
-): SlotAlternative[] {
-	const ctx: SwapContext = { data, query, sets: new Map<number, ItemSet>(data.sets.map((s) => [s.id, s])), combo: resolveCombo(data, query) };
+export function slotAlternatives(data: GameData, query: SolveQuery, build: SolvedBuild, replaced: ItemVariant, n = 5): SlotAlternative[] {
+	const ctx: SwapContext = {
+		data,
+		query,
+		sets: new Map<number, ItemSet>(data.sets.map((s) => [s.id, s])),
+		combo: resolveCombo(data, query)
+	};
 	const base = evaluateVariants(ctx, build.variants, build.allocation);
 	const out: SlotAlternative[] = slotSwaps(ctx, build.variants, build.allocation, replaced, base.evaluation).map((sw) => {
 		const alt: SlotAlternative = { item: sw.item, deltaScore: sw.score - base.score, breaks: sw.breaks };

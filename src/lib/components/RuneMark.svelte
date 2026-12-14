@@ -26,19 +26,9 @@
 	/>
 	<circle cx="16" cy="16" r="9.3" fill="#1b1a18" />
 	<circle cx="16" cy="16" r="9.3" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="1" />
-	<path
-		d="M16 8.6c3.4 0 5.7 4.9 5.7 8.2 0 3.2-2.6 5.2-5.7 5.2s-5.7-2-5.7-5.2c0-3.3 2.3-8.2 5.7-8.2Z"
-		fill="url(#{uid}-e)"
-	/>
+	<path d="M16 8.6c3.4 0 5.7 4.9 5.7 8.2 0 3.2-2.6 5.2-5.7 5.2s-5.7-2-5.7-5.2c0-3.3 2.3-8.2 5.7-8.2Z" fill="url(#{uid}-e)" />
 	<circle cx="18.4" cy="16.4" r="1.25" fill="#9a6b22" fill-opacity=".75" />
 	<circle cx="15.2" cy="19.3" r=".85" fill="#9a6b22" fill-opacity=".75" />
 	<circle cx="19" cy="12.9" r=".7" fill="#9a6b22" fill-opacity=".6" />
-	<path
-		d="M13.4 12.6c.5-1.4 1.3-2.4 2.1-2.7"
-		fill="none"
-		stroke="#fff"
-		stroke-opacity=".8"
-		stroke-width="1.1"
-		stroke-linecap="round"
-	/>
+	<path d="M13.4 12.6c.5-1.4 1.3-2.4 2.1-2.7" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1.1" stroke-linecap="round" />
 </svg>

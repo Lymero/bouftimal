@@ -21,6 +21,8 @@ jobs:
       - run: npm ci
       - name: Type check
         run: npm run check
+      - name: Format and lint (Prettier, ESLint)
+        run: npm run lint
       - name: Unit and regression tests (formulas, Dracorunes, solver benchmarks)
         run: npm test
       - name: Production build (static site, workers, CSP)

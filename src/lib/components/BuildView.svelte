@@ -187,7 +187,10 @@
 		const shown = new Set<StatKey>([...tileKeys, ...STAT_GROUPS.flatMap((g) => g.keys)]);
 		const all = [...STAT_GROUPS, { group: 'misc' as const, keys: STAT_KEYS.filter((k) => !shown.has(k)) }];
 		return all
-			.map((g) => ({ label: groupLabels[g.group], rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const) }))
+			.map((g) => ({
+				label: groupLabels[g.group],
+				rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const)
+			}))
 			.filter((g) => g.rows.length);
 	});
 
@@ -203,7 +206,11 @@
 		const r = fixedCrit === 1 && canCrit(d.spell) ? d.result.critical : d.result.normal;
 		const parts = [`${fixedCrit === 1 && canCrit(d.spell) ? t.criticalHit : t.normalHit}${t.sep}${span(r)}`];
 		if (fixedCrit === undefined)
-			parts.push(canCrit(d.spell) ? `${t.criticalHit}${t.sep}${span(d.result.critical)} (${t.critPct(Math.round(d.result.critChance * 100))})` : t.noCrit);
+			parts.push(
+				canCrit(d.spell)
+					? `${t.criticalHit}${t.sep}${span(d.result.critical)} (${t.critPct(Math.round(d.result.critChance * 100))})`
+					: t.noCrit
+			);
 		return parts.join('\n');
 	}
 
@@ -218,21 +225,32 @@
 </script>
 
 {#snippet check(ok: boolean)}
-	<svg class="chk" viewBox="0 0 16 16" width="13" height="13" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+	<svg
+		class="chk"
+		viewBox="0 0 16 16"
+		width="13"
+		height="13"
+		aria-hidden="true"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="2.2"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
 		{#if ok}<path d="M3.5 8.5l3 3 6-7" />{:else}<path d="M4.5 4.5l7 7M11.5 4.5l-7 7" />{/if}
 	</svg>
 {/snippet}
 
 {#snippet lockBadge()}
 	<span class="lock" title={t.imposedItem} aria-label={t.imposedItem}>
-		<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"
-			><rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor" /><path
+		<svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true">
+			<rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="currentColor" /><path
 				d="M4 5.5V4a2 2 0 0 1 4 0v1.5"
 				fill="none"
 				stroke="currentColor"
 				stroke-width="1.4"
-			/></svg
-		>
+			/>
+		</svg>
 	</span>
 {/snippet}
 
@@ -286,7 +304,9 @@
 					{@const many = dmg.spells.length > SPELLS_MAX}
 					{@const sorted = many ? [...dmg.spells].sort((a, b) => b.result.expected * b.casts - a.result.expected * a.casts) : dmg.spells}
 					<div class="hero">
-						<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
+						<span class="label">
+							{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}
+						</span>
 						<strong class="big">{fmt(dmg.expected)}</strong>
 						{#if resText}<span class="vs-res" title={t.targetRes}>{t.vsTarget} {resText}</span>{/if}
 						<div class="spells">
@@ -295,22 +315,24 @@
 								<!-- a fixed value equal to the spell's total is not repeated under it -->
 								{@const repeat = d.casts === 1 && span(r) === fmt(d.result.expected)}
 								<div class="srow" class:compact={many} title={many ? detailText(d) : undefined}>
-									<span class="sname"><SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}</span>
+									<span class="sname">
+										<SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em> × {d.casts}</em>{/if}
+									</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									{#if !many && (!repeat || fixedCrit === undefined)}
-									<span class="sdetail">
-										{#if !repeat}
-											<span title={fixedCrit === 1 && canCrit(d.spell) ? t.criticalHit : t.normalHit}>{span(r)}</span>
-										{/if}
-										{#if fixedCrit !== undefined}
-											<!-- crit mode fixed: one range, no crit chance -->
-										{:else if canCrit(d.spell)}
-											<span title={t.criticalHit} class="crit">{span(d.result.critical)}</span>
-											<span title={t.critChance}>{t.critPct(Math.round(d.result.critChance * 100))}</span>
-										{:else}
-											<span>{t.noCrit}</span>
-										{/if}
-									</span>
+										<span class="sdetail">
+											{#if !repeat}
+												<span title={fixedCrit === 1 && canCrit(d.spell) ? t.criticalHit : t.normalHit}>{span(r)}</span>
+											{/if}
+											{#if fixedCrit !== undefined}
+												<!-- crit mode fixed: one range, no crit chance -->
+											{:else if canCrit(d.spell)}
+												<span title={t.criticalHit} class="crit">{span(d.result.critical)}</span>
+												<span title={t.critChance}>{t.critPct(Math.round(d.result.critChance * 100))}</span>
+											{:else}
+												<span>{t.noCrit}</span>
+											{/if}
+										</span>
 									{/if}
 								</div>
 							{/each}
@@ -347,25 +369,20 @@
 			{#each layout.dofusRow as c, i (i)}{@render slotCell(c, 'bottom')}{/each}
 			{#each layout.extra as v (v.key)}{@render slotCell({ slot: v.item.slot, row: 0, v }, 'bottom')}{/each}
 		</ul>
-
 	</section>
 
 	<aside class="stats">
 		<div class="keys" style:--cols={tiles.length <= 5 ? tiles.length : 3}>
 			{#each tiles as [k, val] (k)}
 				{@const tg = targetOf(k)}
-				<div
-					class="key"
-					class:neg={val < 0}
-					class:miss={tg && !tg.met}
-					data-impact={impactText(k)}
-				>
+				<div class="key" class:neg={val < 0} class:miss={tg && !tg.met} data-impact={impactText(k)}>
 					<strong>{fmt(val)}</strong>
 					<span>{statLabels[k]}</span>
 					{#if tg}
-						<em class="goal" class:ok={tg.met} class:ko={!tg.met} title="{statLabels[k]} {opSign(tg.op)} {tg.value}"
-							>{@render check(tg.met)}{opSign(tg.op)} {fmt(tg.value)}</em
-						>
+						<em class="goal" class:ok={tg.met} class:ko={!tg.met} title="{statLabels[k]} {opSign(tg.op)} {tg.value}">
+							{@render check(tg.met)}{opSign(tg.op)}
+							{fmt(tg.value)}
+						</em>
 					{/if}
 				</div>
 			{/each}
@@ -376,12 +393,7 @@
 				<h4>{g.label}</h4>
 				<div class="rows">
 					{#each g.rows as [k, val] (k)}
-						<div
-							class:neg={val < 0}
-							class:hot={relevant.has(k)}
-							class:dim={dimOthers && !relevant.has(k)}
-							data-impact={impactText(k)}
-								>
+						<div class:neg={val < 0} class:hot={relevant.has(k)} class:dim={dimOthers && !relevant.has(k)} data-impact={impactText(k)}>
 							<span>{statLabels[k]}</span><strong>{fmt(val)}</strong>
 						</div>
 					{/each}
@@ -499,7 +511,16 @@
 					{excluded ? t.excludedItem : t.excludeItem}
 				</button>
 				{#if changed}
-					<button type="button" class="rerun" onclick={() => { tip = null; tools.onRerun(); }}>{t.rerun}</button>
+					<button
+						type="button"
+						class="rerun"
+						onclick={() => {
+							tip = null;
+							tools.onRerun();
+						}}
+					>
+						{t.rerun}
+					</button>
 				{/if}
 			</div>
 			{#if alternatives.length}
@@ -514,7 +535,13 @@
 								<span class="alt-delta" class:up={d > 0.5} class:down={d < -0.5} title={a.breaks ? t.swapBreaks : undefined}>
 									{a.breaks ? '⚠ ' : ''}{d > 0 ? '+' : ''}{fmt(d)}{a.deltaDamage !== undefined ? ` ${t.dmgShort}` : ''}
 								</span>
-								<button type="button" class="alt-lock" title={t.lockItem} aria-label="{t.lockItem}{t.sep}{tr(a.item.name)}" onclick={() => act(tools.onLock, a.item.id)}>
+								<button
+									type="button"
+									class="alt-lock"
+									title={t.lockItem}
+									aria-label="{t.lockItem}{t.sep}{tr(a.item.name)}"
+									onclick={() => act(tools.onLock, a.item.id)}
+								>
 									{tools.locked.includes(a.item.id) ? '✓' : '+'}
 								</button>
 							</li>

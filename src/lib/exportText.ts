@@ -26,7 +26,9 @@ export function buildToText(build: SolvedBuild, opts: { title: string; link?: st
 	);
 	for (const v of sorted) {
 		const extra = [runeText(v), v.exo ? `${t.exoTag} ${signed(v.exo.value)} ${statLabels[v.exo.stat]}` : undefined].filter(Boolean);
-		lines.push(`${slotLabels[v.item.slot]}${t.sep}${tr(v.item.name)} (${t.lvl(v.item.level)})${extra.length ? ' — ' + extra.join(' — ') : ''}`);
+		lines.push(
+			`${slotLabels[v.item.slot]}${t.sep}${tr(v.item.name)} (${t.lvl(v.item.level)})${extra.length ? ' — ' + extra.join(' — ') : ''}`
+		);
 	}
 	const ev = build.evaluation;
 	const points = Object.entries(ev.allocation)
@@ -38,8 +40,12 @@ export function buildToText(build: SolvedBuild, opts: { title: string; link?: st
 	const res = ELEMENTS.map((e) => ELEMENT_RES_PCT[e]).map((k) => `${fmt(ev.total[k] ?? 0)} ${statLabels[k]}`);
 	lines.push(`${t.resLine}${t.sep}${res.join(', ')}`);
 	if (ev.damage) {
-		const parts = ev.damage.spells.map((d) => `${tr(d.spell.name)}${d.casts > 1 ? ` × ${d.casts}` : ''} ${fmt(d.result.expected * d.casts)}`);
-		lines.push(`${t.damage}${t.sep}${parts.join(', ')}${ev.damage.spells.length > 1 ? ` — ${t.comboTotal} ${fmt(ev.damage.expected)}` : ''}`);
+		const parts = ev.damage.spells.map(
+			(d) => `${tr(d.spell.name)}${d.casts > 1 ? ` × ${d.casts}` : ''} ${fmt(d.result.expected * d.casts)}`
+		);
+		lines.push(
+			`${t.damage}${t.sep}${parts.join(', ')}${ev.damage.spells.length > 1 ? ` — ${t.comboTotal} ${fmt(ev.damage.expected)}` : ''}`
+		);
 	}
 	if (opts.link) lines.push('', opts.link);
 	return lines.join('\n');

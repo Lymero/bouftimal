@@ -38,7 +38,11 @@ const OUT = resolve(outArg > 0 ? process.argv[outArg + 1] : 'static/data/game.js
 type Params = Array<[string, string | number]>;
 
 function url(path: string, params: Params): string {
-	const q = params.map(([k, v]) => `${encodeURIComponent(k).replace(/%24/g, '$').replace(/%5B/g, '[').replace(/%5D/g, ']')}=${encodeURIComponent(String(v))}`).join('&');
+	const q = params
+		.map(
+			([k, v]) => `${encodeURIComponent(k).replace(/%24/g, '$').replace(/%5B/g, '[').replace(/%5D/g, ']')}=${encodeURIComponent(String(v))}`
+		)
+		.join('&');
 	return `${API}/${path}${q ? `?${q}` : ''}`;
 }
 
@@ -112,12 +116,22 @@ function chunks<T>(arr: T[], n: number): T[][] {
  * effect id with its template, its characteristic and a few items, to decide what to model next.
  */
 function writeOtherEffectsReport(rawItems: RawItem[], infos: Map<number, EffectInfo>) {
-	const groups = new Map<number, { effectId: number; characteristic: number; template?: string; shown?: boolean; count: number; examples: unknown[] }>();
+	const groups = new Map<
+		number,
+		{ effectId: number; characteristic: number; template?: string; shown?: boolean; count: number; examples: unknown[] }
+	>();
 	for (const r of rawItems)
 		for (const e of r.effects) {
 			if (CHARACTERISTIC_TO_STAT[e.characteristic]) continue;
 			const info = infos.get(e.effectId);
-			const g = groups.get(e.effectId) ?? { effectId: e.effectId, characteristic: e.characteristic, template: info?.description?.fr, shown: info?.showInTooltip, count: 0, examples: [] };
+			const g = groups.get(e.effectId) ?? {
+				effectId: e.effectId,
+				characteristic: e.characteristic,
+				template: info?.description?.fr,
+				shown: info?.showInTooltip,
+				count: 0,
+				examples: []
+			};
 			g.count++;
 			if (g.examples.length < 5) g.examples.push({ item: r.name?.fr, id: r.id, level: r.level, effect: e });
 			groups.set(e.effectId, g);
@@ -125,11 +139,24 @@ function writeOtherEffectsReport(rawItems: RawItem[], infos: Map<number, EffectI
 	// Items with a description but no effect shown: lore text, or a passive we fail to detect.
 	const described = rawItems
 		.filter((r) => r.description?.fr?.trim() && !passiveSpellIds(r).length && !otherEffects(r, infos).length)
-		.map((r) => ({ id: r.id, item: r.name?.fr, level: r.level, description: r.description?.fr, effects: r.effects.filter((e) => !CHARACTERISTIC_TO_STAT[e.characteristic]) }));
+		.map((r) => ({
+			id: r.id,
+			item: r.name?.fr,
+			level: r.level,
+			description: r.description?.fr,
+			effects: r.effects.filter((e) => !CHARACTERISTIC_TO_STAT[e.characteristic])
+		}));
 	const out = resolve('data-cache/other-effects.json');
 	mkdirSync(dirname(out), { recursive: true });
 	writeFileSync(resolve('data-cache/described-items.json'), JSON.stringify(described, null, 1));
-	writeFileSync(out, JSON.stringify([...groups.values()].sort((a, b) => b.count - a.count), null, 1));
+	writeFileSync(
+		out,
+		JSON.stringify(
+			[...groups.values()].sort((a, b) => b.count - a.count),
+			null,
+			1
+		)
+	);
 	console.log(`   effets hors stats : ${groups.size} types -> ${out}`);
 }
 
@@ -156,11 +183,7 @@ async function main() {
 	const infos = new Map<number, EffectInfo>(effects.map((e) => [e.id, { description: e.description, showInTooltip: e.showInTooltip }]));
 
 	console.log('3/6 Panoplies');
-	const rawSets = await fetchAll<RawItemSet>(
-		'item-sets',
-		select('id', 'name', 'items', 'effects', 'isCosmetic'),
-		'sets'
-	);
+	const rawSets = await fetchAll<RawItemSet>('item-sets', select('id', 'name', 'items', 'effects', 'isCosmetic'), 'sets');
 	const sets = rawSets.map((s) => normalizeSet(s, ops)).filter((s) => !!s);
 	const setNames = new Map(sets.map((s) => [s.id, s.name.fr]));
 
@@ -170,7 +193,20 @@ async function main() {
 		'items',
 		[
 			...inList('typeId', typeIds),
-			...select('id', 'name', 'level', 'typeId', 'itemSetId', 'criterions', 'effects', 'iconId', 'twoHanded', 'etheral', 'description', 'possibleEffects')
+			...select(
+				'id',
+				'name',
+				'level',
+				'typeId',
+				'itemSetId',
+				'criterions',
+				'effects',
+				'iconId',
+				'twoHanded',
+				'etheral',
+				'description',
+				'possibleEffects'
+			)
 		],
 		'items'
 	);
@@ -180,18 +216,17 @@ async function main() {
 		.filter((i) => !!i)
 		.sort((a, b) => a.id - b.id);
 	const itemIds = new Set(items.map((i) => i.id));
-	writeOtherEffectsReport(rawItems.filter((r) => itemIds.has(r.id)), infos);
+	writeOtherEffectsReport(
+		rawItems.filter((r) => itemIds.has(r.id)),
+		infos
+	);
 	const usedSets = sets
 		.map((s) => ({ ...s, items: s.items.filter((id) => itemIds.has(id)) }))
 		.filter((s) => s.items.length > 0)
 		.sort((a, b) => a.id - b.id);
 
 	console.log('5/6 Classes');
-	const rawBreeds = await fetchAll<{ id: number; shortName?: { fr?: string } }>(
-		'breeds',
-		select('id', 'shortName'),
-		'breeds'
-	);
+	const rawBreeds = await fetchAll<{ id: number; shortName?: { fr?: string } }>('breeds', select('id', 'shortName'), 'breeds');
 	if (usedSets.length === 0) throw new Error('aucune panoplie liée aux objets : le format de DofusDB a-t-il changé ?');
 	const breeds = rawBreeds.map(normalizeBreed).sort((a, b) => a.id - b.id);
 
@@ -205,7 +240,9 @@ async function main() {
 	for (const v of variants) for (const id of v.spellIds) breedOfSpell.set(id, v.breedId);
 	const spellIds = [...breedOfSpell.keys()];
 	const rawSpells = (
-		await pool(chunks(spellIds, 40), (c) => fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'name', 'description', 'iconId')], 'spells'))
+		await pool(chunks(spellIds, 40), (c) =>
+			fetchAll<RawSpell>('spells', [...inList('id', c), ...select('id', 'name', 'description', 'iconId')], 'spells')
+		)
 	).flat();
 	const rawLevels = (
 		await pool(chunks(spellIds, 20), (c) =>
@@ -238,7 +275,10 @@ async function main() {
 			await pool(chunks([...missing], 20), (c) =>
 				fetchAll<RawSpellLevel>(
 					'spell-levels',
-					[...inList('spellId', c), ...select('id', 'spellId', 'grade', 'minPlayerLevel', 'apCost', 'criticalHitProbability', 'effects', 'criticalEffect')],
+					[
+						...inList('spellId', c),
+						...select('id', 'spellId', 'grade', 'minPlayerLevel', 'apCost', 'criticalHitProbability', 'effects', 'criticalEffect')
+					],
 					'sous-sorts'
 				)
 			)
@@ -256,7 +296,12 @@ async function main() {
 	).flat();
 	const passiveTexts = new Map(passiveSpells.map((sp) => [sp.id, sp.description]));
 	for (const item of items) {
-		const others = otherEffects(rawById.get(item.id)!, infos, (id) => spellNames.get(id), (id) => passiveTexts.get(id));
+		const others = otherEffects(
+			rawById.get(item.id)!,
+			infos,
+			(id) => spellNames.get(id),
+			(id) => passiveTexts.get(id)
+		);
 		if (others.length) item.others = others;
 		else delete item.others;
 	}

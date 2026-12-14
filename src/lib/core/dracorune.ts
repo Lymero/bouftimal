@@ -29,13 +29,12 @@ import {
 } from './stats';
 import type { DracoruneKind, Item, ItemVariant, RuneApplication } from './types';
 
-export const ELEMENTAL_RUNE_TARGET: Record<'ocre' | 'pourpre' | 'turquoise' | 'emeraude', MainElement> =
-	{
-		ocre: 'earth',
-		pourpre: 'fire',
-		turquoise: 'water',
-		emeraude: 'air'
-	};
+export const ELEMENTAL_RUNE_TARGET: Record<'ocre' | 'pourpre' | 'turquoise' | 'emeraude', MainElement> = {
+	ocre: 'earth',
+	pourpre: 'fire',
+	turquoise: 'water',
+	emeraude: 'air'
+};
 
 export const RUNE_FOR_ELEMENT: Record<MainElement, DracoruneKind> = {
 	earth: 'ocre',
@@ -85,11 +84,7 @@ function move(stats: StatVec, from: StatKey, to: StatKey) {
 }
 
 /** Apply an elemental rune converting `from` into `to`. Returns null if not allowed. */
-export function applyElementalRune(
-	stats: StatVec,
-	from: MainElement,
-	to: MainElement
-): StatVec | null {
+export function applyElementalRune(stats: StatVec, from: MainElement, to: MainElement): StatVec | null {
 	if (from === to) return null;
 	const present = presentMainElements(stats);
 	if (!present.includes(from) || present.includes(to)) return null;
@@ -166,11 +161,7 @@ export function variantKey(item: Item, rune?: RuneApplication): string {
  * All Dracorune variants of an item (excluding the untouched base variant), given its resolved
  * stats. Duplicated stat vectors are removed.
  */
-export function dracoruneVariants(
-	item: Item,
-	stats: StatVec,
-	filter: VariantFilter = {}
-): ItemVariant[] {
+export function dracoruneVariants(item: Item, stats: StatVec, filter: VariantFilter = {}): ItemVariant[] {
 	if (item.noDracorune || !canDraconize(item)) return [];
 	const out: ItemVariant[] = [];
 	const elementTargets = filter.elementTargets ?? MAIN_ELEMENTS;

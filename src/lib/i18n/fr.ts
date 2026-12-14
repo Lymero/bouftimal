@@ -292,8 +292,7 @@ export const fr = {
 	conditionsUnmet: 'Conditions non remplies',
 	missing: 'manque',
 	searchTime: (ms: number) => `${(ms / 1000).toFixed(1)} s`,
-	searchDetails: (c: number, v: number, s: number) =>
-		`Recherche parmi ${c} variantes d’objets retenues sur ${v}, en ${s} calculs.`,
+	searchDetails: (c: number, v: number, s: number) => `Recherche parmi ${c} variantes d’objets retenues sur ${v}, en ${s} calculs.`,
 	timeLimited: 'La recherche n’a pas fini dans le temps max : avec plus de temps, elle peut trouver mieux.',
 	moreTime: (s: number) => `Relancer avec ${s} s`,
 	searchDone: (ms: number) => `Recherche terminée en ${(ms / 1000).toFixed(1)} s, avant le temps max : elle n’avait plus rien à améliorer.`,

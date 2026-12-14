@@ -9,17 +9,8 @@
 		"skipLibCheck": true,
 		"sourceMap": true,
 		"strict": true,
-		"types": [
-			"node",
-			"$app/types"
-		]
+		"types": ["node", "$app/types"]
 	},
-	"include": [
-		"src",
-		"scripts",
-		"*"
-	],
-	"exclude": [
-		"src/service-worker"
-	]
+	"include": ["src", "scripts", "*"],
+	"exclude": ["src/service-worker"]
 }

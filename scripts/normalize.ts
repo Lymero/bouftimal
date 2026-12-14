@@ -4,16 +4,7 @@
  */
 import { isDracoruneForbiddenSetName } from '../src/lib/core/dracorune';
 import { CHARACTERISTIC_TO_STAT, type Element, type StatVec } from '../src/lib/core/stats';
-import type {
-	Breed,
-	I18nText,
-	Item,
-	Lang,
-	ItemSet,
-	SlotKind,
-	SpellDamageLine,
-	StatLine
-} from '../src/lib/core/types';
+import type { Breed, I18nText, Item, Lang, ItemSet, SlotKind, SpellDamageLine, StatLine } from '../src/lib/core/types';
 import type { SpellData, SpellGrade } from '../src/lib/core/spells';
 
 export const LANGS = ['fr', 'en', 'es', 'pt'] as const;
@@ -541,7 +532,9 @@ function compact(lines: SpellDamageLine[]): SpellDamageLine[] {
 	}
 	const merged: SpellDamageLine[] = [];
 	for (const l of out) {
-		const same = (l.share ?? 1) < 1 && merged.find((m) => (m.share ?? 1) < 1 && JSON.stringify({ ...m, share: 0 }) === JSON.stringify({ ...l, share: 0 }));
+		const same =
+			(l.share ?? 1) < 1 &&
+			merged.find((m) => (m.share ?? 1) < 1 && JSON.stringify({ ...m, share: 0 }) === JSON.stringify({ ...l, share: 0 }));
 		if (same) same.share = (same.share ?? 1) + (l.share ?? 1);
 		else merged.push({ ...l });
 	}

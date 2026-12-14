@@ -59,7 +59,18 @@ export interface SolveResult {
 
 /** Progress and failure messages as keys: the UI words them in the user's language. */
 export interface SolveMsg {
-	key: 'prep' | 'first' | 'closest' | 'optimize' | 'optimizeCrit' | 'local' | 'alternatives' | 'noSpell' | 'noBuildTime' | 'noBuildLocked' | 'noSolution';
+	key:
+		| 'prep'
+		| 'first'
+		| 'closest'
+		| 'optimize'
+		| 'optimizeCrit'
+		| 'local'
+		| 'alternatives'
+		| 'noSpell'
+		| 'noBuildTime'
+		| 'noBuildLocked'
+		| 'noSolution';
 	args?: number[];
 }
 
@@ -113,13 +124,8 @@ const setsOf = (...builds: Array<{ variants: ItemVariant[] } | undefined>) => {
 	return ids;
 };
 
-
 /** Integer values of a model's columns that reproduce a known build (partial MIP start). */
-function startFor(
-	build: Picked & { evaluation: BuildEvaluation },
-	model: BuiltModel,
-	prep: Prepared
-): Map<string, number> {
+function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltModel, prep: Prepared): Map<string, number> {
 	const start = new Map<string, number>();
 	// Map the build's variants onto this model's candidates (by key, else another surviving
 	// variant of the same item, which dominates the pruned one).
@@ -154,8 +160,7 @@ function startFor(
 		start.set(name, Math.min(offer.count, n));
 	}
 	// floor(characteristic / 10) helpers
-	for (const { name, from, div } of model.derivedVars)
-		start.set(name, Math.floor((build.evaluation.total[from] ?? 0) / div));
+	for (const { name, from, div } of model.derivedVars) start.set(name, Math.floor((build.evaluation.total[from] ?? 0) / div));
 	// characteristic points, cheapest tiers first
 	const byChar = new Map<Characteristic, string[]>();
 	for (const { name, char } of model.allocVars) {
@@ -301,7 +306,11 @@ export async function solveQuery(
 	 * Every valid build the search met, the best one per set of items: the alternatives (Stuff
 	 * 2, 3…) are taken from here, at no extra cost.
 	 */
-	const itemsKey = (b: Evaluated) => b.variants.map((v) => v.item.id).sort((x, y) => x - y).join(',');
+	const itemsKey = (b: Evaluated) =>
+		b.variants
+			.map((v) => v.item.id)
+			.sort((x, y) => x - y)
+			.join(',');
 	const pool = new Map<string, Evaluated>();
 	const offer = (b: Evaluated) => {
 		if (b.evaluation.unmetConditions.length) return;
@@ -329,8 +338,7 @@ export async function solveQuery(
 	const res = resFactors(query.targetRes, query.range);
 	const zeroTaylor: TaylorPoint = { E0: 0, m1: 0, m2: 0 };
 	const hasMultipliers =
-		!!combo &&
-		(prep.directions.has('spellDmgPct') || prep.directions.has('rangedDmgPct') || prep.directions.has('meleeDmgPct'));
+		!!combo && (prep.directions.has('spellDmgPct') || prep.directions.has('rangedDmgPct') || prep.directions.has('meleeDmgPct'));
 
 	// Phase 1: a fast model (no set bonuses, no Dracorunes) gives a first valid build and tells
 	// whether the targets look reachable. If it fails, minimize the weighted shortfall on the
@@ -372,7 +380,12 @@ export async function solveQuery(
 			fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
 			const reached = !!fastSeed && fastSeed.evaluation.targets.every((t) => t.met);
 			// With a valid start, a few seconds: the local search improves it much faster.
-			r = await run(m, fastSeed ? startFor(fastSeed, m, prepFast) : undefined, reached ? Math.min(3, budget / 6) : budget / 3, listenFast(m));
+			r = await run(
+				m,
+				fastSeed ? startFor(fastSeed, m, prepFast) : undefined,
+				reached ? Math.min(3, budget / 6) : budget / 3,
+				listenFast(m)
+			);
 		}
 		if (r && ok(r)) {
 			seed = evaluate(extract(r, m, prepFast));
@@ -533,7 +546,6 @@ export async function solveQuery(
 		}
 		return improvedAny;
 	};
-
 
 	/**
 	 * Exact single swaps. The models rank items with a linearised objective, so a swap they did
@@ -711,7 +723,13 @@ export async function solveQuery(
 			if (locked.has(v.item.id)) continue;
 			for (const sw of slotSwaps(ctx, w.variants, alloc, v, w.evaluation)) {
 				if (sw.breaks || sw.evaluation.unmetConditions.length) continue;
-				const b: Evaluated = { variants: sw.variants, allocation: w.allocation, counts: new Map(), evaluation: sw.evaluation, score: sw.score };
+				const b: Evaluated = {
+					variants: sw.variants,
+					allocation: w.allocation,
+					counts: new Map(),
+					evaluation: sw.evaluation,
+					score: sw.score
+				};
 				const k = itemsKey(b);
 				if (!pool.has(k)) twins.push(b);
 			}

@@ -61,7 +61,9 @@
 				{#each r.cols as col, i (i)}
 					<div class="items">
 						{#each col as v (v.key)}
-							<span class="it"><span class="pic"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={26} /></span>{tr(v.item.name)}</span>
+							<span class="it">
+								<span class="pic"><ItemImg iconId={v.item.iconId} slot={v.item.slot} size={26} /></span>{tr(v.item.name)}
+							</span>
 						{:else}
 							<span class="muted">—</span>
 						{/each}

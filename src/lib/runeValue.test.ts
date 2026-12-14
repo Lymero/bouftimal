@@ -20,7 +20,12 @@ describe('rune value', () => {
 	const sets = new Map(data.sets.map((s) => [s.id, s]));
 	const combo = resolveCombo(data, query);
 	const ev = (vs: ItemVariant[]) => evaluateBuild(vs, sets, query.character, {}, query.targets, combo, query.range);
-	const build = (vs: ItemVariant[]): SolvedBuild => ({ variants: vs, allocation: {}, evaluation: ev(vs), score: exactScore(query, ev(vs)) });
+	const build = (vs: ItemVariant[]): SolvedBuild => ({
+		variants: vs,
+		allocation: {},
+		evaluation: ev(vs),
+		score: exactScore(query, ev(vs))
+	});
 	// a level 200 hat with a rune, turned into the spell's element
 	const hat = data.items.find((i) => i.slot === 'hat' && i.level === 200 && dracoruneVariants(i, resolveItemStats(i, 'max')).length)!;
 	const base: ItemVariant = { item: hat, key: String(hat.id), stats: resolveItemStats(hat, 'max') };

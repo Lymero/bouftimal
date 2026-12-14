@@ -3,18 +3,7 @@ import type { Element, StatKey, StatVec } from './stats';
 export type Lang = 'fr' | 'en' | 'es' | 'pt';
 export type I18nText = Partial<Record<Lang, string>> & { fr: string };
 
-export const SLOT_KINDS = [
-	'amulet',
-	'weapon',
-	'ring',
-	'belt',
-	'boots',
-	'shield',
-	'hat',
-	'cape',
-	'pet',
-	'dofus'
-] as const;
+export const SLOT_KINDS = ['amulet', 'weapon', 'ring', 'belt', 'boots', 'shield', 'hat', 'cape', 'pet', 'dofus'] as const;
 export type SlotKind = (typeof SLOT_KINDS)[number];
 
 /** How many items of a slot kind can be worn at once. */

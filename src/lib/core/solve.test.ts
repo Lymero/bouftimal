@@ -92,7 +92,17 @@ function bruteForce(query: SolveQuery) {
 	};
 	const leaf = (cur: ItemVariant[]) => {
 		{
-			const ev = evaluateBuild(cur, sets, query.character, query.character.allocation, query.targets, spell, query.range, query.critMode, query.targetRes);
+			const ev = evaluateBuild(
+				cur,
+				sets,
+				query.character,
+				query.character.allocation,
+				query.targets,
+				spell,
+				query.range,
+				query.critMode,
+				query.targetRes
+			);
 			if (ev.unmetConditions.length) return;
 			bestAp = Math.max(bestAp, ev.total.ap ?? 0);
 			if (!ev.targets.every((t) => t.met)) return;
@@ -170,7 +180,10 @@ describe('solver vs brute force', () => {
 		const bf = bruteForce(q);
 		expect(res.status).toBe('met');
 		const dmg = res.builds[0].evaluation.damage!;
-		expect(dmg.spells.map((x) => [x.spell.id, x.casts])).toEqual([[900, 2], [901, 1]]);
+		expect(dmg.spells.map((x) => [x.spell.id, x.casts])).toEqual([
+			[900, 2],
+			[901, 1]
+		]);
 		expect(dmg.expected).toBeCloseTo(2 * dmg.spells[0].result.expected + dmg.spells[1].result.expected, 9);
 		// 2 casts x (1 line normal + 1 line crit) + 4 lines: a few points of flooring at most
 		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best - 8);
@@ -237,10 +250,14 @@ describe('solver vs brute force', () => {
 			});
 			const res = await solveQuery(fixtureData, q, getHighs);
 			const b = res.builds[0];
-			const ctx = { data: fixtureData, query: q, sets: new Map(fixtureData.sets.map((x) => [x.id, x])), combo: resolveCombo(fixtureData, q) };
+			const ctx = {
+				data: fixtureData,
+				query: q,
+				sets: new Map(fixtureData.sets.map((x) => [x.id, x])),
+				combo: resolveCombo(fixtureData, q)
+			};
 			for (const v of b.variants)
-				for (const sw of slotSwaps(ctx, b.variants, b.allocation, v))
-					if (!sw.breaks) expect(sw.score).toBeLessThanOrEqual(b.score + 1e-9);
+				for (const sw of slotSwaps(ctx, b.variants, b.allocation, v)) if (!sw.breaks) expect(sw.score).toBeLessThanOrEqual(b.score + 1e-9);
 		}
 	});
 
@@ -266,10 +283,14 @@ describe('solver vs brute force', () => {
 		const q = baseQuery({ weights: { agility: 1 }, alternatives: 3 });
 		const res = await solveQuery(fixtureData, q, getHighs);
 		expect(res.builds.length).toBeGreaterThan(1);
-		const sigs = res.builds.map((b) => b.variants.map((v) => v.key).sort().join());
+		const sigs = res.builds.map((b) =>
+			b.variants
+				.map((v) => v.key)
+				.sort()
+				.join()
+		);
 		expect(new Set(sigs).size).toBe(sigs.length);
-		for (let i = 1; i < res.builds.length; i++)
-			expect(res.builds[i].score).toBeLessThanOrEqual(res.builds[i - 1].score + 1e-9);
+		for (let i = 1; i < res.builds.length; i++) expect(res.builds[i].score).toBeLessThanOrEqual(res.builds[i - 1].score + 1e-9);
 	});
 
 	it('honours locked and excluded items', async () => {
@@ -283,7 +304,15 @@ describe('solver vs brute force', () => {
 
 describe('trophies with "Bonus de panoplies < 2"', () => {
 	it('never wear a set with 3 items next to such a trophy', async () => {
-		const trophy = { id: 32, name: { fr: 'Trophée test' }, level: 150, typeId: 151, slot: 'dofus' as const, lines: [{ stat: 'strength' as const, min: 200, max: 200 }], criteria: 'pk<2' };
+		const trophy = {
+			id: 32,
+			name: { fr: 'Trophée test' },
+			level: 150,
+			typeId: 151,
+			slot: 'dofus' as const,
+			lines: [{ stat: 'strength' as const, min: 200, max: 200 }],
+			criteria: 'pk<2'
+		};
 		const data = { ...fixtureData, items: [...fixtureData.items, trophy] };
 		const free = await solveQuery(data, baseQuery({ weights: { strength: 1, mp: 100 }, excludedItems: [32] }), getHighs);
 		// without the trophy, the best build wears the 3 set items
@@ -316,14 +345,26 @@ describe('exos and overs', () => {
 		expect(exoEligible(amuAp, 'mp')).toBe(true);
 		expect(exoEligible(ringAp, 'crit')).toBe(true);
 		expect(exoEligible(bootsMp, 'mp')).toBe(false);
-		expect(exoEligible(fixtureData.items.find((i) => i.slot === 'dofus')!, 'range')).toBe(false);
+		expect(
+			exoEligible(
+				fixtureData.items.find((i) => i.slot === 'dofus')!,
+				'range'
+			)
+		).toBe(false);
 	});
 
 	it('assigns one exo per item by matching', () => {
 		const vs = allVariants(false).filter((v) => [1, 10, 20].includes(v.item.id));
 		// amulet 1 has PA and boots 20 have PM: the PA exo must go on the boots or the ring,
 		// the PM exo on the amulet or the ring.
-		const out = assignExos(vs, [{ stat: 'ap', value: 1, count: 1 }, { stat: 'mp', value: 1, count: 2 }], [1, 2]);
+		const out = assignExos(
+			vs,
+			[
+				{ stat: 'ap', value: 1, count: 1 },
+				{ stat: 'mp', value: 1, count: 2 }
+			],
+			[1, 2]
+		);
 		expect(out.filter((v) => v.exo).length).toBe(3);
 		for (const v of out) if (v.exo) expect(exoEligible(v.item, v.exo.stat)).toBe(true);
 	});

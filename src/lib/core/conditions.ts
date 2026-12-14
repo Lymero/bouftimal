@@ -43,10 +43,7 @@ interface UnknownAtom {
 }
 export type Atom = StatAtom | LevelAtom | BreedAtom | SetBonusAtom | UnknownAtom;
 
-export type CondNode =
-	| { type: 'atom'; atom: Atom }
-	| { type: 'and'; children: CondNode[] }
-	| { type: 'or'; children: CondNode[] };
+export type CondNode = { type: 'atom'; atom: Atom } | { type: 'and'; children: CondNode[] } | { type: 'or'; children: CondNode[] };
 
 const STAT_CODES: Record<string, StatKey> = {
 	S: 'strength',
@@ -213,10 +210,7 @@ export function setBonusCount(counts: Iterable<number>): number {
 }
 
 /** Check a DNF against concrete stats. */
-export function checkDnf(
-	d: StatAtom[][] | null,
-	total: (stat: StatKey, base: boolean) => number
-): boolean {
+export function checkDnf(d: StatAtom[][] | null, total: (stat: StatKey, base: boolean) => number): boolean {
 	if (d === null) return true;
 	return d.some((clause) => clause.every((a) => compare(total(a.stat, a.base), a.op, a.value)));
 }
