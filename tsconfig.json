@@ -11,6 +11,6 @@
 		"strict": true,
 		"types": ["node", "$app/types"]
 	},
-	"include": ["src", "scripts", "*"],
+	"include": ["src", "scripts", "e2e", "*"],
 	"exclude": ["src/service-worker"]
 }

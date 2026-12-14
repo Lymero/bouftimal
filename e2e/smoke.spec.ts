@@ -1,0 +1,35 @@
+import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+
+/**
+ * The whole site in a real browser: data, workers, HiGHS (WebAssembly) and the
+ * Content-Security-Policy together, which the unit tests can't cover.
+ */
+const data = JSON.parse(readFileSync(new URL('../static/data/game.json', import.meta.url), 'utf8')) as {
+	spells: Array<{ id: number; breedId: number }>;
+};
+const spell = data.spells.find((s) => s.breedId === 17)!; // a Huppermage spell
+
+/** A share link with a short search (same format as src/lib/share.ts). */
+const link = (q: object) => '/#q=' + Buffer.from(JSON.stringify({ ...q, v: 2 })).toString('base64url');
+
+test('a short search shows a build, with no console error', async ({ page }) => {
+	const errors: string[] = [];
+	page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+	page.on('pageerror', (e) => errors.push(e.message));
+	await page.goto(link({ combo: [{ spellId: spell.id, casts: 1 }], timeLimit: 5, alternatives: 0 }));
+	const go = page.getByRole('button', { name: 'Optimiser' });
+	await expect(go).toBeEnabled({ timeout: 15_000 }); // the data is loaded
+	await go.click();
+	// the search ends (the button comes back) and a build with its DofusBook link is shown
+	await expect(page.getByRole('link', { name: /Ouvrir dans DofusBook/ })).toBeVisible({ timeout: 30_000 });
+	await expect(go).toBeVisible();
+	expect(errors).toEqual([]);
+});
+
+test('the page does not scroll sideways', async ({ page }) => {
+	await page.goto('/');
+	await expect(page.getByRole('button', { name: 'Optimiser' })).toBeEnabled({ timeout: 15_000 });
+	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+	expect(overflow).toBe(0);
+});
