@@ -15,7 +15,7 @@
  */
 import { COST_TIERS, DERIVED_STATS, nakedStats, statPoints, valueForPoints } from './character';
 import { exoEligible, normalizeExos, type ExoOffer } from './exo';
-import { TRANS_RUNES, canTrans, transEligible, type TransRune } from './trans';
+import { DRACORUNE_STATS, TRANS_RUNES, canTrans, exoKindKey, transEligible, transKindKey, type TransRune } from './trans';
 import { RANGES, comboAt, comboLinear, rangeStat, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
@@ -62,6 +62,11 @@ export interface ModelOptions {
 	critTangent?: { c0: number; spells: Array<{ cap: number; gain: number; mult?: number }> };
 	/** Previous solutions to exclude: lists of [varName, value]. */
 	cuts?: Array<Array<[string, number]>>;
+	/**
+	 * Placement cuts: sets of exo/trans kinds (see placeFinalities) whose units must not
+	 * outnumber the worn items one of them fits on.
+	 */
+	hallCuts?: readonly string[][];
 }
 
 export interface BuiltModel {
@@ -210,9 +215,11 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	}
 
 	// --- runes de transcendance: t_k = how many runes of kind k (stat, rank) are used, at most
-	// one per item and never on an item with an exo. Only bounded per kind, per stat and in all
-	// (exos included), not for every subset of kinds like exos: a placement is then found by
-	// matching, and a rune that can't be placed is left out (builds are re-scored exactly).
+	// one per item and never on an item with an exo. For one stat, the ranks' caps are nested
+	// (Rata fits on fewer items than Pata, Pata than Ta), so "the runes of the k tightest ranks
+	// are at most the worn items the k-th fits on" is Hall's condition for that stat, exactly.
+	// Across stats (and with exos) only the total is bounded upfront; when a solution can't be
+	// placed, the search adds the violated subset as a cut (opts.hallCuts) and solves again.
 	const transVars: BuiltModel['transVars'] = [];
 	for (const rune of transKinds(prep, query)) {
 		if (!statSet.has(rune.stat)) continue;
@@ -228,20 +235,37 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		});
 		return terms;
 	};
-	for (const t of transVars) {
-		lp.addConstraint([[1, t.name], ...eligibleTerms((c) => transEligible(c.variant, t.rune))], '<=', 0, 'tr');
-	}
 	for (const stat of new Set(transVars.map((t) => t.rune.stat))) {
-		const same = transVars.filter((t) => t.rune.stat === stat);
-		if (same.length < 2) continue;
-		const terms: Term[] = same.map((t) => [1, t.name] as Term);
-		terms.push(...eligibleTerms((c) => same.some((t) => transEligible(c.variant, t.rune))));
+		const ranks = transVars.filter((t) => t.rune.stat === stat).sort((a, b) => a.rune.cap - b.rune.cap);
+		ranks.forEach((t, j) => {
+			const terms: Term[] = ranks.slice(0, j + 1).map((x) => [1, x.name] as Term);
+			terms.push(...eligibleTerms((c) => transEligible(c.variant, t.rune)));
+			lp.addConstraint(terms, '<=', 0, 'tr');
+		});
+	}
+	// elemental runes don't go on items with a Dracorune (often most of the build's items)
+	const elemental = transVars.filter((t) => DRACORUNE_STATS.has(t.rune.stat));
+	if (elemental.length > 1) {
+		const terms: Term[] = elemental.map((t) => [1, t.name] as Term);
+		terms.push(...eligibleTerms((c) => elemental.some((t) => transEligible(c.variant, t.rune))));
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
 	if (transVars.length) {
 		const terms: Term[] = [...transVars, ...exoVars].map((t) => [1, t.name] as Term);
 		terms.push(...eligibleTerms((c) => canTrans(c.variant)));
 		lp.addConstraint(terms, '<=', 0, 'tr');
+	}
+	const kindVars = new Map<string, { name: string; fits: (c: (typeof prep.candidates)[number]) => boolean }>();
+	for (const t of transVars) kindVars.set(transKindKey(t.rune), { name: t.name, fits: (c) => transEligible(c.variant, t.rune) });
+	for (const e of exoVars)
+		kindVars.set(exoKindKey(e.offer), { name: e.name, fits: (c) => !c.variant.trans && exoEligible(c.variant.item, e.offer.stat) });
+	for (const cut of opts.hallCuts ?? []) {
+		const kinds = cut.map((k) => kindVars.get(k)).filter((k) => k !== undefined);
+		if (!kinds.length) continue;
+		const terms: Term[] = kinds.map((k) => [1, k.name] as Term);
+		// the items one kind of the cut fits on (kinds not in this model are left out: still valid)
+		terms.push(...eligibleTerms((c) => kinds.some((k) => k.fits(c))));
+		lp.addConstraint(terms, '<=', 0, 'hall');
 	}
 
 	// --- characteristic points

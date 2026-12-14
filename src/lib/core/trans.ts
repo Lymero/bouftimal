@@ -16,6 +16,7 @@
  *   would depend on the order); other trans runes go on draconized items too.
  */
 import { ELEMENT_DAMAGE, ELEMENT_RES_FIXED, ELEMENT_RES_PCT, ELEMENT_STAT, ELEMENTS, type StatKey } from './stats';
+import { exoEligible, type ExoOffer } from './exo';
 import type { Item, ItemVariant } from './types';
 
 export type TransRank = 'ta' | 'pata' | 'rata';
@@ -221,24 +222,52 @@ export function withoutTrans(v: ItemVariant): ItemVariant {
 	return { ...rest, key: v.key.replace(`+trans:${trans.stat}:${trans.rank}`, ''), stats };
 }
 
+/** Key of an exo or trans kind in a placement cut. */
+export const exoKindKey = (e: { stat: StatKey; value: number }) => `e:${e.stat}:${e.value}`;
+export const transKindKey = (r: TransRune) => `t:${r.stat}:${r.rank}`;
+
+export interface Placement {
+	variants: ItemVariant[];
+	/**
+	 * When some units could not be placed: kinds (exo and trans keys) whose units outnumber the
+	 * worn items any of them fits on. "Units of these kinds <= worn items one of them fits" is
+	 * then a valid constraint (Hall's condition) that this solution breaks.
+	 */
+	hall?: string[];
+}
+
 /**
- * Places counts[j] runes of kind j on the worn items (one per item, eligible items only, after
- * the exos), by bipartite matching. The model only bounds the counts (per kind, per stat and in
- * all), so a placement may not exist; runes that can't be placed are left out, and the build is
- * re-scored exactly anyway.
+ * Places the exos (exoCounts[j] of exos[j]) and the trans runes (runeCounts[j] of runes[j]) on the
+ * worn items, at most one per item, by bipartite matching, exos first. Units that can't be placed
+ * are left out, and `hall` says why.
  */
-export function assignTrans(variants: ItemVariant[], kinds: readonly TransRune[], counts: number[]): ItemVariant[] {
-	const units: number[] = [];
-	kinds.forEach((_, j) => {
-		for (let k = 0; k < (counts[j] ?? 0); k++) units.push(j);
+export function placeFinalities(
+	variants: ItemVariant[],
+	exos: readonly ExoOffer[],
+	exoCounts: number[],
+	runes: readonly TransRune[],
+	runeCounts: number[]
+): Placement {
+	type Unit = { exo?: ExoOffer; rune?: TransRune; key: string };
+	const units: Unit[] = [];
+	exos.forEach((e, j) => {
+		for (let k = 0; k < (exoCounts[j] ?? 0); k++) units.push({ exo: e, key: exoKindKey(e) });
 	});
-	// most valuable first is unknown here; larger bonuses (higher ranks, tighter caps) first
-	units.sort((a, b) => kinds[a].cap - kinds[b].cap);
+	const transUnits: Unit[] = [];
+	runes.forEach((r, j) => {
+		for (let k = 0; k < (runeCounts[j] ?? 0); k++) transUnits.push({ rune: r, key: transKindKey(r) });
+	});
+	// tighter caps first: they have fewer items to go on
+	transUnits.sort((a, b) => a.rune!.cap - b.rune!.cap);
+	units.push(...transUnits);
+	if (!units.length) return { variants };
+	const fits = (u: Unit, v: ItemVariant) => (u.exo ? !v.exo && !v.trans && exoEligible(v.item, u.exo.stat) : transEligible(v, u.rune!));
 	const owner: Array<number | undefined> = variants.map(() => undefined);
+	let visited: Set<number>;
 	const tryUnit = (u: number, seen: Set<number>): boolean => {
-		const r = kinds[units[u]];
+		visited.add(u);
 		for (let i = 0; i < variants.length; i++) {
-			if (seen.has(i) || !transEligible(variants[i], r)) continue;
+			if (seen.has(i) || !fits(units[u], variants[i])) continue;
 			seen.add(i);
 			const prev = owner[i];
 			if (prev === undefined || tryUnit(prev, seen)) {
@@ -248,6 +277,27 @@ export function assignTrans(variants: ItemVariant[], kinds: readonly TransRune[]
 		}
 		return false;
 	};
-	units.forEach((_, u) => tryUnit(u, new Set()));
-	return variants.map((v, i) => (owner[i] === undefined ? v : withTrans(v, kinds[units[owner[i]!]])));
+	let hall: string[] | undefined;
+	units.forEach((_, u) => {
+		visited = new Set();
+		if (!tryUnit(u, new Set()) && !hall) hall = [...new Set([...visited].map((x) => units[x].key))].sort();
+	});
+	const out = variants.map((v, i) => {
+		const u = owner[i] === undefined ? undefined : units[owner[i]!];
+		if (!u) return v;
+		if (u.rune) return withTrans(v, u.rune);
+		const e = u.exo!;
+		return {
+			...v,
+			key: `${v.key}+exo:${e.stat}:${e.value}`,
+			exo: { stat: e.stat, value: e.value },
+			stats: { ...v.stats, [e.stat]: (v.stats[e.stat] ?? 0) + e.value }
+		};
+	});
+	return { variants: out, hall };
+}
+
+/** Places trans runes only (see placeFinalities). */
+export function assignTrans(variants: ItemVariant[], kinds: readonly TransRune[], counts: number[]): ItemVariant[] {
+	return placeFinalities(variants, [], [], kinds, counts).variants;
 }

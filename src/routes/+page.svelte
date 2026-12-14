@@ -364,7 +364,18 @@
 		const budget = Math.max(10, Math.round((q.timeLimit ?? DEFAULT_TIME_LIMIT) / 3));
 		try {
 			const r = await runSolve({ ...q, allowDracorunes: false, alternatives: 0, timeLimit: budget }, () => {});
-			if (run === noRuneRun) noRune = { running: false, build: r.builds[0] };
+			if (run !== noRuneRun) return;
+			noRune = { running: false, build: r.builds[0] };
+			// A build without Dracorunes is a valid answer with them too: when this second search
+			// found a better one, it becomes Stuff 1 (both searches stop at a good build, not
+			// always the best one).
+			const top = result?.builds[0];
+			const ok = (b: SolvedBuild) => b.evaluation.targets.every((x) => x.met) && !b.evaluation.unmetConditions.length;
+			const sans = r.builds[0];
+			if (result && top && sans && ok(sans) && ok(top) && sans.score > top.score + 1e-6) {
+				result = { ...result, builds: [sans, ...result.builds].slice(0, Math.max(1, result.builds.length)) };
+				history.replaceState(null, '', linkHash());
+			}
 		} catch {
 			if (run === noRuneRun) noRune = null;
 		}

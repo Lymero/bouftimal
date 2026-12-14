@@ -40,8 +40,12 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Runes de transcendance: a switch in "Exos et overs" lets the solver add one trans per item
   (Ta/Pata/Rata with the Dofus wiki's bonuses and caps; not on exo/over items; shields allowed;
   elemental trans only on items without a Dracorune). Counted in the model like exos (one integer
-  per rune kind), so the search keeps its speed. Benchmarks at 60 s: Huppermage 1 442 → 1 615,
-  Eniripsa 3 341 → 3 546, Huppermage crit 5 630 → 6 071.
+  per rune kind, exact per stat, placement cuts added when a solution can't be placed), and
+  dominance pruning knows which trans each item fits, so the search keeps its speed. Benchmarks
+  at 60 s: Huppermage 1 442 → 1 615, Eniripsa 3 341 → 3 562, Huppermage crit 5 630 → 6 071; at
+  180 s it beats the exact per-item model on all four benchmarks.
+- When the comparison search without Dracorunes finds a better build, it becomes Stuff 1 (it is
+  a valid answer with Dracorunes too).
 
 ### UI
 

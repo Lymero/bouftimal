@@ -1,8 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { assignExos } from './exo';
 import { item } from './test-fixtures';
-import { TRANS_RUNES, assignTrans, bestTransRunes, transFits, transVariants, withTrans, withoutTrans, type TransRune } from './trans';
+import {
+	TRANS_RUNES,
+	assignTrans,
+	placeFinalities,
+	bestTransRunes,
+	transFits,
+	transVariants,
+	withTrans,
+	withoutTrans,
+	type TransRune
+} from './trans';
 import type { ItemVariant } from './types';
+import { pruneDominated, type Candidate } from './prepare';
 import type { StatKey, StatVec } from './stats';
 
 const rune = (stat: StatKey, rank: TransRune['rank']) => TRANS_RUNES.find((r) => r.stat === stat && r.rank === rank)!;
@@ -104,9 +115,35 @@ describe('runes de transcendance', () => {
 		expect(two.filter((v) => v.trans).length).toBe(1);
 	});
 
+	it('says which kinds outnumber the items they fit on', () => {
+		const hat = variant({}); // fits Pata Cri
+		const cape = { ...variant({ crit: 5 }), key: '2', item: item(2, 'cape', []) }; // Ta Cri only
+		// two Pata Cri but only the hat fits one: {Pata Cri} is the Hall set
+		const p = placeFinalities([hat, cape], [], [], [rune('crit', 'pata')], [2]);
+		expect(p.variants.filter((v) => v.trans).length).toBe(1);
+		expect(p.hall).toEqual(['t:crit:pata']);
+		// an exo and a trans on the same single item that fits both: the exo stays
+		const q = placeFinalities([hat], [{ stat: 'ap', value: 1, count: 1 }], [1], [rune('crit', 'ta')], [1]);
+		expect(q.variants[0].exo).toEqual({ stat: 'ap', value: 1 });
+		expect(q.variants[0].trans).toBeUndefined();
+		expect(q.hall).toEqual(['e:ap:1', 't:crit:ta']);
+		// everything placed: no Hall set
+		expect(placeFinalities([hat, cape], [], [], [rune('crit', 'ta'), rune('crit', 'pata')], [1, 1]).hall).toBeUndefined();
+	});
+
 	it('exos skip items with a trans', () => {
 		const vs = [withTrans(variant({}), rune('crit', 'ta')), { ...variant({}), key: '2', item: item(2, 'cape', []) }];
 		const out = assignExos(vs, [{ stat: 'ap', value: 1, count: 2 }], [2]);
 		expect(out.filter((v) => v.exo).map((v) => v.item.id)).toEqual([2]);
+	});
+
+	it('pre-filter keeps an item that a bigger trans makes the better one', () => {
+		// A has more Dommages Critiques, but only fits Ta Do Cri (+6, up to 8): 5 + 6 = 11.
+		// B fits Pata Do Cri (+8, up to 4): 4 + 8 = 12.
+		const a: Candidate = { variant: { item: item(1, 'hat', []), key: '1', stats: { critDamage: 5 } }, dnf: null, copies: 1 };
+		const b: Candidate = { variant: { item: item(2, 'hat', []), key: '2', stats: { critDamage: 4 } }, dnf: null, copies: 1 };
+		const spec = { objectives: [{ critDamage: 1 }], dims: new Map() };
+		expect(pruneDominated([a, b], spec, new Set()).map((c) => c.variant.key)).toEqual(['1']);
+		expect(pruneDominated([a, b], spec, new Set(), ['critDamage']).map((c) => c.variant.key)).toEqual(['1', '2']);
 	});
 });

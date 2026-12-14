@@ -32,7 +32,7 @@ import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
-import { assignTrans, bestTransRunes, withTrans, withoutTrans } from './trans';
+import { bestTransRunes, placeFinalities, withTrans, withoutTrans } from './trans';
 import { ZERO_TAYLOR, buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
 import { prepare, wantsDamage, type CritLevel, type Prepared } from './prepare';
 import { DEFAULT_TIME_LIMIT, type SolveQuery } from './query';
@@ -118,7 +118,7 @@ interface Picked {
 	counts: Map<number, number>; // candidate index -> copies
 }
 
-function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked {
+function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked & { hall?: string[] } {
 	const variants: ItemVariant[] = [];
 	const counts = new Map<number, number>();
 	for (const { name, cand } of model.xVars) {
@@ -134,11 +134,17 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked {
 	}
 	const exos = model.exoVars.map((e) => e.offer);
 	const exoCounts = model.exoVars.map((e) => Math.round(r.values.get(e.name) ?? 0));
-	const withExos = exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants;
-	const kinds = model.transVars.map((t) => t.rune);
-	const transCounts = model.transVars.map((t) => Math.round(r.values.get(t.name) ?? 0));
-	return { variants: transCounts.some((n) => n > 0) ? assignTrans(withExos, kinds, transCounts) : withExos, allocation, counts };
+	if (!model.transVars.length) {
+		return { variants: exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants, allocation, counts };
+	}
+	const runes = model.transVars.map((t) => t.rune);
+	const runeCounts = model.transVars.map((t) => Math.round(r.values.get(t.name) ?? 0));
+	const placed = placeFinalities(variants, exos, exoCounts, runes, runeCounts);
+	return { variants: placed.variants, allocation, counts, hall: placed.hall };
 }
+
+/** Solves again of one model with a new placement cut (trans runes), at most. */
+const MAX_HALL_RETRIES = 3;
 
 /** A build's item as a candidate of the model: its key without the exo or trans the solver added. */
 const candidateKey = (v: ItemVariant) => v.key.split('+')[0];
@@ -286,6 +292,20 @@ export async function solveQuery(
 	};
 	const ok = (r: LpRun) => r.status === 'optimal' || r.status === 'feasible';
 
+	/**
+	 * Placement cuts met so far (see placeFinalities): every later model gets them. Returns true
+	 * when `hall` is a new one, so the model that broke it is worth solving again.
+	 */
+	const hallCuts: string[][] = [];
+	const hallSeen = new Set<string>();
+	const addHall = (hall: string[] | undefined) => {
+		if (!hall || hallSeen.has(hall.join('|'))) return false;
+		hallSeen.add(hall.join('|'));
+		hallCuts.push(hall);
+		return true;
+	};
+	const build = (p: Prepared, q: SolveQuery, o: ModelOptions) => buildModel(p, q, { ...o, hallCuts });
+
 	const evaluate = (p: Picked) => {
 		const evaluation = evaluateBuild(
 			p.variants,
@@ -391,7 +411,8 @@ export async function solveQuery(
 	let penaltyCap: number | undefined;
 	const first: CritLevel[] = [prep.levels[0]];
 	const fast = { noSets: true };
-	const prepFast = query.allowDracorunes ? prepare(data, { ...query, allowDracorunes: false }) : prep;
+	const prepFast =
+		query.allowDracorunes || query.allowTrans ? prepare(data, { ...query, allowDracorunes: false, allowTrans: false }) : prep;
 	/** The fast models leave trans runes out too (like exos, they make the first build slower). */
 	const queryFast: SolveQuery = { ...query, allowTrans: false };
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
@@ -442,7 +463,7 @@ export async function solveQuery(
 				const rf = await run(mf, undefined, budget / 4, listenFast(mf));
 				fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
 			}
-			const mp = buildModel(prep, query, {
+			const mp = build(prep, query, {
 				levels: first,
 				taylor: zeroTaylor,
 				mode: 'minPenalty',
@@ -545,10 +566,14 @@ export async function solveQuery(
 			)
 		};
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap, critTangent: tangent };
-		const m = buildModel(sub, query, o);
-		const r = await run(m, banned ? undefined : startFor(cur, m, sub), cap);
-		if (!ok(r)) return undefined;
-		return { build: evaluate(extract(r, m, sub)), opts: o };
+		// a solution whose trans can't all be placed: solve again with that placement cut
+		for (let attempt = 0; ; attempt++) {
+			const m = build(sub, query, o);
+			const r = await run(m, banned ? undefined : startFor(cur, m, sub), cap);
+			if (!ok(r)) return undefined;
+			const p = extract(r, m, sub);
+			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) return { build: evaluate(p), opts: o };
+		}
 	};
 
 	/**
@@ -770,10 +795,15 @@ export async function solveQuery(
 		});
 		const sub: Prepared = { ...prep, candidates: prep.candidates.filter((_, i) => pick.has(i)) };
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode, penaltyCap, critTangent: tangent };
-		const m = buildModel(sub, query, o);
-		const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
-		if (!ok(r)) return false;
-		const b = evaluate(extract(r, m, sub));
+		let p: ReturnType<typeof extract>;
+		for (let attempt = 0; ; attempt++) {
+			const m = build(sub, query, o);
+			const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
+			if (!ok(r)) return false;
+			p = extract(r, m, sub);
+			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) break;
+		}
+		const b = evaluate(p);
 		offer(b);
 		return take(b, o);
 	};
@@ -854,7 +884,7 @@ export async function solveQuery(
 	}
 	if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
 	const won = best as Best;
-	const winner = { ...won, model: buildModel(prep, query, won.opts) };
+	const winner = { ...won, model: build(prep, query, won.opts) };
 
 	// Phase 3: alternatives. The best other builds the search met, each with a different set of
 	// items (not only another Dracorune or exo placement). Only real alternatives: no more missed
@@ -913,7 +943,7 @@ export async function solveQuery(
 	for (let a = builds.length - 1; a < query.alternatives; a++) {
 		onProgress({ key: 'alternatives', args: [a + 1, query.alternatives] });
 		if (remaining() <= 1.5) break;
-		const m = buildModel(prep, query, { ...winner.opts, cuts });
+		const m = build(prep, query, { ...winner.opts, cuts });
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
 		if (!ok(r)) break;
 		const b = evaluate(extract(r, m, prep));

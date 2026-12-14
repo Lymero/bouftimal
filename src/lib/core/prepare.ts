@@ -7,6 +7,7 @@ import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './condit
 import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
 import { dracoruneVariants, type VariantFilter } from './dracorune';
 import { maxCopies, resolveItemStats } from './items';
+import { bestTransRunes } from './trans';
 import { spellAtLevel, weaponHitSpell } from './spells';
 import { expandTargets, fixedCritOf, type ComboEntry, type ExpandedTarget, type SolveQuery } from './query';
 import {
@@ -215,8 +216,43 @@ function canReplace(a: Candidate, b: Candidate): boolean {
 	return true;
 }
 
-export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: Set<number>): Candidate[] {
+/**
+ * With trans runes, a variant only dominates another if it still does once each takes its best
+ * trans of the same stat: the dominated one may fit a bigger rune (its line under a tighter cap,
+ * or no Dracorune in the way), which could make it the better pick.
+ */
+function transSafe(spec: DominanceSpec, wanted: StatKey[]) {
+	const best = new Map<Candidate, Map<StatKey, number>>();
+	const bestOf = (c: Candidate) => {
+		let m = best.get(c);
+		if (!m) {
+			m = new Map(bestTransRunes(c.variant, (k) => wanted.includes(k)).map((r) => [r.stat, r.value]));
+			best.set(c, m);
+		}
+		return m;
+	};
+	const obj = (c: Candidate, o: StatVec) => {
+		let v = 0;
+		for (const k in o) v += (o[k as StatKey] ?? 0) * (c.variant.stats[k as StatKey] ?? 0);
+		return v;
+	};
+	return (a: Candidate, b: Candidate): boolean => {
+		const ba = bestOf(a);
+		for (const [s, vb] of bestOf(b)) {
+			const va = ba.get(s) ?? 0;
+			if (va >= vb) continue;
+			const gap = vb - va;
+			if (spec.dims.has(s) && (a.variant.stats[s] ?? 0) + va < (b.variant.stats[s] ?? 0) + vb - 1e-9) return false;
+			for (const o of spec.objectives) if (obj(a, o) - obj(b, o) < (o[s] ?? 0) * gap - 1e-9) return false;
+		}
+		return true;
+	};
+}
+
+export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: Set<number>, transStats: StatKey[] = []): Candidate[] {
 	const sigs = new Map<Candidate, Signature>(cands.map((c) => [c, signature(c, spec)]));
+	const safe = transStats.length ? transSafe(spec, transStats) : undefined;
+	const dominates = (a: Candidate, b: Candidate) => isDominated(sigs.get(a)!, sigs.get(b)!, true) && (!safe || safe(a, b));
 	const bySlot = new Map<string, Candidate[]>();
 	for (const c of cands) {
 		const s = c.variant.item.slot;
@@ -237,7 +273,7 @@ export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: 
 			}
 			// 1) dominated by another variant of the same item (same set, same conditions)
 			const same = keptSameItem.get(id) ?? [];
-			if (same.some((o) => isDominated(sigs.get(o)!, sigs.get(c)!, true))) continue;
+			if (same.some((o) => dominates(o, c))) continue;
 			// 2) dominated by enough free items to fill the slot. Set items are never pruned this
 			//    way because their set bonus is not part of their own stats.
 			let capacity = 0;
@@ -250,7 +286,7 @@ export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: 
 			const seen = new Set<number>();
 			for (const f of keptFree) {
 				if (seen.has(f.variant.item.id) || !canReplace(f, c)) continue;
-				if (isDominated(sigs.get(f)!, sigs.get(c)!, true)) {
+				if (dominates(f, c)) {
 					seen.add(f.variant.item.id);
 					capacity += f.copies;
 					if (capacity >= cap) break;
@@ -367,7 +403,8 @@ export function prepare(data: GameData, query: SolveQuery): Prepared {
 			levels,
 			base.map((b) => b.dnf)
 		),
-		locked
+		locked,
+		query.allowTrans ? [...dirs].filter(([, d]) => d === 1).map(([k]) => k) : []
 	);
 	const sets = new Map(data.sets.map((s) => [s.id, s]));
 	return {
