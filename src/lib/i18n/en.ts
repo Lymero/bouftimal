@@ -57,7 +57,7 @@ const t: Messages = {
 	appTitle: 'Dracorune Solver',
 	appSubtitle: 'The best Dofus build, Dracorunes included',
 	loadingData: 'Loading data…',
-	dataMissing: 'Data not found. Run “npm run fetch-data” to download items from DofusDB.',
+	dataMissing: 'Could not load the items. Check your connection, then reload the page.',
 	character: 'Character',
 	breed: 'Class',
 	level: 'Level',

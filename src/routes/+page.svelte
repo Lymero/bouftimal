@@ -133,7 +133,11 @@
 		weightRows = Object.entries(query.weights).map(([stat, value]) => ({ stat: stat as StatKey, value: value ?? 0 }));
 		loadGameData()
 			.then((d) => (data = d))
-			.catch(() => (loadError = t.dataMissing));
+			.catch((e) => {
+				// developers: a missing static/data/game.json comes from `npm run fetch-data`
+				console.error('game.json', e);
+				loadError = t.dataMissing;
+			});
 	});
 
 	/** Points of a stat worth 1 damage, from its weight (shown rounded). */

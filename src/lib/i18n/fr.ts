@@ -144,8 +144,7 @@ export const fr = {
 	appTitle: 'Dracorune Solver',
 	appSubtitle: 'Le meilleur stuff Dofus, Dracorunes comprises',
 	loadingData: 'Chargement des données…',
-	dataMissing:
-		'Données introuvables. Lancez « npm run fetch-data » pour télécharger les objets depuis DofusDB.',
+	dataMissing: 'Impossible de charger les objets. Vérifiez votre connexion, puis rechargez la page.',
 	character: 'Personnage',
 	breed: 'Classe',
 	level: 'Niveau',
