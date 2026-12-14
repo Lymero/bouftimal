@@ -8,9 +8,9 @@
  *     in parallel. Exact single swaps then catch what the linearised objective missed, and a
  *     "kernel" model (all slots free, promising items only) finds multi-slot moves such as
  *     switching sets.
- *  3. The search ends once nothing improves. (A last pass of the full model, warm-started from
+ *     The search ends once nothing improves. (A last pass of the full model, warm-started from
  *     the best build, was dropped: it never found a better build in the benchmarks.)
- *  4. Every build is scored with the exact formula; the best wins. Alternatives are the best
+ *  3. Every build is scored with the exact formula; the best wins. Alternatives are the best
  *     other builds met on the way.
  */
 import { CHARACTERISTICS, type Characteristic, type StatKey } from './stats';
@@ -402,13 +402,13 @@ export async function solveQuery(
 		}
 	}
 
-	// Phase 2: local search.
+	// Phase 2: improve the build (local search, exact swaps, kernel search).
 	//
 	// Measured on large queries (2 000 candidates with Dracorunes and all set bonuses), the full
 	// model rarely improves on the first build within its time, while the local search (small
 	// models, a few slot kinds free and the rest fixed) finds every gain in seconds. It is not
 	// solved here at all any more; the search ends once the local search finds nothing better.
-	type Best = { build: Evaluated; opts: ModelOptions; model?: BuiltModel };
+	type Best = { build: Evaluated; opts: ModelOptions };
 	let best: Best | undefined;
 	const taylorOf = (b: Evaluated): TaylorPoint => {
 		if (!combo || !hasMultipliers) return zeroTaylor;
@@ -452,16 +452,12 @@ export async function solveQuery(
 	};
 	/** Single-level options for the full models (and the alternatives) around a build. */
 	const fullOpts = (b: Evaluated): ModelOptions => ({ levels: [levelOf(b)], taylor: taylorOf(b), mode, penaltyCap });
-	const take = (b: Evaluated, opts: ModelOptions, model?: BuiltModel) => {
+	const take = (b: Evaluated, opts: ModelOptions) => {
 		if (b.evaluation.unmetConditions.length) return false;
 		if (best && !better(b, best.build)) return false;
-		best = { build: b, opts, model };
+		best = { build: b, opts };
 		return true;
 	};
-	/** Time kept for the alternatives (phase 3). */
-	/** Time kept for alternatives the pool could not provide (rare: they usually come from it). */
-	const altReserve = () => 0;
-	const left = () => remaining() - altReserve();
 	const parallel = Math.max(1, Math.floor(opts.parallel ?? 1));
 
 	/**
@@ -509,7 +505,7 @@ export async function solveQuery(
 			};
 			const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap, critTangent: tangent };
 			const m = buildModel(sub, query, o);
-			const r = await run(m, startFor(cur, m, sub), Math.min(3, left()));
+			const r = await run(m, startFor(cur, m, sub), Math.min(3, remaining()));
 			if (!ok(r)) return false;
 			const b = evaluate(extract(r, m, sub));
 			offer(b);
@@ -520,7 +516,7 @@ export async function solveQuery(
 			let since = 0;
 			let k = 0;
 			const worker = async () => {
-				while (since < jobs.length && left() > 1 && !(lnsMode === 'minPenalty' && meetsTargets())) {
+				while (since < jobs.length && remaining() > 1 && !(lnsMode === 'minPenalty' && meetsTargets())) {
 					if (await solveOne(jobs[k++ % jobs.length])) {
 						since = 0;
 						improvedAny = true;
@@ -528,7 +524,7 @@ export async function solveQuery(
 				}
 			};
 			await Promise.all(Array.from({ length: parallel }, worker));
-			if (left() <= 1) break;
+			if (remaining() <= 1) break;
 		}
 		return improvedAny;
 	};
@@ -586,9 +582,9 @@ export async function solveQuery(
 				mode = 'hard';
 				penaltyCap = undefined;
 			}
-			if (best) best = { ...best, opts: fullOpts(best.build), model: undefined };
+			if (best) best = { ...best, opts: fullOpts(best.build) };
 		}
-		for (let i = 0; i < 10 && left() > 1; i++) {
+		for (let i = 0; i < 10 && remaining() > 1; i++) {
 			await localSearch(mode, sizes);
 			if (!polish()) break;
 		}
@@ -651,7 +647,7 @@ export async function solveQuery(
 		const sub: Prepared = { ...prep, candidates: prep.candidates.filter((_, i) => pick.has(i)) };
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode, penaltyCap, critTangent: tangent };
 		const m = buildModel(sub, query, o);
-		const r = await run(m, startFor(cur, m, sub), Math.min(left() / 2, Math.max(3, budget / 10)));
+		const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
 		if (!ok(r)) return false;
 		const b = evaluate(extract(r, m, sub));
 		offer(b);
@@ -662,7 +658,7 @@ export async function solveQuery(
 	// would not finish: the kernel goes first then. (Always kernel-first ends in worse builds on
 	// some queries: the order of the moves decides which build the search settles on.)
 	const kernelRounds = async (sizes: number[]) => {
-		for (let i = 0; i < 5 && left() > 2; i++) {
+		for (let i = 0; i < 5 && remaining() > 2; i++) {
 			if (!(await kernelSearch())) break;
 			await settle(sizes);
 		}
@@ -679,7 +675,7 @@ export async function solveQuery(
 		best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
 		polish();
 	}
-	outOfTime = left() <= 1.5;
+	outOfTime = remaining() <= 1.5;
 	if (seed && (!best || seed.score > best.build.score + 1e-9)) {
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
 		best = { build: seed, opts: fullOpts(seed) };
@@ -687,7 +683,7 @@ export async function solveQuery(
 	}
 	if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
 	const won = best as Best;
-	const winner = { ...won, model: won.model ?? buildModel(prep, query, won.opts) };
+	const winner = { ...won, model: buildModel(prep, query, won.opts) };
 
 	// Phase 3: alternatives. The best other builds the search met, each with a different set of
 	// items (not only another Dracorune or exo placement). Only real alternatives: no more missed
