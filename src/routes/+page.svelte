@@ -241,8 +241,7 @@
 	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = $derived([
 		{ label: `+1 ${statLabels.ap}`, exo: { stat: 'ap', value: 1, count: 1 } },
 		{ label: `+1 ${statLabels.mp}`, exo: { stat: 'mp', value: 1, count: 1 } },
-		{ label: `+1 ${t.rangeShort}`, exo: { stat: 'range', value: 1, count: 1 } },
-		{ label: `+${t.critPct(4)}`, exo: { stat: 'crit', value: 4, count: 1 } }
+		{ label: `+1 ${t.rangeShort}`, exo: { stat: 'range', value: 1, count: 1 } }
 	]);
 	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
 	/** Exos that only exist as +1 (PA, PM, PO, Invocations): no value to type. */
@@ -250,12 +249,7 @@
 	$effect(() => {
 		for (const x of query.exos ?? []) if (FIXED_EXO.has(x.stat) && x.value !== 1) x.value = 1;
 	});
-	// Crit chance is irrelevant when the crit mode fixes it: no "+4 % crit." shortcut then.
-	const exoPresets = $derived(
-		EXO_PRESETS.filter(
-			(p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat) && (p.exo.stat !== 'crit' || query.critMode === 'expected')
-		)
-	);
+	const exoPresets = $derived(EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat)));
 
 	/**
 	 * "+ Ajouter" pickers: the new row starts with the stat the user chose and an empty value,
