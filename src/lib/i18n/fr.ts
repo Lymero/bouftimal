@@ -298,8 +298,7 @@ export const fr = {
 	searchDone: (ms: number) => `Recherche terminée en ${(ms / 1000).toFixed(1)} s, avant le temps max : elle n’avait plus rien à améliorer.`,
 	lock: 'Imposer',
 	exclude: 'Exclure',
-	runeFromTo: (rune: string, from: string, to: string) => `${rune} : ${from} → ${to}`,
-	ebeneDesc: 'Dracorune Ébène : éléments → Puissance / Dommages'
+	ebeneShort: 'éléments → Puissance / Dommages'
 };
 
 export type Messages = typeof fr;

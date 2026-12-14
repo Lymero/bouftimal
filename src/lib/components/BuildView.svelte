@@ -195,12 +195,6 @@
 		return parts.join('\n');
 	}
 
-	function runeText(v: ItemVariant): string | null {
-		if (!v.rune) return null;
-		if (v.rune.rune === 'ebene') return t.ebeneDesc;
-		return t.runeFromTo(runeLabels[v.rune.rune], elementLabels[v.rune.from!], elementLabels[v.rune.to!]);
-	}
-
 	function statList(s: StatVec): Array<[StatKey, number]> {
 		return STAT_KEYS.filter((k) => (s[k] ?? 0) !== 0).map((k) => [k, s[k]!]);
 	}
@@ -441,13 +435,28 @@
 				<div class="sub parts"><span>{slotLabels[v.item.slot]}</span><span>{t.lvl(v.item.level)}</span></div>
 			</div>
 		</div>
-		{#if runeText(v)}
-			{@const rg = runeGains?.get(v.key)}
-			<div class="rune">
-				{runeText(v)}{#if rg}<b> {signed(rg.gain)}</b> {t.runeAlone}{#if rg.needed}<span> ⚠ {t.runeNeeded}</span>{/if}{/if}
+		{#if v.rune || v.exo}
+			<!-- What to add to the item: the Dracorune (what it converts, what it's worth) and the exo. -->
+			<div class="mods">
+				{#if v.rune}
+					{@const rg = runeGains?.get(v.key)}
+					<div class="mod">
+						<b>{runeLabels[v.rune.rune]}</b>
+						<span>{v.rune.rune === 'ebene' ? t.ebeneShort : `${elementLabels[v.rune.from!]} → ${elementLabels[v.rune.to!]}`}</span>
+						{#if rg}
+							<span class="mod-gain"><b>{signed(rg.gain)}</b> {t.runeAlone}</span>
+							{#if rg.needed}<span class="mod-warn">⚠ {t.runeNeeded}</span>{/if}
+						{/if}
+					</div>
+				{/if}
+				{#if v.exo}
+					<div class="mod">
+						<b>{t.exoTag}</b>
+						<span>{fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</span>
+					</div>
+				{/if}
 			</div>
 		{/if}
-		{#if v.exo}<div class="rune">{t.exoTag}{t.sep}{fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</div>{/if}
 		<ul class="tip-stats">
 			{#each statList(v.stats) as [k, val] (k)}
 				<li class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</li>
@@ -846,22 +855,41 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
-	.rune {
-		display: flex;
-		align-items: baseline;
-		gap: 6px;
-		margin-top: 8px;
-		font-size: 0.8rem;
-		font-weight: 600;
+	.mods {
+		display: grid;
+		gap: 8px;
+		margin-top: 10px;
+	}
+	/* One mod: a diamond, the name, then its details on their own lines. */
+	.mod {
+		position: relative;
+		display: grid;
+		gap: 1px;
+		padding-left: 15px;
+		font-size: 0.78rem;
 		color: var(--muted);
 	}
-	.rune::before {
+	.mod::before {
 		content: '';
-		flex: none;
+		position: absolute;
+		left: 1px;
+		top: 0.42em;
 		width: 7px;
 		height: 7px;
 		background: var(--sand);
-		transform: translateY(-1px) rotate(45deg);
+		transform: rotate(45deg);
+	}
+	.mod > b {
+		font-size: 0.84rem;
+		font-weight: 600;
+		color: var(--text);
+	}
+	.mod-gain b {
+		color: var(--sand);
+		font-weight: 700;
+	}
+	.mod-warn {
+		color: var(--warn, #e0b25a);
 	}
 	.item-stats {
 		display: flex;

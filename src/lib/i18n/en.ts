@@ -201,8 +201,7 @@ const t: Messages = {
 	searchDone: (ms) => `Search finished in ${(ms / 1000).toFixed(1)} s, before the max time: it had nothing left to improve.`,
 	lock: 'Impose',
 	exclude: 'Exclude',
-	runeFromTo: (rune, from, to) => `${rune}: ${from} → ${to}`,
-	ebeneDesc: 'Ebony Dracorune: elements → Power / Damage'
+	ebeneShort: 'elements → Power / Damage'
 };
 
 export const enDict: Dict = {

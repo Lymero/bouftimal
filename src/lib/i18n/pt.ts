@@ -201,8 +201,7 @@ const t: Messages = {
 	searchDone: (ms) => `Busca concluída em ${(ms / 1000).toFixed(1).replace('.', ',')} s, antes do tempo máx.: não havia mais nada a melhorar.`,
 	lock: 'Impor',
 	exclude: 'Excluir',
-	runeFromTo: (rune, from, to) => `${rune}: ${from} → ${to}`,
-	ebeneDesc: 'Dracorruna Ébano: elementos → Potência / Danos'
+	ebeneShort: 'elementos → Potência / Danos'
 };
 
 export const ptDict: Dict = {
