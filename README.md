@@ -11,7 +11,8 @@ and with which rune.
   excluded items are all constraints of the model.
 - **Closest match**: if the targets can't all be met, it returns the build that misses them by
   the least (weighted), and shows what is missing ("PA 11 / 12").
-- **French by default** (app and item names), with English names already in the data.
+- **Four languages**: French (the default), English, Spanish and Portuguese, for the app and for
+  item, set and spell names.
 - **Static site**: no server, nothing to pay for hosting, builds are shareable by URL.
 
 ## Requirements
@@ -276,3 +277,9 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
 - Weapon hits can't be picked in the page (weapons are chosen for their stats). The damage code
   handles them; `scripts/run-eni.ts` uses that.
 - Item conditions are checked against your total stats, including the item itself.
+
+## License
+
+The code is under the [MIT license](LICENSE). Dofus, its item, set and spell data and its pictures
+(`static/data/`, `static/icons/`) belong to Ankama Games; they come from [DofusDB](https://dofusdb.fr)
+and are not covered by that license. This is a fan project, not affiliated with Ankama.
