@@ -98,6 +98,10 @@ export interface SolveOptions {
 }
 
 export type ProgressFn = (msg: SolveMsg) => void;
+
+/** Local-search jobs started ahead, per parallel solve (the runner queues those past `parallel`). */
+const LOOKAHEAD = 3;
+
 /** Receives the best result found so far, each time it improves. */
 export type SnapshotFn = (r: SolveResult) => void;
 
@@ -491,14 +495,45 @@ export async function solveQuery(
 	const parallel = Math.max(1, Math.floor(opts.parallel ?? 1));
 
 	/**
+	 * One small model around `cur`: the `free` slot kinds re-optimized (without the items in
+	 * `banned`), every other slot kept to the build's items (with all their variants).
+	 */
+	const solveAround = async (
+		cur: Evaluated,
+		free: ReadonlySet<SlotKind>,
+		lnsMode: ModelOptions['mode'],
+		tangentCrit: boolean,
+		cap: number,
+		banned?: ReadonlySet<number>
+	): Promise<{ build: Evaluated; opts: ModelOptions } | undefined> => {
+		const tangent = tangentCrit ? critTangentOf(cur) : undefined;
+		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
+		const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
+		const sub: Prepared = {
+			...prep,
+			candidates: prep.candidates.filter((c) =>
+				free.has(c.variant.item.slot) ? !banned?.has(c.variant.item.id) : keep.has(c.variant.item.id)
+			)
+		};
+		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap, critTangent: tangent };
+		const m = buildModel(sub, query, o);
+		const r = await run(m, banned ? undefined : startFor(cur, m, sub), cap);
+		if (!ok(r)) return undefined;
+		return { build: evaluate(extract(r, m, sub)), opts: o };
+	};
+
+	/**
 	 * Re-optimizes a few slot kinds at a time, everything else kept to the build's items (with
 	 * all their variants): small models that HiGHS solves exactly, set bonuses included, around
 	 * the build's % multipliers and (crit builds) its Critique. Pairs of slot kinds until none
 	 * improves, then triples (which include every pair) until none improves. (Quadruples were
 	 * tried: slower, and they found nothing more in the benchmarks.)
 	 *
-	 * Up to `parallel` models are solved at once. Each starts from the build when it is sent;
-	 * one that finishes after the build changed is still taken if it is better.
+	 * The jobs are taken one after the other, each from the build left by the ones before it.
+	 * Up to `parallel` of them are solved at once, ahead of time, from the current build; when a
+	 * job improves the build, the ones already started from the old build are solved again. So
+	 * the cores only make the search faster: the result is the one a single core would find, as
+	 * long as no solve hits its cap and the search does not run out of time.
 	 */
 	const localSearch = async (lnsMode: ModelOptions['mode'] = mode, sizes = [2, 3]) => {
 		if (!best) return false;
@@ -524,36 +559,51 @@ export async function solveQuery(
 		// Critique valued point by point around the build ("expected" crit mode): one model per
 		// neighbourhood instead of one per crit level, and gains between two levels count.
 		const tangentCrit = prep.levels.length > 1 && lnsMode !== 'minPenalty';
-		const solveOne = async (free: ReadonlySet<SlotKind>) => {
-			const cur = current();
-			const tangent = tangentCrit ? critTangentOf(cur) : undefined;
-			const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
-			const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
-			const sub: Prepared = {
-				...prep,
-				candidates: prep.candidates.filter((c) => free.has(c.variant.item.slot) || keep.has(c.variant.item.id))
-			};
-			const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap, critTangent: tangent };
-			const m = buildModel(sub, query, o);
-			const r = await run(m, startFor(cur, m, sub), Math.min(3, remaining()));
-			if (!ok(r)) return false;
-			const b = evaluate(extract(r, m, sub));
-			offer(b);
-			return take(b, o);
-		};
 		for (const size of sizes) {
 			const jobs = groups(size).map((g) => new Set(g));
 			let since = 0;
 			let k = 0;
-			const worker = async () => {
-				while (since < jobs.length && remaining() > 1 && !(lnsMode === 'minPenalty' && meetsTargets())) {
-					if (await solveOne(jobs[k++ % jobs.length])) {
-						since = 0;
-						improvedAny = true;
-					} else since++;
-				}
+			// A job takes the build current when it gets a solver, so one queued behind slow solves
+			// is not stale; once taken, its result counts only if the build has not changed since.
+			type Job = { from?: Evaluated; cancelled: boolean; result: ReturnType<typeof solveAround> };
+			const started = new Map<number, Job>();
+			let active = 0;
+			const queue: Array<() => void> = [];
+			const start = (j: number) => {
+				const job = { cancelled: false } as Job;
+				job.result = (async () => {
+					while (active >= parallel) await new Promise<void>((r) => queue.push(r));
+					active++;
+					try {
+						if (job.cancelled) return undefined;
+						job.from = current();
+						return await solveAround(job.from, jobs[j % jobs.length], lnsMode, tangentCrit, Math.min(3, remaining()));
+					} finally {
+						active--;
+						queue.shift()?.();
+					}
+				})();
+				started.set(j, job);
 			};
-			await Promise.all(Array.from({ length: parallel }, worker));
+			while (since < jobs.length && remaining() > 1 && !(lnsMode === 'minPenalty' && meetsTargets())) {
+				for (let j = k; j < k + LOOKAHEAD * parallel; j++) if (!started.has(j)) start(j);
+				const job = started.get(k)!;
+				const r = await job.result;
+				if (job.from !== current()) {
+					// solved from a build an earlier job has since improved: again, from the new one
+					start(k);
+					continue;
+				}
+				started.delete(k++);
+				if (r) offer(r.build);
+				if (r && take(r.build, r.opts)) {
+					since = 0;
+					improvedAny = true;
+				} else since++;
+			}
+			// jobs started ahead and not needed: those still queued are dropped, the others end
+			for (const job of started.values()) job.cancelled = true;
+			await Promise.all([...started.values()].map((j) => j.result));
 			if (remaining() <= 1) break;
 		}
 		return improvedAny;

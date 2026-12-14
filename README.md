@@ -213,8 +213,11 @@ improves any more. The search runs in steps:
 2. a local search that re-optimizes two slot kinds at a time, then three, with everything else
    fixed to the best build's items: small models that HiGHS solves exactly, set bonuses and
    Dracorunes included. Up to 4 of them are solved at once, in parallel workers (one CPU core is
-   left for the page). When the best build still misses a target, this first reduces the
-   shortfall, then maximizes under it. In "expected" crit mode, Critique is valued point by point
+   left for the page). The moves are still taken one after the other, each from the build the
+   ones before it left (a move solved ahead from a build that has since changed is solved
+   again), so the cores only change the speed: the same query gives the same build on any PC,
+   as long as the search finishes within its time. When the best build still misses a target,
+   this first reduces the shortfall, then maximizes under it. In "expected" crit mode, Critique is valued point by point
    around the best build (its damage gain per point of Critique, up to where each spell always
    crits), not by crit levels: with levels only (0, 15, 40, 65, 90 %), Critique between two
    levels was worth nothing to the model and crit builds stalled;
