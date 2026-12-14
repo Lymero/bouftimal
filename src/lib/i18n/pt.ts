@@ -41,6 +41,10 @@ const t: Messages = {
 	less: 'Menos',
 	more: 'Mais',
 	close: 'Fechar',
+	fmShort: 'FM',
+	fmNone: 'Neutro (sem FM)',
+	fmHelp:
+		'Forjamagia elemental da arma (poção de nível 80: Incêndio, Tsunami, Sismo, Furacão): os danos neutros passam para o elemento escolhido, sem perda. Os roubos de vida não mudam.',
 	weight: 'Peso',
 	companion: 'Companheiro',
 	dracorune: 'Dracorruna',

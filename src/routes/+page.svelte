@@ -21,9 +21,9 @@
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
-	import { spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
+	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
 	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
-	import { CHARACTERISTICS, ELEMENTS, STAT_KEYS, type Element, type StatKey } from '#lib/core/stats.ts';
+	import { CHARACTERISTICS, ELEMENTS, MAIN_ELEMENTS, STAT_KEYS, type Element, type MainElement, type StatKey } from '#lib/core/stats.ts';
 	import { RES_PRESETS, resSummary, sameRes, type ResPreset } from '#lib/targetRes.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
@@ -84,6 +84,24 @@
 	);
 	/** Spells and weapon hits the combo can use, by id. */
 	const spellById = $derived(new Map(spells.map((s) => [s.id, s])));
+	/** A combo row's spell: a weapon hit with its forgemagie element. */
+	const entrySpell = (e: { spellId: number; fm?: MainElement }) => {
+		const sd = spellById.get(e.spellId);
+		if (!sd?.itemId || !e.fm) return sd;
+		const item = data?.items.find((i) => i.id === sd.itemId);
+		return item ? weaponHitSpell(item, e.fm) : sd;
+	};
+	/** Weapon hits whose neutral damage elemental forgemagie can change. */
+	const fmable = (sd: SpellData | undefined) => {
+		const item = sd?.itemId ? data?.items.find((i) => i.id === sd.itemId) : undefined;
+		return !!item && canFm(item);
+	};
+	function setFm(i: number, v: string) {
+		const e = (query.combo ?? [])[i];
+		if (!e) return;
+		if ((MAIN_ELEMENTS as readonly string[]).includes(v)) e.fm = v as MainElement;
+		else delete e.fm;
+	}
 
 	/**
 	 * Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile.
@@ -843,7 +861,7 @@
 						</div>
 					{:else}
 						{#each query.combo ?? [] as entry, i (i)}
-							{@const sd = spellById.get(entry.spellId)}
+							{@const sd = entrySpell(entry)}
 							{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
 							{@const r = entry.range ?? query.range}
 							<div class="spell-row">
@@ -872,6 +890,21 @@
 								>
 									{r === 'melee' ? t.meleeShort : t.rangedShort}
 								</button>
+								{#if fmable(sd)}
+									<select
+										class="fm-select"
+										class:on={!!entry.fm}
+										title={t.fmHelp}
+										aria-label={t.fmHelp}
+										value={entry.fm ?? ''}
+										onchange={(e) => setFm(i, e.currentTarget.value)}
+									>
+										<option value="">{t.fmNone}</option>
+										{#each MAIN_ELEMENTS as el (el)}
+											<option value={el}>{t.fmShort} {elementLabels[el]}</option>
+										{/each}
+									</select>
+								{/if}
 								<div class="stepper" role="group" aria-label={t.casts}>
 									<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
 									<span aria-live="polite">{entry.casts}</span>
@@ -1760,6 +1793,21 @@
 		font-weight: 600;
 	}
 	.range-chip.melee {
+		color: var(--text);
+		border-color: var(--muted);
+	}
+	.fm-select {
+		flex: none;
+		max-width: 92px;
+		padding: 2px 4px;
+		border: 1px solid var(--border);
+		border-radius: 7px;
+		background: transparent;
+		color: var(--muted);
+		font-size: 0.72rem;
+		font-weight: 600;
+	}
+	.fm-select.on {
 		color: var(--text);
 		border-color: var(--muted);
 	}

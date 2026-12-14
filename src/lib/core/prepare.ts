@@ -8,7 +8,7 @@ import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, 
 import { dracoruneVariants, type VariantFilter } from './dracorune';
 import { maxCopies, resolveItemStats } from './items';
 import { spellAtLevel, weaponHitSpell } from './spells';
-import { expandTargets, fixedCritOf, type ExpandedTarget, type SolveQuery } from './query';
+import { expandTargets, fixedCritOf, type ComboEntry, type ExpandedTarget, type SolveQuery } from './query';
 import {
 	ELEMENT_DAMAGE,
 	ELEMENT_RES_FIXED,
@@ -274,10 +274,10 @@ export function resolveCombo(data: GameData, query: SolveQuery): Combo | undefin
 			? [{ spellId: query.spellId, casts: 1 }]
 			: [];
 	const combo: Combo = [];
-	for (const { spellId, casts, range = query.range } of wanted) {
+	for (const { spellId, casts, range = query.range, fm } of wanted as ComboEntry[]) {
 		// a weapon hit (negative id) counts only with its weapon imposed
 		const weapon = spellId < 0 && query.lockedItems.includes(-spellId) ? data.items.find((i) => i.id === -spellId) : undefined;
-		const sd = weapon ? weaponHitSpell(weapon) : data.spells.find((s) => s.id === spellId);
+		const sd = weapon ? weaponHitSpell(weapon, fm) : data.spells.find((s) => s.id === spellId);
 		const spell = sd ? spellAtLevel(sd, query.character.level) : undefined;
 		if (!spell) continue;
 		// the same spell twice in the list (at the same range) is one entry with more casts

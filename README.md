@@ -290,7 +290,10 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
   for example, is computed without its combination bonuses. Lines in the best, worst or a random
   element, and poisons (ticks × turns), are counted.
 - A weapon hit can join the combo only once its weapon is imposed: the search does not pick a
-  weapon for its hit. Its damage and life-steal lines count (a steal hits like damage); its other
+  weapon for its hit. Its row has an "FM" menu for elemental forgemagie: with the level 80
+  potions (Incendie, Tsunami, Séisme, Ouragan) every neutral damage line turns into that
+  element at 100 %, as the game data says; life steals keep their element. The weaker level 20
+  potions are not offered. Its damage and life-steal lines count (a steal hits like damage); its other
   effects (AP or MP removal, heals, pushes) and one unknown effect (3001, on 23 weapons) are left
   out. A critical hit adds the weapon's crit bonus to each line, and its crit chance is read as a
   percentage like a spell's; both are worth checking in game.

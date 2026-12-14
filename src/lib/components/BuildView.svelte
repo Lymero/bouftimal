@@ -20,7 +20,7 @@
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
-	import { elementLabels, fmtNum, groupLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { elementLabels, fmtNum, groupLabels, runeLabels, slotLabels, spellTitle, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
 	import RuneMark from './RuneMark.svelte';
 	import ItemImg from './ItemImg.svelte';
@@ -322,7 +322,7 @@
 										{#if d.spell.itemId}<ItemImg iconId={d.spell.iconId} slot="weapon" size={20} />{:else}<SpellImg
 												iconId={d.spell.iconId}
 												size={20}
-											/>{/if}{tr(d.spell.name)}{#if d.casts > 1}<em>
+											/>{/if}{spellTitle(d.spell)}{#if d.casts > 1}<em>
 												× {d.casts}
 											</em>{/if}{#if mixed}<small class="srange">{d.range === 'melee' ? t.meleeShort : t.rangedShort}</small>{/if}
 									</span>

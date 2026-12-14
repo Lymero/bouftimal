@@ -41,6 +41,10 @@ const t: Messages = {
 	less: 'Less',
 	more: 'More',
 	close: 'Close',
+	fmShort: 'FM',
+	fmNone: 'Neutral (no FM)',
+	fmHelp:
+		"The weapon's elemental forgemagie (level 80 potion: Incendie, Tsunami, Séisme, Ouragan): its neutral damage turns into the chosen element, with no loss. Life steals don't change.",
 	weight: 'Weight',
 	companion: 'Sidekick',
 	dracorune: 'Dracorune',

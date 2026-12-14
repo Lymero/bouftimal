@@ -5,8 +5,10 @@ import {
 	ELEMENT_RES_PCT,
 	ELEMENT_RES_FIXED,
 	ELEMENTS,
+	MAIN_ELEMENTS,
 	STAT_KEYS,
 	type Element,
+	type MainElement,
 	type StatKey,
 	type StatVec
 } from './stats';
@@ -38,6 +40,16 @@ export const DEFAULT_TIME_LIMIT = 60;
 /** Most casts of one spell in a combo (the page's + button and links alike). */
 export const MAX_CASTS = 20;
 
+/** One spell of the combo (or a weapon hit: spellId = -itemId), with its casts. */
+export interface ComboEntry {
+	spellId: number;
+	casts: number;
+	/** The spell's own range, when it differs from the query's. */
+	range?: RangeKind;
+	/** Weapon hit: elemental forgemagie of the weapon (its neutral damage in this element). */
+	fm?: MainElement;
+}
+
 export interface SolveQuery {
 	character: CharacterBase;
 	targets: Target[];
@@ -46,7 +58,7 @@ export interface SolveQuery {
 	/** Single spell to maximize (kept for old links; `combo` wins when set). */
 	spellId?: number;
 	/** Spells to maximize together, each with its number of casts. */
-	combo?: Array<{ spellId: number; casts: number; range?: RangeKind }>;
+	combo?: ComboEntry[];
 	/** Weight of one point of expected spell damage in the objective (default 1). */
 	damageWeight?: number;
 	range: RangeKind;
@@ -156,13 +168,15 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 	for (const c of CHARACTERISTICS) if (alloc[c] !== undefined) ch.allocation[c] = int(alloc[c], 0, 0, 2000);
 	ch.scrolls = bool(ch.scrolls, d.character.scrolls);
 	ch.autoAllocate = bool(ch.autoAllocate, d.character.autoAllocate);
-	const combo = list<{ spellId: number; casts: number; range?: RangeKind }>(raw?.combo)
+	const combo: ComboEntry[] = list<ComboEntry>(raw?.combo)
 		.filter((e) => e && isNum(e.spellId))
 		.map((e) => ({
 			spellId: Number(e.spellId),
 			casts: int(e.casts, 1, 1, MAX_CASTS),
 			// a spell's own range, when it has one (else the query's)
-			...(e.range === 'ranged' || e.range === 'melee' ? { range: e.range } : {})
+			...(e.range === 'ranged' || e.range === 'melee' ? { range: e.range } : {}),
+			// a weapon hit's forgemagie element
+			...(Number(e.spellId) < 0 && (MAIN_ELEMENTS as readonly string[]).includes(e.fm as string) ? { fm: e.fm } : {})
 		}));
 	if (!combo.length && raw?.spellId !== undefined && raw.spellId !== null) combo.push({ spellId: Number(raw.spellId), casts: 1 });
 	// Old links with a damage weight other than 1: the same objective with damage at 1 and the

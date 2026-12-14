@@ -7,6 +7,7 @@
 import { createSubscriber } from 'svelte/reactivity';
 import type { I18nText, Lang } from '#lib/core/types.ts';
 import type { SolveMsg } from '#lib/core/solve.ts';
+import type { Element } from '#lib/core/stats.ts';
 import { frDict, type Dict } from './fr';
 import { enDict } from './en';
 import { esDict } from './es';
@@ -87,6 +88,11 @@ export const groupLabels = live('groupLabels');
 export function tr(text: I18nText | undefined): string {
 	if (!text) return '';
 	return text[getLang()] ?? text.fr;
+}
+
+/** A spell's name; a weapon hit with elemental forgemagie says its element ("FM Feu"). */
+export function spellTitle(s: { name: I18nText; fm?: Element }): string {
+	return s.fm ? `${tr(s.name)} (${t.fmShort} ${elementLabels[s.fm]})` : tr(s.name);
 }
 
 /** A number written the way the current language does (1 234 / 1,234 / 1.234). */

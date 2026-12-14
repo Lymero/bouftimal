@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spellDamage } from './damage';
 import { resolveCombo } from './prepare';
-import { defaultQuery } from './query';
+import { defaultQuery, sanitizeQuery } from './query';
 import { spellAtLevel, weaponHitId, weaponHitSpell } from './spells';
 import type { GameData, Item } from './types';
 
@@ -13,6 +13,18 @@ const bow: Item = {
 	slot: 'weapon',
 	lines: [{ stat: 'agility', min: 20, max: 20 }],
 	hit: { apCost: 4, critChance: 25, critBonus: 5, minRange: 2, range: 6, lines: [{ element: 'air', min: 10, max: 10, kind: 'damage' }] }
+};
+// neutral hit with a neutral life steal: forgemagie changes the hit, not the steal
+const sword: Item = {
+	...bow,
+	id: 501,
+	hit: {
+		...bow.hit!,
+		lines: [
+			{ element: 'neutral', min: 20, max: 30, kind: 'damage' },
+			{ element: 'neutral', min: 5, max: 5, kind: 'steal' }
+		]
+	}
 };
 const data = { items: [bow], sets: [], spells: [], breeds: [] } as unknown as GameData;
 
@@ -37,5 +49,35 @@ describe('weapon hits', () => {
 		const combo = resolveCombo(data, { ...query, lockedItems: [500] })!;
 		expect(combo).toHaveLength(1);
 		expect(combo[0]).toMatchObject({ casts: 2, spell: { itemId: 500 } });
+	});
+
+	it('elemental forgemagie turns neutral damage lines into the element, at 100 %', () => {
+		const s = spellAtLevel(weaponHitSpell(sword, 'fire')!, 200)!;
+		expect(s.fm).toBe('fire');
+		expect(s.normal).toEqual([
+			{ element: 'fire', min: 20, max: 30, kind: 'damage' },
+			{ element: 'neutral', min: 5, max: 5, kind: 'steal' }
+		]);
+		expect(s.critical[0]).toEqual({ element: 'fire', min: 25, max: 35, kind: 'damage' });
+		// Intelligence and fire damage now count for the hit
+		const stats = { intelligence: 100, fireDamage: 10 };
+		expect(spellDamage(s, stats, { range: 'melee', fixedCrit: 0 }).normal.min).toBe(Math.floor((20 * 200) / 100 + 10) + 5);
+		// a hit with no neutral damage has nothing to change
+		expect(weaponHitSpell(bow, 'fire')!.fm).toBeUndefined();
+	});
+
+	it('keeps the forgemagie element in the combo and in links', () => {
+		const q = sanitizeQuery({
+			...defaultQuery(),
+			lockedItems: [501],
+			combo: [
+				{ spellId: weaponHitId(501), casts: 1, fm: 'water' },
+				{ spellId: 12, casts: 1, fm: 'water' },
+				{ spellId: weaponHitId(500), casts: 1, fm: 'neutral' as never }
+			]
+		});
+		expect(q.combo!.map((e) => e.fm)).toEqual(['water', undefined, undefined]);
+		const combo = resolveCombo({ ...data, items: [bow, sword] } as GameData, q)!;
+		expect(combo[0].spell.normal[0].element).toBe('water');
 	});
 });

@@ -30,7 +30,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 
 - 10 · The share link carries the builds found; opening it shows them at once, re-evaluated.
 - 12 · Melee or ranged per spell (a chip on each spell row).
-- 16 · Weapon hits in the spell picker, for an imposed weapon.
+- 16 · Weapon hits in the spell picker, for an imposed weapon; elemental forgemagie (neutral →
+  Feu / Eau / Terre / Air, level 80 potions, 100 %) chosen on the hit's row.
 
 ### UI
 
@@ -74,6 +75,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 13 · Heals as a goal (Eniripsa: heal lines, Soins, Intelligence).
 - 14 · Check the combo against the game: AP per turn, casts per turn, cooldowns.
 - 17 · Impose an item with a given Dracorune, or forbid a rune on an item owned as is.
+- Let the search pick the weapon for its hit (today the weapon must be imposed), and pick the
+  best forgemagie element by itself.
 - 18 · Survivability goal: effective HP against a chosen element mix.
 - 19 · Spell lines that need a state or a combo (Torrent Arcanique bonuses) as switchable options.
 - 39 · Kamas budget. 40 · Multi-turn rotation. 43 · Saved builds. 44 · Build comparison.

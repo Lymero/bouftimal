@@ -5,7 +5,7 @@
 import type { SolvedBuild } from '#lib/core/solve.ts';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey } from '#lib/core/stats.ts';
 import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
-import { elementLabels, fmtNum, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
+import { elementLabels, fmtNum, runeLabels, slotLabels, spellTitle, statLabels, t, tr } from '#lib/i18n/index.ts';
 
 const fmt = (n: number) => fmtNum(Math.round(n));
 const signed = (n: number) => (n > 0 ? '+' : '') + fmt(n);
@@ -41,7 +41,7 @@ export function buildToText(build: SolvedBuild, opts: { title: string; link?: st
 	lines.push(`${t.resLine}${t.sep}${res.join(', ')}`);
 	if (ev.damage) {
 		const parts = ev.damage.spells.map(
-			(d) => `${tr(d.spell.name)}${d.casts > 1 ? ` × ${d.casts}` : ''} ${fmt(d.result.expected * d.casts)}`
+			(d) => `${spellTitle(d.spell)}${d.casts > 1 ? ` × ${d.casts}` : ''} ${fmt(d.result.expected * d.casts)}`
 		);
 		lines.push(
 			`${t.damage}${t.sep}${parts.join(', ')}${ev.damage.spells.length > 1 ? ` — ${t.comboTotal} ${fmt(ev.damage.expected)}` : ''}`

@@ -1,4 +1,4 @@
-import type { Element, StatKey, StatVec } from './stats';
+import type { Element, MainElement, StatKey, StatVec } from './stats';
 
 export type Lang = 'fr' | 'en' | 'es' | 'pt';
 export type I18nText = Partial<Record<Lang, string>> & { fr: string };
@@ -117,6 +117,8 @@ export interface Spell {
 	iconId?: number;
 	/** A weapon hit: the weapon (its picture is an item picture). */
 	itemId?: number;
+	/** A weapon hit: element its neutral damage was turned into (elemental forgemagie). */
+	fm?: MainElement;
 }
 
 export interface Breed {
