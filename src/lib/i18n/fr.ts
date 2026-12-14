@@ -177,6 +177,8 @@ export const fr = {
 	spellsPicked: (n: number) => `${n} sort${n > 1 ? 's' : ''} choisi${n > 1 ? 's' : ''}`,
 	clearCombo: 'Tout retirer',
 	pickSpell: 'Choisir',
+	overCap: (c: number) => `max ${c} %`,
+	overCapHelp: (c: number) => `En combat, compté à ${c} % au plus : le reste ne sert à rien.`,
 	spellTilePick: 'Clic : choisir',
 	spellTileHelp: 'Clic : −1, bouton + : +1',
 	addCastLabel: 'Ajouter un lancer',

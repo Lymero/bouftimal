@@ -90,6 +90,8 @@ const t: Messages = {
 	spellsPicked: (n) => `${n} feitiço${n > 1 ? 's' : ''} escolhido${n > 1 ? 's' : ''}`,
 	clearCombo: 'Remover tudo',
 	pickSpell: 'Escolher',
+	overCap: (c: number) => `máx. ${c}%`,
+	overCapHelp: (c: number) => `Em combate conta no máximo ${c}%: o resto não serve.`,
 	spellTilePick: 'Clique: escolher',
 	spellTileHelp: 'Clique: −1, botão +: +1',
 	addCastLabel: 'Adicionar um lançamento',

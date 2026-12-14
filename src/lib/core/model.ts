@@ -19,7 +19,7 @@ import { comboLinear, resFactors, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
 import type { SolveQuery } from './query';
-import { CHARACTERISTICS, type Characteristic, type StatKey, type StatVec } from './stats';
+import { CHARACTERISTICS, STAT_CAP, type Characteristic, type StatKey, type StatVec } from './stats';
 import { SLOT_CAPACITY, type SlotKind } from './types';
 
 export interface TaylorPoint {
@@ -490,7 +490,23 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	} else {
 		lp.sense = 'max';
 		for (const [k, w] of Object.entries(query.weights)) {
-			if (w && statSet.has(k as StatKey)) lp.addObjective(w, statVar(k as StatKey));
+			if (!w || !statSet.has(k as StatKey)) continue;
+			const cap = STAT_CAP[k as StatKey];
+			if (cap !== undefined && w > 0) {
+				// points above the cap are worth nothing: u <= stat, u <= cap, maximized
+				const u = `cap_${k}`;
+				lp.addVar(u, 'continuous', -Infinity, cap);
+				lp.addConstraint(
+					[
+						[1, u],
+						[-1, statVar(k as StatKey)]
+					],
+					'<=',
+					0,
+					'cap'
+				);
+				lp.addObjective(w, u);
+			} else lp.addObjective(w, statVar(k as StatKey));
 		}
 		const dw = query.damageWeight ?? 1;
 		if (prep.combo && dw) {

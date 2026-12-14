@@ -181,3 +181,15 @@ export function addInto(target: StatVec, src: StatVec, factor = 1): StatVec {
 export function get(v: StatVec, k: StatKey): number {
 	return v[k] ?? 0;
 }
+
+/**
+ * In-fight caps: % elemental resistances of a player stop at 50 % (Dofus 3, as in Dofus 2), so
+ * points above it are worth nothing. Totals show the real sum; the objective counts the capped one.
+ */
+export const STAT_CAP: Partial<Record<StatKey, number>> = Object.fromEntries(Object.values(ELEMENT_RES_PCT).map((k) => [k, 50]));
+
+/** A stat's value as it counts in a fight (capped). */
+export const capped = (k: StatKey, v: number) => {
+	const cap = STAT_CAP[k];
+	return cap === undefined ? v : Math.min(v, cap);
+};

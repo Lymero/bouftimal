@@ -18,7 +18,7 @@
 <script lang="ts">
 	import { slotAlternatives } from '#lib/alternatives.ts';
 	import type { SolvedBuild } from '#lib/core/solve.ts';
-	import { STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
+	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
 	import { elementLabels, fmtNum, groupLabels, runeLabels, slotLabels, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
@@ -394,7 +394,11 @@
 				<div class="rows">
 					{#each g.rows as [k, val] (k)}
 						<div class:neg={val < 0} class:hot={relevant.has(k)} class:dim={dimOthers && !relevant.has(k)} data-impact={impactText(k)}>
-							<span>{statLabels[k]}</span><strong>{fmt(val)}</strong>
+							<span>{statLabels[k]}</span><strong>
+								{fmt(val)}{#if STAT_CAP[k] !== undefined && val > STAT_CAP[k]!}<small class="over-cap" title={t.overCapHelp(STAT_CAP[k]!)}>
+										{t.overCap(STAT_CAP[k]!)}
+									</small>{/if}
+							</strong>
 						</div>
 					{/each}
 				</div>
@@ -977,6 +981,13 @@
 		background: var(--panel-2);
 		border-radius: 8px;
 		border: 1px solid var(--border);
+	}
+	.over-cap {
+		margin-left: 5px;
+		font-size: 0.7rem;
+		font-weight: 500;
+		color: var(--warn, #e0b25a);
+		cursor: help;
 	}
 	.key strong {
 		font-family: var(--display);

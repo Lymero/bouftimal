@@ -90,6 +90,8 @@ const t: Messages = {
 	spellsPicked: (n) => `${n} spell${n > 1 ? 's' : ''} picked`,
 	clearCombo: 'Clear all',
 	pickSpell: 'Pick',
+	overCap: (c: number) => `max ${c}%`,
+	overCapHelp: (c: number) => `In a fight it counts as ${c}% at most: the rest does nothing.`,
 	spellTilePick: 'Click: pick',
 	spellTileHelp: 'Click: −1, + button: +1',
 	addCastLabel: 'Add one cast',

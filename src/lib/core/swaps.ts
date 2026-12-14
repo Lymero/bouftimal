@@ -8,7 +8,7 @@ import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { maxCopies, resolveItemStats } from './items';
 import type { SolveQuery } from './query';
 import type { Combo } from './damage';
-import type { StatKey } from './stats';
+import { capped, type StatKey } from './stats';
 import type { GameData, Item, ItemSet, ItemVariant } from './types';
 import type { Characteristic } from './stats';
 
@@ -31,7 +31,7 @@ export interface SwapContext {
 /** Exact objective: sum(weights * stats) + damageWeight * expected damage. */
 export function exactScore(query: SolveQuery, ev: BuildEvaluation): number {
 	let s = 0;
-	for (const [k, w] of Object.entries(query.weights)) s += (w ?? 0) * (ev.total[k as StatKey] ?? 0);
+	for (const [k, w] of Object.entries(query.weights)) s += (w ?? 0) * capped(k as StatKey, ev.total[k as StatKey] ?? 0);
 	if (ev.damage) s += (query.damageWeight ?? 1) * ev.damage.expected;
 	return s;
 }
