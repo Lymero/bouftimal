@@ -157,7 +157,7 @@ const t: Messages = {
 	exoCountHelp: 'How many times you can make this exo (on different items)',
 	exoTag: 'Exo to make',
 	searchItem: 'Search an item…',
-	itemsHint: "Search an item to impose it (a Dofus you already own) or exclude it (an item you don't have). Enter: impose, Shift+Enter: exclude.",
+	itemsHint: 'Search an item to impose or exclude it.',
 	solve: 'Optimize',
 	solving: 'Computing…',
 	cancel: 'Stop',
