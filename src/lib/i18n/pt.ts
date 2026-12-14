@@ -40,6 +40,7 @@ const t: Messages = {
 	operatorHelp: '≥, ≤ ou =',
 	less: 'Menos',
 	more: 'Mais',
+	close: 'Fechar',
 	weight: 'Peso',
 	companion: 'Companheiro',
 	dracorune: 'Dracorruna',

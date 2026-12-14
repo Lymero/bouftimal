@@ -418,10 +418,16 @@
 	}
 	.status {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: baseline;
 		gap: 8px;
 		font-size: 0.88rem;
 		color: var(--text);
+	}
+	/* the text takes the line; the "more time" button goes under it when the panel is narrow */
+	.status > span {
+		flex: 1 1 14rem;
+		min-width: 0;
 	}
 	.status::before {
 		font-weight: 800;

@@ -37,6 +37,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 20 · Footer: data date, DofusDB credit, "not affiliated with Ankama", source link.
 - 23 · Ctrl+Enter optimizes, Esc stops a search.
 - 24 · Spells on a touch screen: a tap shows the spell, with buttons to pick it.
+- 47 · Results on a phone: the "more time" button wraps instead of widening the page; a tapped
+  item opens as a sheet along the bottom (stays while the page scrolls, × to close); Comparer
+  fits every build across the screen (pictures over names).
 
 ### Code, tests, docs
 
@@ -81,7 +84,6 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 21 · Keep the form and the last result across reloads (local storage).
 - 22 · Link previews (description, Open Graph image) for Discord and the like.
 - 25 · Offline and installable (PWA).
-- 47 · Mobile polish of the results.
 
 ### Code, data, docs
 

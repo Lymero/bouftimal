@@ -135,6 +135,7 @@ export const fr = {
 	operatorHelp: '≥, ≤ ou =',
 	less: 'Moins',
 	more: 'Plus',
+	close: 'Fermer',
 	weight: 'Poids',
 	companion: 'Compagnon',
 	dracorune: 'Dracorune',

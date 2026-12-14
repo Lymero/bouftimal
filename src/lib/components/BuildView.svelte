@@ -141,6 +141,8 @@
 		top = Math.min(Math.max(pad, top), vh - pad - h);
 		tipPos = { left, top, ready: true };
 	});
+	/** Phones: a pinned item card is a sheet at the bottom of the screen, kept while the page scrolls. */
+	const isSheet = () => window.matchMedia('(max-width: 640px)').matches;
 	function closeOnOutside(e: MouseEvent) {
 		if (tipEl?.contains(e.target as Node)) return;
 		if (lastPointer !== 'mouse' || tip?.pinned) tip = null;
@@ -445,7 +447,7 @@
 <svelte:window
 	onpointerdown={(e) => (lastPointer = e.pointerType)}
 	onclick={closeOnOutside}
-	onscroll={() => (tip = null)}
+	onscroll={() => !(tip?.pinned && isSheet()) && (tip = null)}
 	onresize={() => (tip = null)}
 	onkeydown={(e) => {
 		if (e.key === 'Escape' && tip) {
@@ -474,6 +476,9 @@
 				<div class="name">{tr(v.item.name)}</div>
 				<div class="sub parts"><span>{slotLabels[v.item.slot]}</span><span>{t.lvl(v.item.level)}</span></div>
 			</div>
+			{#if tip.pinned}
+				<button type="button" class="tip-close" aria-label={t.close} onclick={() => (tip = null)}>×</button>
+			{/if}
 		</div>
 		{#if v.rune || v.exo}
 			<!-- What to add to the item: the Dracorune (what it converts, what it's worth) and the exo. -->
@@ -1137,6 +1142,34 @@
 		width: 300px;
 		max-height: calc(100vh - 16px);
 		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+	.tip-close {
+		margin-left: auto;
+		align-self: flex-start;
+		width: 30px;
+		height: 30px;
+		padding: 0;
+		border-radius: 8px;
+		font-size: 1.2rem;
+		line-height: 1;
+		flex: none;
+	}
+	/* Phones: the pinned card (item tools, "À la place") is a sheet along the bottom edge. */
+	@media (max-width: 640px) {
+		.tip.pinned {
+			left: 0 !important;
+			right: 0;
+			top: auto !important;
+			bottom: 0;
+			width: auto;
+			max-width: none;
+			max-height: 75vh;
+			padding: 14px 16px calc(14px + env(safe-area-inset-bottom));
+			border-radius: 16px 16px 0 0;
+			border-bottom: none;
+			box-shadow: 0 -12px 32px rgb(0 0 0 / 0.6);
+		}
 	}
 	.tip-hint {
 		margin-top: 8px;

@@ -193,4 +193,34 @@
 		margin: 6px 0;
 		font-size: 0.85rem;
 	}
+	/* Phones: every build fits across, no sideways scroll: pictures over the names, smaller text. */
+	@media (max-width: 640px) {
+		.cmp {
+			padding: 12px 10px;
+		}
+		.row {
+			grid-template-columns: minmax(64px, 0.8fr) repeat(var(--n), minmax(0, 1fr));
+			gap: 6px;
+			font-size: 0.78rem;
+		}
+		.col-head {
+			padding: 2px 0;
+		}
+		.col-head strong {
+			font-size: 1.05rem;
+		}
+		.it {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: 3px;
+			font-size: 0.72rem;
+			line-height: 1.2;
+		}
+		.label {
+			overflow-wrap: anywhere;
+		}
+		.num {
+			padding-left: 0;
+		}
+	}
 </style>
