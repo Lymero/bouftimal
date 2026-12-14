@@ -137,7 +137,7 @@ export const fr = {
 	more: 'Plus',
 	close: 'Fermer',
 	fmShort: 'FM',
-	fmNone: 'Neutre (sans FM)',
+	fmNone: 'Neutre',
 	fmHelp:
 		"Forgemagie élémentaire de l'arme (potion niveau 80 : Incendie, Tsunami, Séisme, Ouragan) : ses dommages et vols de vie neutres passent dans l'élément choisi, sans perte.",
 	weight: 'Poids',

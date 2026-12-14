@@ -42,7 +42,7 @@ const t: Messages = {
 	more: 'Más',
 	close: 'Cerrar',
 	fmShort: 'FM',
-	fmNone: 'Neutral (sin FM)',
+	fmNone: 'Neutral',
 	fmHelp:
 		'Forjamagia elemental del arma (poción de nivel 80: Incendio, Tsunami, Seísmo, Huracán): sus daños y robos de vida neutrales pasan al elemento elegido, sin pérdida.',
 	weight: 'Peso',
