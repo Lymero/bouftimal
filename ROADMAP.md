@@ -29,9 +29,12 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 ### Features
 
 - 10 · The share link carries the builds found; opening it shows them at once, re-evaluated.
-- 12 · Melee or ranged per spell (a chip on each spell row).
+- 12 · Melee or ranged per spell (a chip on the picked spell's card).
 - 16 · Weapon hits in the spell picker, for an imposed weapon; elemental forgemagie (neutral →
-  Feu / Eau / Terre / Air, level 80 potions, 100 %) chosen on the hit's row.
+  Feu / Eau / Terre / Air, level 80 potions, 100 %) chosen on the hit's card in the grid.
+- Spell picker: the grid only, with one "N sorts choisis" line under it (no list of rows); a
+  picked spell's card holds its casts, Distance / Mêlée and forgemagie, and its tile shows a tag
+  when one differs from the default.
 
 ### UI
 

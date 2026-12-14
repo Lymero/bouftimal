@@ -96,40 +96,55 @@
 		const item = sd?.itemId ? data?.items.find((i) => i.id === sd.itemId) : undefined;
 		return !!item && canFm(item);
 	};
-	function setFm(i: number, v: string) {
-		const e = (query.combo ?? [])[i];
+	function setFm(id: number, v: string) {
+		const e = entryOf(id);
 		if (!e) return;
 		if ((MAIN_ELEMENTS as readonly string[]).includes(v)) e.fm = v as MainElement;
 		else delete e.fm;
 	}
 
 	/**
-	 * Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile.
-	 * On a touch screen a tap shows it first, pinned, with the buttons to pick the spell: a tap
-	 * no longer picks a spell before you can see which one it is.
+	 * Spell grid card: name and short stats, shown at once next to the hovered/focused tile; for a
+	 * picked spell, its settings too (casts, Distance / Mêlée, a weapon's forgemagie). The mouse
+	 * can move onto the card to use them. On a touch screen a tap shows it first, pinned, with the
+	 * buttons to pick the spell: a tap no longer picks a spell before you can see which one it is.
 	 */
 	let spellTip = $state<{
 		id: number;
-		name: string;
-		ap: string;
-		info: string;
 		x: number;
 		y: number;
 		below: boolean;
 		pinned?: boolean;
 	} | null>(null);
+	let tipEl: HTMLElement | undefined = $state();
+	let tipHover = false;
+	let hideTimer: ReturnType<typeof setTimeout> | undefined;
+	/**
+	 * Hides the hover card soon, unless the pointer reaches it or its forgemagie menu is open (a
+	 * native menu takes the pointer outside the card).
+	 */
+	function hideTipSoon() {
+		clearTimeout(hideTimer);
+		hideTimer = setTimeout(() => {
+			const menuOpen = document.activeElement instanceof HTMLSelectElement && tipEl?.contains(document.activeElement);
+			if (spellTip?.pinned || tipHover || menuOpen) return;
+			spellTip = null;
+		}, 200);
+	}
 	/** How the last tile press was made ('mouse', 'touch', 'pen'). */
 	let tilePointer = 'mouse';
 	/** Scroll position when the tooltip was placed. */
 	let tipScrollY = 0;
-	function showSpellTip(e: Event, id: number, name: string, ap: string, info: string, pinned = false) {
+	function showSpellTip(e: Event, id: number, pinned = false) {
+		clearTimeout(hideTimer);
 		const el = e.currentTarget as HTMLElement;
 		const r = el.getBoundingClientRect();
-		const x = Math.min(Math.max(r.left + r.width / 2, 120), window.innerWidth - 120);
+		// centred on the tile, kept inside the window (the card is at most 260 px wide)
+		const x = Math.min(Math.max(r.left + r.width / 2, 138), window.innerWidth - 138);
 		// First row: open below the tile, so the card's title stays visible.
 		const gridTop = el.closest('.spell-grid')?.getBoundingClientRect().top ?? 0;
 		const below = r.top - gridTop < r.height / 2;
-		spellTip = { id, name, ap, info, x, y: below ? r.bottom : r.top, below, pinned };
+		spellTip = { id, x, y: below ? r.bottom : r.top, below, pinned };
 		tipScrollY = window.scrollY;
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
@@ -171,11 +186,11 @@
 		const i = list.findLastIndex((x) => x.spellId === id);
 		if (i >= 0) setCasts(i, list[i].casts - 1);
 	}
-	/** Past this many spells, the rows under the grid give way to a one-line summary. */
-	const LIST_MAX = 4;
+	/** A spell's entry in the combo (its settings), if picked. */
+	const entryOf = (id: number) => (query.combo ?? []).find((e) => e.spellId === id);
 	/** A spell cast at the other range than the default (the Distance / Mêlée switch). */
-	function toggleRange(i: number) {
-		const e = (query.combo ?? [])[i];
+	function toggleRange(id: number) {
+		const e = entryOf(id);
 		if (!e) return;
 		const next = (e.range ?? query.range) === 'melee' ? 'ranged' : 'melee';
 		if (next === query.range) delete e.range;
@@ -513,10 +528,10 @@
 	}}
 	onclick={(e) => {
 		langOpen = false;
-		// a pinned spell card (touch) closes on a tap anywhere else
+		// a spell card closes on a click or tap anywhere else
 		// (the path, not the target: a button of the card may already be replaced by then)
 		const inside = e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.spell-tip, .spell-tile'));
-		if (spellTip?.pinned && !inside) spellTip = null;
+		if (spellTip && !inside) spellTip = null;
 	}}
 	onkeydown={(e) => {
 		// Ctrl (⌘) + Enter optimizes from anywhere in the page; Esc stops a search (or closes the
@@ -772,16 +787,9 @@
 						{#each spells as s (s.id)}
 							{@const g = spellAtLevel(s, query.character.level)}
 							{@const n = castsOf(s.id)}
-							{@const tip = (e: Event, pinned = false) =>
-								g &&
-								showSpellTip(
-									e,
-									s.id,
-									s.itemId ? `${t.weaponHit}${t.sep}${tr(s.name)}` : tr(s.name),
-									`${g.apCost} ${statLabels.ap}`,
-									groupedText(g.normal).slice(0, 3).join(', '),
-									pinned
-								)}
+							{@const tip = (e: Event, pinned = false) => g && showSpellTip(e, s.id, pinned)}
+							{@const entry = entryOf(s.id)}
+							{@const rangeTag = entry?.range ? (entry.range === 'melee' ? t.meleeShort : t.rangedShort) : ''}
 							<div class="spell-cell">
 								<button
 									type="button"
@@ -808,14 +816,16 @@
 									}}
 									onpointerenter={(e) => e.pointerType === 'mouse' && tip(e)}
 									onfocus={(e) => !spellTip?.pinned && tip(e)}
-									onpointerleave={(e) => e.pointerType === 'mouse' && !spellTip?.pinned && (spellTip = null)}
-									onblur={() => !spellTip?.pinned && (spellTip = null)}
+									onpointerleave={(e) => e.pointerType === 'mouse' && !spellTip?.pinned && hideTipSoon()}
+									onblur={() => !spellTip?.pinned && hideTipSoon()}
 								>
 									{#if s.itemId}<ItemImg iconId={s.iconId} slot="weapon" size={34} />{:else if s.iconId}<SpellImg
 											iconId={s.iconId}
 											size={34}
 										/>{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
 									{#if n > 1}<span class="badge">{n}</span>{/if}
+									{#if entry?.fm}<span class="tile-tag">{t.fmShort} {elementLabels[entry.fm]}</span>{/if}
+									{#if rangeTag}<span class="tile-tag top">{rangeTag}</span>{/if}
 								</button>
 								{#if n > 0}
 									<button type="button" class="plus-btn" aria-label="{t.addCastLabel}{t.sep}{tr(s.name)}" onclick={() => addCast(s.id)}>
@@ -826,92 +836,87 @@
 						{/each}
 					</div>
 					{#if spellTip}
-						{@const n = castsOf(spellTip.id)}
 						{@const id = spellTip.id}
+						{@const n = castsOf(id)}
+						{@const entry = entryOf(id)}
+						{@const sd = entry ? entrySpell(entry) : spellById.get(id)}
+						{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
+						{@const name = sd ? (sd.itemId ? `${t.weaponHit}${t.sep}${tr(sd.name)}` : tr(sd.name)) : ''}
+						{@const r = entry?.range ?? query.range}
 						<div
 							class="spell-tip"
 							class:below={spellTip.below}
 							class:pinned={spellTip.pinned}
-							role={spellTip.pinned ? 'dialog' : 'tooltip'}
-							aria-label={spellTip.name}
+							role={spellTip.pinned || n > 0 ? 'dialog' : 'tooltip'}
+							aria-label={name}
 							style="left: {spellTip.x}px; top: {spellTip.y}px"
+							bind:this={tipEl}
+							onpointerenter={() => {
+								tipHover = true;
+								clearTimeout(hideTimer);
+							}}
+							onpointerleave={() => {
+								tipHover = false;
+								hideTipSoon();
+							}}
+							onfocusout={() => hideTipSoon()}
 						>
 							<b>
-								{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}
+								{name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}
 							</b>
-							<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
-							{#if spellTip.pinned}
+							{#if g}
+								<span><b class="tip-ap">{g.apCost} {statLabels.ap}</b> {groupedText(g.normal).slice(0, 3).join(', ')}</span>
+								{#if n > 0 && query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
+							{/if}
+							{#if n > 0}
+								<!-- the picked spell's settings -->
 								<div class="tip-actions">
-									{#if n > 0}
-										<button type="button" aria-label={t.less} onclick={() => removeCast(id)}>−1</button>
-										<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+1</button>
-									{:else}
-										<button type="button" class="pick" onclick={() => addCast(id)}>{t.pickSpell}</button>
+									<div class="stepper" role="group" aria-label={t.casts}>
+										<button type="button" aria-label={t.less} onclick={() => removeCast(id)}>−</button>
+										<span aria-live="polite">{n}</span>
+										<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+</button>
+									</div>
+									<button
+										type="button"
+										class="range-chip"
+										class:melee={r === 'melee'}
+										title={t.spellRangeHelp}
+										aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
+										onclick={() => toggleRange(id)}
+									>
+										{r === 'melee' ? t.meleeShort : t.rangedShort}
+									</button>
+									{#if fmable(sd)}
+										<select
+											class="fm-select"
+											class:on={!!entry?.fm}
+											title={t.fmHelp}
+											aria-label={t.fmHelp}
+											value={entry?.fm ?? ''}
+											onchange={(e) => setFm(id, e.currentTarget.value)}
+										>
+											<option value="">{t.fmNone}</option>
+											{#each MAIN_ELEMENTS as el (el)}
+												<option value={el}>{t.fmShort} {elementLabels[el]}</option>
+											{/each}
+										</select>
 									{/if}
 								</div>
-							{:else}
+							{:else if spellTip.pinned}
+								<div class="tip-actions">
+									<button type="button" class="pick" onclick={() => addCast(id)}>{t.pickSpell}</button>
+								</div>
+							{/if}
+							{#if !spellTip.pinned}
 								<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
 							{/if}
 						</div>
 					{/if}
-					{#if (query.combo ?? []).length > LIST_MAX}
+					{#if hasCombo}
 						<div class="combo-sum">
 							<span>{t.spellsPicked((query.combo ?? []).length)}</span>
 							<button type="button" class="link" onclick={() => (query.combo = [])}>{t.clearCombo}</button>
 						</div>
-					{:else}
-						{#each query.combo ?? [] as entry, i (i)}
-							{@const sd = entrySpell(entry)}
-							{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
-							{@const r = entry.range ?? query.range}
-							<div class="spell-row">
-								{#if sd?.itemId}<ItemImg iconId={sd.iconId} slot="weapon" size={22} />{:else}<SpellImg iconId={sd?.iconId} size={22} />{/if}
-								<div class="spell-text">
-									<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
-									{#if g}
-										{@const texts = groupedText(g.normal)}
-										<span class="spell-info">
-											<b>{g.apCost} {statLabels.ap}</b>
-											{#each texts.length > 5 ? texts.slice(0, 4) : texts as text, j (j)}
-												<span>{text}</span>
-											{/each}
-											{#if texts.length > 5}<span>{t.moreOutcomes(texts.length - 4)}</span>{/if}
-											{#if query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
-										</span>
-									{/if}
-								</div>
-								<button
-									type="button"
-									class="range-chip"
-									class:melee={r === 'melee'}
-									title={t.spellRangeHelp}
-									aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
-									onclick={() => toggleRange(i)}
-								>
-									{r === 'melee' ? t.meleeShort : t.rangedShort}
-								</button>
-								{#if fmable(sd)}
-									<select
-										class="fm-select"
-										class:on={!!entry.fm}
-										title={t.fmHelp}
-										aria-label={t.fmHelp}
-										value={entry.fm ?? ''}
-										onchange={(e) => setFm(i, e.currentTarget.value)}
-									>
-										<option value="">{t.fmNone}</option>
-										{#each MAIN_ELEMENTS as el (el)}
-											<option value={el}>{t.fmShort} {elementLabels[el]}</option>
-										{/each}
-									</select>
-								{/if}
-								<div class="stepper" role="group" aria-label={t.casts}>
-									<button type="button" aria-label={t.less} onclick={() => setCasts(i, entry.casts - 1)}>−</button>
-									<span aria-live="polite">{entry.casts}</span>
-									<button type="button" aria-label={t.more} onclick={() => setCasts(i, entry.casts + 1)}>+</button>
-								</div>
-							</div>
-						{/each}
 					{/if}
 					{#if hasCombo}
 						<div class="spell-opts">
@@ -1713,6 +1718,29 @@
 			opacity: 1;
 		}
 	}
+	/* a picked spell's own range, or a weapon's forgemagie, along the bottom of its tile */
+	.tile-tag {
+		position: absolute;
+		left: 2px;
+		right: 2px;
+		bottom: 1px;
+		padding: 0 2px;
+		border-radius: 4px;
+		background: rgb(0 0 0 / 0.72);
+		color: var(--text);
+		font-size: 0.55rem;
+		font-weight: 700;
+		line-height: 1.35;
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		pointer-events: none;
+	}
+	.tile-tag.top {
+		bottom: auto;
+		top: 1px;
+		right: 12px; /* clear of the casts badge */
+	}
 	.combo-sum {
 		display: flex;
 		justify-content: space-between;
@@ -1743,43 +1771,6 @@
 		font-size: 0.7rem;
 		font-weight: 800;
 		line-height: 18px;
-	}
-	.spell-row {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 3px 0;
-		border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
-	}
-	.spell-row :global(img) {
-		align-self: flex-start;
-		margin-top: 2px;
-	}
-	/* Name and details on one line, wrapping only when needed. */
-	.spell-text {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-wrap: wrap;
-		align-items: baseline;
-		gap: 0 8px;
-	}
-	.spell-name {
-		font-weight: 700;
-		font-size: 0.86rem;
-	}
-	.spell-info {
-		display: contents;
-		font-size: 0.74rem;
-		color: var(--muted);
-	}
-	.spell-info > :global(*) {
-		font-size: 0.74rem;
-		color: var(--muted);
-	}
-	.spell-info b {
-		color: var(--text) !important;
-		font-weight: 700;
 	}
 	.range-chip {
 		flex: none;
@@ -1850,11 +1841,14 @@
 		box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 		font-size: 0.75rem;
 		color: var(--muted);
-		pointer-events: none;
 		display: flex;
 		flex-direction: column;
 		gap: 1px;
 		text-align: center;
+	}
+	/* the hover card of a picked spell holds its settings: it takes the pointer */
+	.spell-tip:not([role='dialog']) {
+		pointer-events: none;
 	}
 	.spell-tip.below {
 		transform: translate(-50%, 8px);
@@ -1877,17 +1871,33 @@
 			display: none;
 		}
 	}
-	.spell-tip.pinned {
-		pointer-events: auto;
-		max-width: 240px;
+	.spell-tip.pinned,
+	.spell-tip[role='dialog'] {
+		max-width: 260px;
 		padding: 8px 10px;
 	}
 	.tip-actions {
 		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		align-items: center;
 		gap: 6px;
 		margin-top: 7px;
 	}
-	.tip-actions button {
+	.tip-actions .stepper button {
+		flex: none;
+		min-height: 28px;
+		padding: 0 9px;
+	}
+	.tip-actions .range-chip,
+	.tip-actions .fm-select {
+		min-height: 28px;
+		font-size: 0.75rem;
+	}
+	.tip-actions .fm-select {
+		max-width: none;
+	}
+	.tip-actions .pick {
 		flex: 1;
 		min-height: 34px;
 		padding: 4px 12px;

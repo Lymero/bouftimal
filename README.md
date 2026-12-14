@@ -178,8 +178,13 @@ rounds down, and it counts Neutral damage as elemental damage.
 sum of casts × expected damage. Each spell keeps its own base crit chance: a crit level of the
 solver is "Critique ≥ N", and each spell then crits with min(100 %, its base crit + N).
 Each spell is cast at range or in melee (the Distance / Mêlée switch sets the default, the chip on a
-spell's row overrides it): it takes the % Dommages distance or mêlée and the target's % Résistance
-of that range. The model linearizes the multipliers per range.
+picked spell's card overrides it): it takes the % Dommages distance or mêlée and the target's %
+Résistance of that range. The model linearizes the multipliers per range.
+
+The grid is the whole picker: a click picks a spell (or takes off a cast), the small + adds one,
+and a picked spell's card (on hover; on a touch screen, a tap) holds its settings: casts,
+Distance / Mêlée and, for a weapon hit, its forgemagie. A tag on the tile shows a setting that
+differs from the default ("Mêlée", "FM Feu"). Under the grid, one line counts the spells picked.
 
 ### Target resistances
 
@@ -290,7 +295,7 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
   for example, is computed without its combination bonuses. Lines in the best, worst or a random
   element, and poisons (ticks × turns), are counted.
 - A weapon hit can join the combo only once its weapon is imposed: the search does not pick a
-  weapon for its hit. Its row has an "FM" menu for elemental forgemagie: with the level 80
+  weapon for its hit. Its card in the grid has an "FM" menu for elemental forgemagie: with the level 80
   potions (Incendie, Tsunami, Séisme, Ouragan) every neutral damage line turns into that
   element at 100 %, as the game data says; life steals keep their element. The weaker level 20
   potions are not offered. Its damage and life-steal lines count (a steal hits like damage); its other
