@@ -129,7 +129,10 @@
 		const x = Math.min(Math.max(r.left + r.width / 2, 138), window.innerWidth - 138);
 		// First row: open below the tile, so the card's title stays visible.
 		const gridTop = el.closest('.spell-grid')?.getBoundingClientRect().top ?? 0;
-		const below = r.top - gridTop < r.height / 2;
+		// Kept on screen: it flips to the side with room (a card is at most about 160 px tall).
+		const room = 160;
+		const firstRow = r.top - gridTop < r.height / 2;
+		const below = r.top < room || (firstRow && r.bottom + room <= window.innerHeight);
 		spellTip = { id, x, y: below ? r.bottom : r.top, below, pinned };
 		tipScrollY = window.scrollY;
 	}
