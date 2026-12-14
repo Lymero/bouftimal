@@ -3,6 +3,7 @@
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemsBox from '#lib/components/ItemsBox.svelte';
 	import BreedPicker from '#lib/components/BreedPicker.svelte';
+	import StatPicker from '#lib/components/StatPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
@@ -241,9 +242,9 @@
 	const priorityShown = $derived(
 		showPriority || query.targets.some((tg) => typeof tg.weight === 'number' && Number.isFinite(tg.weight) && tg.weight !== 1)
 	);
-	const OPS: Target['op'][] = ['>=', '<=', '='];
 	const opSign = (op: Target['op']) => (op === '>=' ? '≥' : op === '<=' ? '≤' : '=');
-	const nextOp = (op: Target['op']) => OPS[(OPS.indexOf(op) + 1) % OPS.length];
+	/** The button flips between ≥ and ≤ ('=' only comes from old links and goes to ≥). */
+	const nextOp = (op: Target['op']): Target['op'] => (op === '>=' ? '<=' : '>=');
 
 	/** AP the combo costs per turn, against the AP the constraints ask for. */
 	const comboAp = $derived(
@@ -406,20 +407,7 @@
 </script>
 
 {#snippet addPicker(label: string, options: Array<{ value: string; label: string }>, onPick: (v: string) => void)}
-	<select
-		class="add"
-		aria-label={label}
-		onchange={(e) => {
-			const v = e.currentTarget.value;
-			e.currentTarget.value = '';
-			if (v) onPick(v);
-		}}
-	>
-		<option value="" selected>+ {label}</option>
-		{#each options as o (o.value)}
-			<option value={o.value}>{o.label}</option>
-		{/each}
-	</select>
+	<StatPicker {options} add={label} {label} onpick={onPick} />
 {/snippet}
 
 {#snippet title(label: string, hint?: string)}
@@ -552,12 +540,8 @@
 				{/if}
 				{#each query.targets as tg, i (i)}
 					<div class="target" data-row="targets">
-						<select bind:value={tg.stat} aria-label={t.colStat}>
-							{#each targetStats as s (s.value)}
-								<option value={s.value}>{s.label}</option>
-							{/each}
-						</select>
-						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}<svg width="8" height="12" viewBox="0 0 8 12" aria-hidden="true"><path d="M1.5 4.5 4 2l2.5 2.5M1.5 7.5 4 10l2.5-2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+						<StatPicker options={targetStats} bind:value={() => tg.stat, (v) => (tg.stat = v as TargetStat)} label={t.colStat} />
+						<button type="button" class="op" title={t.operatorHelp} aria-label="{t.operator}{t.sep}{opSign(tg.op)}" onclick={() => (tg.op = nextOp(tg.op))}>{opSign(tg.op)}</button>
 						<input type="number" bind:value={tg.value} aria-label={t.colValue} placeholder="—" class="num" />
 						{#if priorityShown}
 							<input type="number" min="0" step="0.5" bind:value={tg.weight} placeholder="1" title={t.importance} aria-label={t.importance} class="num small-num" />
@@ -1318,34 +1302,9 @@
 		color: var(--ko);
 		border-color: var(--ko);
 	}
-	.add {
-		align-self: flex-start;
-		background: transparent;
-		border: 1px dashed var(--border);
-		color: var(--muted);
-		font-size: 0.85rem;
-		padding: 5px 12px;
-	}
-	.add:hover {
-		border-color: var(--muted);
-		color: var(--text);
-	}
-	select.add {
-		cursor: pointer;
-		box-shadow: none;
-	}
-	select.add option {
-		background: var(--panel);
-		color: var(--text);
-	}
 	.add-line {
 		flex-wrap: wrap;
 		gap: 6px 8px;
-	}
-	.add-line select.add {
-		width: 8.5rem;
-		flex: none;
-		padding-right: 30px;
 	}
 	.chip {
 		white-space: nowrap;
@@ -1630,41 +1589,27 @@
 	.link:hover {
 		color: var(--text);
 	}
-	/* Cycles ≥ / ≤ / =: a raised chip with up/down arrows so it reads as a control. */
+	/* Click to flip ≥ / ≤: a raised square so it reads as a control. */
 	button.op {
 		flex: none;
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: 5px;
-		width: 46px;
+		width: 34px;
 		padding: 6px 0;
 		font-weight: 700;
 		background: #2a2a28;
 		border-color: #4a4945;
 		cursor: pointer;
 	}
-	button.op svg {
-		color: var(--muted);
-	}
-	button.op:hover svg {
-		color: var(--text);
-	}
-	/* Constraint rows: the stat names are short, so the select doesn't need the whole width. */
-	.target[data-row='targets'] > select:first-of-type {
-		flex: 0 1 150px;
+	/* Constraint rows: sized to their content, the × right after the value. */
+	.target[data-row='targets'] > :global(.stat-picker) {
+		flex: 0 1 170px;
 	}
 	.target[data-row='targets'] > input.num:not(.small-num) {
-		flex: 1;
-		max-width: 110px;
+		flex: none;
+		width: 76px;
 	}
-	/* The × (or the importance column, when shown) sits at the right edge, under its header. */
-	.target[data-row='targets'] > button.icon,
+	/* With priorities shown, that column sits at the right edge, under its header. */
 	.target[data-row='targets'] > input.small-num {
 		margin-left: auto;
-	}
-	.target[data-row='targets'] > input.small-num + button.icon {
-		margin-left: 0;
 	}
 	.exo-rows {
 		display: grid;
