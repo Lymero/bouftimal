@@ -44,7 +44,7 @@ const t: Messages = {
 	fmShort: 'FM',
 	fmNone: 'Neutral (sin FM)',
 	fmHelp:
-		'Forjamagia elemental del arma (poción de nivel 80: Incendio, Tsunami, Seísmo, Huracán): sus daños neutrales pasan al elemento elegido, sin pérdida. Los robos de vida no cambian.',
+		'Forjamagia elemental del arma (poción de nivel 80: Incendio, Tsunami, Seísmo, Huracán): sus daños y robos de vida neutrales pasan al elemento elegido, sin pérdida.',
 	weight: 'Peso',
 	companion: 'Compañero',
 	dracorune: 'Dracorruna',
@@ -122,7 +122,6 @@ const t: Messages = {
 	randomElement: 'elemento aleatorio',
 	moreOutcomes: (n) => `+ ${n} resultados más`,
 	steal: '(robo)',
-	fmNoSteal: 'Sin FM: el elemento de un robo de vida no cambia, aunque sea neutral.',
 	poisonTurns: (n) => `(veneno, ${n} turno${n > 1 ? 's' : ''})`,
 	advanced: 'Avanzado',
 	itemsCard: 'Objetos',

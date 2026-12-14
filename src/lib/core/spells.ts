@@ -45,17 +45,17 @@ export function spellAtLevel(s: SpellData, level: number): Spell | undefined {
 /** Combo id of a weapon's hit: minus the item id (spell ids are positive). */
 export const weaponHitId = (itemId: number) => -itemId;
 
-/** The hit has neutral damage (not life steal) that elemental forgemagie can change. */
+/** The hit has neutral damage or life steal that elemental forgemagie can change. */
 export const canFm = (item: Item) => !!item.hit?.lines.some(isFmLine);
-const isFmLine = (l: SpellDamageLine) => l.kind === 'damage' && l.element === 'neutral' && !l.pick;
+const isFmLine = (l: SpellDamageLine) => (l.kind === 'damage' || l.kind === 'steal') && l.element === 'neutral' && !l.pick;
 
 /**
  * A weapon's hit as a spell for the combo: its lines, and on a critical hit each line plus the
  * weapon's crit bonus. Undefined for an item without a damaging hit.
  *
  * `fm`: elemental forgemagie (Potion d'Incendie, de Tsunami, de Séisme, d'Ouragan, level 80):
- * every neutral damage line becomes that element, at 100 % ("aucune diminution des dommages de
- * base"). Life steal lines keep their element.
+ * every neutral damage or life steal line becomes that element, at 100 % ("aucune diminution des
+ * dommages de base").
  */
 export function weaponHitSpell(item: Item, fm?: MainElement): SpellData | undefined {
 	const h = item.hit;

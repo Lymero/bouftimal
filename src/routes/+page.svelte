@@ -887,9 +887,7 @@
 									>
 										{r === 'melee' ? t.meleeShort : t.rangedShort}
 									</button>
-									{#if sd?.itemId && !fmable(sd) && g?.normal.some((l) => l.kind === 'steal' && l.element === 'neutral')}
-										<small class="tip-note">{t.fmNoSteal}</small>
-									{:else if fmable(sd)}
+									{#if fmable(sd)}
 										<select
 											class="fm-select"
 											class:on={!!entry?.fm}
@@ -1899,11 +1897,6 @@
 	}
 	.tip-actions .fm-select {
 		max-width: none;
-	}
-	.spell-tip .tip-note {
-		flex-basis: 100%;
-		margin-top: 0;
-		display: block;
 	}
 	.tip-actions .pick {
 		flex: 1;

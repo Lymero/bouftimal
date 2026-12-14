@@ -139,7 +139,7 @@ export const fr = {
 	fmShort: 'FM',
 	fmNone: 'Neutre (sans FM)',
 	fmHelp:
-		"Forgemagie élémentaire de l'arme (potion niveau 80 : Incendie, Tsunami, Séisme, Ouragan) : ses dommages neutres passent dans l'élément choisi, sans perte. Les vols de vie ne changent pas.",
+		"Forgemagie élémentaire de l'arme (potion niveau 80 : Incendie, Tsunami, Séisme, Ouragan) : ses dommages et vols de vie neutres passent dans l'élément choisi, sans perte.",
 	weight: 'Poids',
 	companion: 'Compagnon',
 	dracorune: 'Dracorune',
@@ -208,7 +208,6 @@ export const fr = {
 	randomElement: 'élément aléatoire',
 	moreOutcomes: (n: number) => `+ ${n} autres issues`,
 	steal: '(vol)',
-	fmNoSteal: "Pas de FM : l'élément d'un vol de vie ne change pas, même neutre.",
 	poisonTurns: (n: number) => `(poison, ${n} tour${n > 1 ? 's' : ''})`,
 	advanced: 'Avancé',
 	itemsCard: 'Objets',

@@ -44,7 +44,7 @@ const t: Messages = {
 	fmShort: 'FM',
 	fmNone: 'Neutral (no FM)',
 	fmHelp:
-		"The weapon's elemental forgemagie (level 80 potion: Incendie, Tsunami, Séisme, Ouragan): its neutral damage turns into the chosen element, with no loss. Life steals don't change.",
+		"The weapon's elemental forgemagie (level 80 potion: Incendie, Tsunami, Séisme, Ouragan): its neutral damage and life steals turn into the chosen element, with no loss.",
 	weight: 'Weight',
 	companion: 'Sidekick',
 	dracorune: 'Dracorune',
@@ -120,7 +120,6 @@ const t: Messages = {
 	randomElement: 'random element',
 	moreOutcomes: (n) => `+ ${n} more outcomes`,
 	steal: '(steal)',
-	fmNoSteal: "No FM: a life steal's element can't be changed, even neutral.",
 	poisonTurns: (n) => `(poison, ${n} turn${n > 1 ? 's' : ''})`,
 	advanced: 'Advanced',
 	itemsCard: 'Items',

@@ -14,7 +14,7 @@ const bow: Item = {
 	lines: [{ stat: 'agility', min: 20, max: 20 }],
 	hit: { apCost: 4, critChance: 25, critBonus: 5, minRange: 2, range: 6, lines: [{ element: 'air', min: 10, max: 10, kind: 'damage' }] }
 };
-// neutral hit with a neutral life steal: forgemagie changes the hit, not the steal
+// neutral hit with a neutral life steal: forgemagie changes both
 const sword: Item = {
 	...bow,
 	id: 501,
@@ -51,17 +51,19 @@ describe('weapon hits', () => {
 		expect(combo[0]).toMatchObject({ casts: 2, spell: { itemId: 500 } });
 	});
 
-	it('elemental forgemagie turns neutral damage lines into the element, at 100 %', () => {
+	it('elemental forgemagie turns neutral damage and steal lines into the element, at 100 %', () => {
 		const s = spellAtLevel(weaponHitSpell(sword, 'fire')!, 200)!;
 		expect(s.fm).toBe('fire');
 		expect(s.normal).toEqual([
 			{ element: 'fire', min: 20, max: 30, kind: 'damage' },
-			{ element: 'neutral', min: 5, max: 5, kind: 'steal' }
+			{ element: 'fire', min: 5, max: 5, kind: 'steal' }
 		]);
 		expect(s.critical[0]).toEqual({ element: 'fire', min: 25, max: 35, kind: 'damage' });
 		// Intelligence and fire damage now count for the hit
 		const stats = { intelligence: 100, fireDamage: 10 };
-		expect(spellDamage(s, stats, { range: 'melee', fixedCrit: 0 }).normal.min).toBe(Math.floor((20 * 200) / 100 + 10) + 5);
+		expect(spellDamage(s, stats, { range: 'melee', fixedCrit: 0 }).normal.min).toBe(
+			Math.floor((20 * 200) / 100 + 10) + Math.floor((5 * 200) / 100 + 10)
+		);
 		// a hit with no neutral damage has nothing to change
 		expect(weaponHitSpell(bow, 'fire')!.fm).toBeUndefined();
 	});
