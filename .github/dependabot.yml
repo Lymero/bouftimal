@@ -1,0 +1,19 @@
+# Weekly update pull requests for npm packages and GitHub Actions, grouped so one PR per
+# ecosystem and week. CI runs the type check, tests and build on each.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      npm:
+        patterns: ['*']
+    open-pull-requests-limit: 3
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ['*']
