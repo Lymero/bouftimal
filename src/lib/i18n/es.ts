@@ -166,7 +166,7 @@ const t: Messages = {
 	exoTag: 'Exo a hacer',
 	allowTrans: 'Runas de trascendencia',
 	allowTransHelp:
-		'El solver puede añadir una runa de trascendencia (Ta, Pata, Rata: +2 % Crítico, +8 Daños críticos, +1 % Daños de hechizos…) a los objetos: una por objeto, nunca en un objeto con un exo o un over, y bajo el umbral de la característica (la línea del objeto no puede superar el máximo de la runa: 2 % Crítico para Pata Cri, 6 % para Ta Cri, 301 Vitalidad para Ta Vi…). La búsqueda es más lenta.',
+		'El solver puede añadir una runa de trascendencia (Ta, Pata, Rata: +2 % Crítico, +8 Daños críticos, +1 % Daños de hechizos…) a los objetos: una por objeto, nunca en un objeto con un exo o un over, y bajo el umbral de la característica (la línea del objeto no puede superar el máximo de la runa: 2 % Crítico para Pata Cri, 6 % para Ta Cri, 301 Vitalidad para Ta Vi…).',
 	transTag: 'Trans a hacer',
 	searchItem: 'Buscar un objeto…',
 	itemsHint: 'Busca un objeto para imponerlo o excluirlo.',

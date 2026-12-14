@@ -32,6 +32,7 @@ import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
+import { assignTrans, bestTransRunes, withTrans, withoutTrans } from './trans';
 import { ZERO_TAYLOR, buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
 import { prepare, wantsDamage, type CritLevel, type Prepared } from './prepare';
 import { DEFAULT_TIME_LIMIT, type SolveQuery } from './query';
@@ -133,8 +134,14 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked {
 	}
 	const exos = model.exoVars.map((e) => e.offer);
 	const exoCounts = model.exoVars.map((e) => Math.round(r.values.get(e.name) ?? 0));
-	return { variants: exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants, allocation, counts };
+	const withExos = exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants;
+	const kinds = model.transVars.map((t) => t.rune);
+	const transCounts = model.transVars.map((t) => Math.round(r.values.get(t.name) ?? 0));
+	return { variants: transCounts.some((n) => n > 0) ? assignTrans(withExos, kinds, transCounts) : withExos, allocation, counts };
 }
+
+/** A build's item as a candidate of the model: its key without the exo or trans the solver added. */
+const candidateKey = (v: ItemVariant) => v.key.split('+')[0];
 
 /** Above this many candidates, modelling every set bonus at once makes HiGHS stall for minutes. */
 const EXACT_SETS_MAX_CANDIDATES = 2500;
@@ -171,7 +178,7 @@ function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltM
 	};
 	const counts = new Map<number, number>();
 	for (const v of build.variants) {
-		const i = byKey.get(v.key) ?? closest(v);
+		const i = byKey.get(candidateKey(v)) ?? closest(v);
 		if (i !== undefined) counts.set(i, (counts.get(i) ?? 0) + 1);
 	}
 	for (const { name, cand } of model.xVars) start.set(name, counts.get(cand) ?? 0);
@@ -179,6 +186,10 @@ function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltM
 	for (const { name, offer } of model.exoVars) {
 		const n = build.variants.filter((v) => v.exo && v.exo.stat === offer.stat && v.exo.value === offer.value).length;
 		start.set(name, Math.min(offer.count, n));
+	}
+	// trans runes the build has
+	for (const { name, rune } of model.transVars) {
+		start.set(name, build.variants.filter((v) => v.trans && v.trans.stat === rune.stat && v.trans.rank === rune.rank).length);
 	}
 	// floor(characteristic / 10) helpers
 	for (const { name, from, div } of model.derivedVars) start.set(name, Math.floor((build.evaluation.total[from] ?? 0) / div));
@@ -372,7 +383,7 @@ export async function solveQuery(
 	const hasMultipliers =
 		!!combo && (prep.directions.has('spellDmgPct') || prep.directions.has('rangedDmgPct') || prep.directions.has('meleeDmgPct'));
 
-	// Phase 1: a fast model (no set bonuses, no Dracorunes or trans runes) gives a first valid build and tells
+	// Phase 1: a fast model (no set bonuses, no Dracorunes, no trans runes) gives a first valid build and tells
 	// whether the targets look reachable. If it fails, minimize the weighted shortfall on the
 	// full model, warm-started from the closest fast build ("closest match").
 	const exactSets = prep.candidates.length <= EXACT_SETS_MAX_CANDIDATES;
@@ -380,19 +391,20 @@ export async function solveQuery(
 	let penaltyCap: number | undefined;
 	const first: CritLevel[] = [prep.levels[0]];
 	const fast = { noSets: true };
-	const prepFast =
-		query.allowDracorunes || query.allowTrans ? prepare(data, { ...query, allowDracorunes: false, allowTrans: false }) : prep;
+	const prepFast = query.allowDracorunes ? prepare(data, { ...query, allowDracorunes: false }) : prep;
+	/** The fast models leave trans runes out too (like exos, they make the first build slower). */
+	const queryFast: SolveQuery = { ...query, allowTrans: false };
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prepFast)));
 	onProgress({ key: 'first' });
 	let seed: Evaluated | undefined;
 	{
-		const m = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
+		const m = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
 		let r: LpRun | undefined;
 		if (m.exoVars.length) {
 			// Exos make the first solution much slower to find: get one without them, then let the
 			// model with exos start from it (it is valid there too, with no exo used).
-			const m0 = buildModel(prepFast, { ...query, exos: [] }, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
+			const m0 = buildModel(prepFast, { ...queryFast, exos: [] }, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
 			const r0 = await run(m0, undefined, budget / 3, listenFast(m0));
 			if (r0.status === 'none') r = r0; // out of time: go straight to the closest match
 			if (ok(r0)) {
@@ -407,7 +419,7 @@ export async function solveQuery(
 		if (!r || r.status === 'infeasible') {
 			// The shortfall model often finds a build that meets the targets in a second where the
 			// hard model finds none in minutes (e.g. "30 % rés. partout"): it starts the hard one.
-			const mf = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
+			const mf = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
 			const rf = await run(mf, undefined, budget / 6, listenFast(mf));
 			fastTried = true;
 			fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
@@ -426,7 +438,7 @@ export async function solveQuery(
 		} else {
 			onProgress({ key: 'closest' });
 			if (!fastTried) {
-				const mf = buildModel(prepFast, query, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
+				const mf = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
 				const rf = await run(mf, undefined, budget / 4, listenFast(mf));
 				fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
 			}
@@ -501,12 +513,6 @@ export async function solveQuery(
 		for (const x of prep.levels) if ((x.critMin ?? 0) <= crit) l = x;
 		return l;
 	};
-	/**
-	 * Candidates of the local search. With trans runes, it first settles without them (5× fewer
-	 * variants, so many more solves in the time), then the best trans are added to that build
-	 * and the search goes on with them.
-	 */
-	let lsPrep: Prepared = query.allowTrans ? prepare(data, { ...query, allowTrans: false }) : prep;
 	/** Single-level options for the full models (and the alternatives) around a build. */
 	const fullOpts = (b: Evaluated): ModelOptions => ({ levels: [levelOf(b)], taylor: taylorOf(b), mode, penaltyCap });
 	const take = (b: Evaluated, opts: ModelOptions) => {
@@ -533,8 +539,8 @@ export async function solveQuery(
 		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
 		const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
 		const sub: Prepared = {
-			...lsPrep,
-			candidates: lsPrep.candidates.filter((c) =>
+			...prep,
+			candidates: prep.candidates.filter((c) =>
 				free.has(c.variant.item.slot) ? !banned?.has(c.variant.item.id) : keep.has(c.variant.item.id)
 			)
 		};
@@ -641,30 +647,25 @@ export async function solveQuery(
 	 */
 	const ctx: SwapContext = { data, query, sets: prep.sets, combo: prep.combo };
 	const locked = new Set(query.lockedItems);
+	const byKey = new Map(prep.candidates.map((c, i) => [c.variant.key, i]));
+	const wantsTrans = (k: StatKey) => prep.directions.get(k) === 1;
 	const polish = () => {
 		if (!best) return false;
-		const byKey = new Map(lsPrep.candidates.map((c, i) => [c.variant.key, i]));
-		/** Candidates of each item (its Dracorune and trans variants). */
-		const sameItem = new Map<number, number[]>();
-		lsPrep.candidates.forEach((c, i) => {
-			const id = c.variant.item.id;
-			if (!sameItem.has(id)) sameItem.set(id, []);
-			sameItem.get(id)!.push(i);
-		});
 		let improved = false;
 		const polishEnd = Date.now() + 3000; // cheap (a few ms per round), but bounded
 		for (let round = 0; round < 30 && Date.now() < polishEnd && !aborted(); round++) {
 			const cur = (best as Best).build;
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;
-			// trans runes: the same item with another trans (or none), scored exactly
+			// trans runes: each worn item with another trans (or none), scored exactly
 			for (const v of query.allowTrans ? cur.variants : []) {
 				if (v.exo) continue;
-				for (const i of sameItem.get(v.item.id) ?? []) {
-					const w = lsPrep.candidates[i].variant;
-					if (w.key === v.key || (!w.trans && !v.trans)) continue;
+				const bare = withoutTrans(v);
+				const options = [bare, ...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r))];
+				for (const w of options) {
+					if (w.key === v.key) continue;
 					const variants = cur.variants.map((x) => (x === v ? w : x));
-					const b = evaluate({ variants, allocation: cur.allocation, counts: new Map() });
+					const b = evaluate({ variants, allocation: cur.allocation, counts: cur.counts });
 					if (!b.evaluation.unmetConditions.length && better(b, pick ?? cur)) pick = b;
 				}
 			}
@@ -674,7 +675,7 @@ export async function solveQuery(
 					if (sw.breaks || sw.evaluation.unmetConditions.length) continue;
 					const counts = new Map<number, number>();
 					for (const x of sw.variants) {
-						const i = byKey.get(x.key);
+						const i = byKey.get(candidateKey(x));
 						if (i !== undefined) counts.set(i, (counts.get(i) ?? 0) + 1);
 					}
 					const b: Evaluated = { variants: sw.variants, allocation: cur.allocation, counts, evaluation: sw.evaluation, score: sw.score };
@@ -737,7 +738,7 @@ export async function solveQuery(
 				add(rangeStat(g), (dw * E0) / 100);
 			}
 		}
-		const score = (c: (typeof lsPrep.candidates)[number], v: Partial<Record<StatKey, number>>) => {
+		const score = (c: (typeof prep.candidates)[number], v: Partial<Record<StatKey, number>>) => {
 			let x = 0;
 			for (const [k, w] of Object.entries(v)) x += (w ?? 0) * (c.variant.stats[k as StatKey] ?? 0);
 			return x;
@@ -745,29 +746,29 @@ export async function solveQuery(
 		const pick = new Set<number>();
 		const worn = new Set(cur.variants.map((v) => v.key));
 		const bySlot = new Map<SlotKind, number[]>();
-		lsPrep.candidates.forEach((c, i) => {
+		prep.candidates.forEach((c, i) => {
 			if (worn.has(c.variant.key) || locked.has(c.variant.item.id)) pick.add(i);
 			const sl = c.variant.item.slot;
 			if (!bySlot.has(sl)) bySlot.set(sl, []);
 			bySlot.get(sl)!.push(i);
 		});
 		const top = (list: number[], v: Partial<Record<StatKey, number>>, n: number) =>
-			[...list].sort((a, b) => score(lsPrep.candidates[b], v) - score(lsPrep.candidates[a], v)).slice(0, n);
+			[...list].sort((a, b) => score(prep.candidates[b], v) - score(prep.candidates[a], v)).slice(0, n);
 		for (const [sl, list] of bySlot) {
 			const k = sl === 'dofus' ? 16 : sl === 'ring' ? 12 : 8;
 			for (const i of top(list, value, k)) pick.add(i);
 			for (const t of prep.targets)
-				if (t.op === '>=') for (const i of top(list, { [t.stat]: 1 }, 2)) if (score(lsPrep.candidates[i], { [t.stat]: 1 }) > 0) pick.add(i);
+				if (t.op === '>=') for (const i of top(list, { [t.stat]: 1 }, 2)) if (score(prep.candidates[i], { [t.stat]: 1 }) > 0) pick.add(i);
 		}
 		const setIds = new Set<number>();
 		for (const i of pick) {
-			const sid = lsPrep.candidates[i].variant.item.setId;
+			const sid = prep.candidates[i].variant.item.setId;
 			if (sid !== undefined) setIds.add(sid);
 		}
-		lsPrep.candidates.forEach((c, i) => {
+		prep.candidates.forEach((c, i) => {
 			if (c.variant.item.setId !== undefined && setIds.has(c.variant.item.setId)) pick.add(i);
 		});
-		const sub: Prepared = { ...lsPrep, candidates: lsPrep.candidates.filter((_, i) => pick.has(i)) };
+		const sub: Prepared = { ...prep, candidates: prep.candidates.filter((_, i) => pick.has(i)) };
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode, penaltyCap, critTangent: tangent };
 		const m = buildModel(sub, query, o);
 		const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
@@ -830,12 +831,9 @@ export async function solveQuery(
 	};
 
 	if (seed) take(seed, fullOpts(seed));
+	// The first build has no trans (the fast model leaves them out): the best ones at once.
+	if (query.allowTrans) polish();
 	await settle([2]);
-	if (lsPrep !== prep) {
-		// trans runes from here on: the best ones on the build so far, then the search goes on
-		lsPrep = prep;
-		polish();
-	}
 	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
 	await settle();
 	await kernelRounds([2, 3]);
@@ -903,7 +901,7 @@ export async function solveQuery(
 	}
 	const cuts: Array<Array<[string, number]>> = [];
 	/** The build's variants as columns of the full model (builds from small models count by key). */
-	const baseKey = (v: ItemVariant) => v.key.split('+exo')[0];
+	const baseKey = candidateKey;
 	const cutOf = (p: Picked, m: BuiltModel) => {
 		const n = new Map<string, number>();
 		for (const v of p.variants) n.set(baseKey(v), (n.get(baseKey(v)) ?? 0) + 1);

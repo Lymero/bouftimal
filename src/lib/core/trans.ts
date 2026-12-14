@@ -6,7 +6,7 @@
  * Rules (Dofus forgemagie; runes, bonuses and caps from the Dofus wiki's "Transcendence Rune" table):
  * - One trans per item, and never on an item that has an exo or an over: an item gets either one
  *   exo/over from the "Exos et overs" list or one trans, not both.
- * - Not on Dofus, trophies, prysmaradites, pets, mounts or shields (like exos, see `canExo`).
+ * - Not on Dofus, trophies, prysmaradites, pets or mounts. Shields can take one.
  * - Cap: each rune has a highest value the item's line of that stat may have before the rune
  *   ("max pre-transcended stat"): Ta Vi up to 301 Vitalité, Pata Vi up to 204, Rata Vi up to 105;
  *   Pata Cri up to 2 % Critique, Ta Cri up to 6 %. A stat the item does not have always fits.
@@ -15,9 +15,8 @@
  *   merge, so their trans runes are only placed on items without a Dracorune (whose result
  *   would depend on the order); other trans runes go on draconized items too.
  */
-import { canExo } from './exo';
 import { ELEMENT_DAMAGE, ELEMENT_RES_FIXED, ELEMENT_RES_PCT, ELEMENT_STAT, ELEMENTS, type StatKey } from './stats';
-import type { ItemVariant } from './types';
+import type { Item, ItemVariant } from './types';
 
 export type TransRank = 'ta' | 'pata' | 'rata';
 
@@ -167,9 +166,22 @@ export function transFits(stats: ItemVariant['stats'], rune: TransRune): boolean
 	return (stats[rune.stat] ?? 0) <= rune.cap;
 }
 
+/**
+ * Items a trans can go on: everything forgemageable, shields included (unlike exos), but not
+ * Dofus, trophies, prysmaradites, pets or mounts.
+ */
+export function canTransItem(item: Item): boolean {
+	return item.slot !== 'dofus' && item.slot !== 'pet' && !item.prysmaradite;
+}
+
 /** Whether a variant can still take a trans (forgemageable, no exo or trans yet). */
 export function canTrans(v: ItemVariant): boolean {
-	return canExo(v.item) && !v.exo && !v.trans;
+	return canTransItem(v.item) && !v.exo && !v.trans;
+}
+
+/** Whether this rune can go on this variant (cap, no exo/trans, no elemental trans on a Dracorune). */
+export function transEligible(v: ItemVariant, r: TransRune): boolean {
+	return canTrans(v) && !(v.rune && DRACORUNE_STATS.has(r.stat)) && transFits(v.stats, r);
 }
 
 /** The best trans of each stat that fits on this variant (higher ranks first). */
@@ -177,7 +189,7 @@ export function bestTransRunes(v: ItemVariant, wanted: (k: StatKey) => boolean =
 	if (!canTrans(v)) return [];
 	const best = new Map<StatKey, TransRune>();
 	for (const r of TRANS_RUNES) {
-		if (!wanted(r.stat) || (v.rune && DRACORUNE_STATS.has(r.stat)) || !transFits(v.stats, r)) continue;
+		if (!wanted(r.stat) || !transEligible(v, r)) continue;
 		const cur = best.get(r.stat);
 		if (!cur || r.value > cur.value) best.set(r.stat, r);
 	}
@@ -196,4 +208,46 @@ export function withTrans(v: ItemVariant, rune: TransRune): ItemVariant {
 /** One variant per stat that matters: the variant with the best trans of that stat that fits. */
 export function transVariants(v: ItemVariant, wanted: (k: StatKey) => boolean): ItemVariant[] {
 	return bestTransRunes(v, wanted).map((r) => withTrans(v, r));
+}
+
+/** The same item without its trans. */
+export function withoutTrans(v: ItemVariant): ItemVariant {
+	if (!v.trans) return v;
+	const { trans, ...rest } = v;
+	const stats = { ...v.stats };
+	const left = (stats[trans.stat] ?? 0) - trans.value;
+	if (left) stats[trans.stat] = left;
+	else delete stats[trans.stat];
+	return { ...rest, key: v.key.replace(`+trans:${trans.stat}:${trans.rank}`, ''), stats };
+}
+
+/**
+ * Places counts[j] runes of kind j on the worn items (one per item, eligible items only, after
+ * the exos), by bipartite matching. The model only bounds the counts (per kind, per stat and in
+ * all), so a placement may not exist; runes that can't be placed are left out, and the build is
+ * re-scored exactly anyway.
+ */
+export function assignTrans(variants: ItemVariant[], kinds: readonly TransRune[], counts: number[]): ItemVariant[] {
+	const units: number[] = [];
+	kinds.forEach((_, j) => {
+		for (let k = 0; k < (counts[j] ?? 0); k++) units.push(j);
+	});
+	// most valuable first is unknown here; larger bonuses (higher ranks, tighter caps) first
+	units.sort((a, b) => kinds[a].cap - kinds[b].cap);
+	const owner: Array<number | undefined> = variants.map(() => undefined);
+	const tryUnit = (u: number, seen: Set<number>): boolean => {
+		const r = kinds[units[u]];
+		for (let i = 0; i < variants.length; i++) {
+			if (seen.has(i) || !transEligible(variants[i], r)) continue;
+			seen.add(i);
+			const prev = owner[i];
+			if (prev === undefined || tryUnit(prev, seen)) {
+				owner[i] = u;
+				return true;
+			}
+		}
+		return false;
+	};
+	units.forEach((_, u) => tryUnit(u, new Set()));
+	return variants.map((v, i) => (owner[i] === undefined ? v : withTrans(v, kinds[units[owner[i]!]])));
 }

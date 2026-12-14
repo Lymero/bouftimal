@@ -252,7 +252,7 @@ export const fr = {
 	exoTag: 'Exo à faire',
 	allowTrans: 'Runes de transcendance',
 	allowTransHelp:
-		'Le solveur peut ajouter une rune de transcendance (Ta, Pata, Rata : +2 % Critique, +8 Dommages Critiques, +1 % Dommages aux sorts…) aux objets : une par objet, jamais sur un objet qui a un exo ou un over, et sous le seuil de la caractéristique (la ligne de l’objet ne doit pas dépasser le maximum de la rune : 2 % Critique pour Pata Cri, 6 % pour Ta Cri, 301 Vitalité pour Ta Vi…). La recherche est plus lente.',
+		'Le solveur peut ajouter une rune de transcendance (Ta, Pata, Rata : +2 % Critique, +8 Dommages Critiques, +1 % Dommages aux sorts…) aux objets : une par objet, jamais sur un objet qui a un exo ou un over, et sous le seuil de la caractéristique (la ligne de l’objet ne doit pas dépasser le maximum de la rune : 2 % Critique pour Pata Cri, 6 % pour Ta Cri, 301 Vitalité pour Ta Vi…).',
 	transTag: 'Trans à faire',
 	searchItem: 'Chercher un objet…',
 	itemsHint: 'Cherchez un objet pour l’imposer ou l’exclure.',

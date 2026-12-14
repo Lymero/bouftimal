@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assignExos } from './exo';
 import { item } from './test-fixtures';
-import { TRANS_RUNES, bestTransRunes, transFits, transVariants, withTrans, type TransRune } from './trans';
+import { TRANS_RUNES, assignTrans, bestTransRunes, transFits, transVariants, withTrans, withoutTrans, type TransRune } from './trans';
 import type { ItemVariant } from './types';
 import type { StatKey, StatVec } from './stats';
 
@@ -60,10 +60,10 @@ describe('runes de transcendance', () => {
 		expect(best({ strength: 20 }, 'strength')?.rank).toBe('rata');
 	});
 
-	it('only on forgemageable items without an exo or a trans', () => {
+	it('only on forgemageable items (shields too) without an exo or a trans', () => {
 		expect(bestTransRunes(variant({}, 'dofus'))).toEqual([]);
 		expect(bestTransRunes(variant({}, 'pet'))).toEqual([]);
-		expect(bestTransRunes(variant({}, 'shield'))).toEqual([]);
+		expect(bestTransRunes(variant({}, 'shield')).length).toBeGreaterThan(0); // shields can take one
 		expect(bestTransRunes(variant({ ap: 1 }, 'hat', { exo: { stat: 'ap', value: 1 } }))).toEqual([]);
 		expect(bestTransRunes(withTrans(variant({}), rune('crit', 'ta')))).toEqual([]);
 	});
@@ -83,6 +83,25 @@ describe('runes de transcendance', () => {
 		expect(v.stats).toEqual({ crit: 4, vitality: 200 });
 		expect(v.key).toBe('1+trans:crit:pata');
 		expect(v.trans).toEqual(rune('crit', 'pata'));
+	});
+
+	it('takes the trans off again', () => {
+		const v = variant({ crit: 2, vitality: 200 }, 'hat', { key: '1:ocre:fire:earth' });
+		expect(withoutTrans(withTrans(v, rune('crit', 'pata')))).toEqual(v);
+		expect(withoutTrans(withTrans(v, rune('critDamage', 'pata'))).stats).toEqual(v.stats);
+	});
+
+	it('places trans by matching, one per item, after the exos, within the caps', () => {
+		const hat = variant({ crit: 5 }); // Ta Cri only
+		const cape = { ...variant({}), key: '2', item: item(2, 'cape', []) }; // Pata or Ta Cri
+		const boots = { ...variant({}), key: '3', item: item(3, 'boots', []), exo: { stat: 'ap' as StatKey, value: 1 } };
+		const out = assignTrans([hat, cape, boots], [rune('crit', 'ta'), rune('crit', 'pata')], [1, 1]);
+		expect(out[0].trans).toEqual(rune('crit', 'ta'));
+		expect(out[1].trans).toEqual(rune('crit', 'pata'));
+		expect(out[2].trans).toBeUndefined();
+		// more runes than items that can take them: the rest is left out
+		const two = assignTrans([hat, cape], [rune('crit', 'pata')], [2]);
+		expect(two.filter((v) => v.trans).length).toBe(1);
 	});
 
 	it('exos skip items with a trans', () => {

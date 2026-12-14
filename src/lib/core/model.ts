@@ -15,6 +15,7 @@
  */
 import { COST_TIERS, DERIVED_STATS, nakedStats, statPoints, valueForPoints } from './character';
 import { exoEligible, normalizeExos, type ExoOffer } from './exo';
+import { TRANS_RUNES, canTrans, transEligible, type TransRune } from './trans';
 import { RANGES, comboAt, comboLinear, rangeStat, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
@@ -74,11 +75,22 @@ export interface BuiltModel {
 	objectiveConstant: number;
 	/** Exo kinds in the model, with the integer variable counting how many are used. */
 	exoVars: Array<{ name: string; offer: ExoOffer }>;
+	/** Trans rune kinds in the model, with the integer variable counting how many are used. */
+	transVars: Array<{ name: string; rune: TransRune }>;
 	/** floor(characteristic / div) integer variables (Tacle from Agilité, …). */
 	derivedVars: Array<{ name: string; from: Characteristic; div: number }>;
 }
 
 const statVar = (k: StatKey) => `s_${k}`;
+
+/** Most items worn at once (every slot filled): a bound on how many trans runes a build has. */
+const MAX_WORN = Object.values(SLOT_CAPACITY).reduce((a, b) => a + b, 0);
+
+/** Trans runes the model may use: those of stats where more is better. */
+export function transKinds(prep: Prepared, query: SolveQuery): TransRune[] {
+	if (!query.allowTrans) return [];
+	return TRANS_RUNES.filter((r) => prep.directions.get(r.stat) === 1);
+}
 
 export function modelStats(prep: Prepared): StatKey[] {
 	return [...prep.directions.keys()];
@@ -129,6 +141,7 @@ function statBounds(prep: Prepared, query: SolveQuery, stats: StatKey[]) {
 			if (e.value > 0) hi += e.value * e.count;
 			else lo += e.value * e.count;
 		}
+		if (query.allowTrans) hi += Math.max(0, ...TRANS_RUNES.filter((r) => r.stat === k).map((r) => r.value)) * MAX_WORN;
 		ub[k] = hi;
 		lb[k] = lo;
 	}
@@ -194,6 +207,41 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			if (!c.variant.trans && kinds.some((k) => exoEligible(c.variant.item, k.offer.stat))) terms.push([-1, `x${i}`]);
 		});
 		lp.addConstraint(terms, '<=', 0, 'exo');
+	}
+
+	// --- runes de transcendance: t_k = how many runes of kind k (stat, rank) are used, at most
+	// one per item and never on an item with an exo. Only bounded per kind, per stat and in all
+	// (exos included), not for every subset of kinds like exos: a placement is then found by
+	// matching, and a rune that can't be placed is left out (builds are re-scored exactly).
+	const transVars: BuiltModel['transVars'] = [];
+	for (const rune of transKinds(prep, query)) {
+		if (!statSet.has(rune.stat)) continue;
+		const name = `t${transVars.length}`;
+		lp.addVar(name, 'integer', 0, MAX_WORN);
+		statTerms.get(rune.stat)!.push([-rune.value, name]);
+		transVars.push({ name, rune });
+	}
+	const eligibleTerms = (ok: (c: (typeof prep.candidates)[number]) => boolean): Term[] => {
+		const terms: Term[] = [];
+		prep.candidates.forEach((c, i) => {
+			if (ok(c)) terms.push([-1, `x${i}`]);
+		});
+		return terms;
+	};
+	for (const t of transVars) {
+		lp.addConstraint([[1, t.name], ...eligibleTerms((c) => transEligible(c.variant, t.rune))], '<=', 0, 'tr');
+	}
+	for (const stat of new Set(transVars.map((t) => t.rune.stat))) {
+		const same = transVars.filter((t) => t.rune.stat === stat);
+		if (same.length < 2) continue;
+		const terms: Term[] = same.map((t) => [1, t.name] as Term);
+		terms.push(...eligibleTerms((c) => same.some((t) => transEligible(c.variant, t.rune))));
+		lp.addConstraint(terms, '<=', 0, 'tr');
+	}
+	if (transVars.length) {
+		const terms: Term[] = [...transVars, ...exoVars].map((t) => [1, t.name] as Term);
+		terms.push(...eligibleTerms((c) => canTrans(c.variant)));
+		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
 
 	// --- characteristic points
@@ -620,6 +668,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		derivedVars,
 		damageExpr,
 		objectiveConstant: lp.objectiveConstant,
-		exoVars
+		exoVars,
+		transVars
 	};
 }

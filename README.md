@@ -218,7 +218,8 @@ their bonuses and their caps are the Dofus wiki's "Transcendence Rune" table (`T
 `trans.ts`). Forgemagie rules:
 
 - One trans per item, and never on an item that has an exo or an over (an item gets one or the
-  other). Not on Dofus, trophies, prysmaradites, pets, mounts or shields, like exos.
+  other). Not on Dofus, trophies, prysmaradites, pets or mounts; shields can take one (unlike
+  exos).
 - Cap: each rune has a highest value the item's line of that stat may have before the rune
   (the Dofus wiki's "max pre-transcended stat"): Ta Vi up to 301 Vitalité, Pata Vi 204, Rata Vi
   105; Ta Cri up to 6 % Critique, Pata Cri 2 %; Ta Do Per So up to 3 % Dommages aux sorts. A stat
@@ -227,13 +228,19 @@ their bonuses and their caps are the Dofus wiki's "Transcendence Rune" table (`T
   lines, elemental trans runes (characteristics, damages, resistances, Puissance) are only put
   on items without a Dracorune; the others go on draconized items too.
 
-In the model, a trans is an item variant (like a Dracorune): for each stat that helps, the
-best-ranked rune that fits the item. Dominance pruning removes most of them; when exos are
-listed, a trans variant never prunes one without a trans (that one could still take an exo).
-Variants are about 4× more, so each solve is slower: the local search first settles without
-trans (pairs of slot kinds), then the best trans are put on that build by exact swaps (each worn
-item's trans changed, added or taken off) and the search goes on with them. At 60 s (4 cores):
-Huppermage 1 442 → 1 531, Eniripsa 3 341 → 3 514, Huppermage crit 5 630 → 5 953.
+In the model, trans runes are counted like exos, not as item copies: one integer per rune kind
+(stat and rank, for the stats where more is better) counts how many are used. Each kind is at most
+the worn items it fits on, the kinds of one stat at most the items one of them fits on, and all
+trans and exos together at most the worn items that can take one. That is not every subset of kinds
+(Hall's condition, as for exos), so afterwards the runes are placed by bipartite matching, after
+the exos, and one that can't be placed is left out; builds are re-scored exactly anyway. The first
+build is found without trans (like exos, they slow it down), then the best trans are put on it by
+exact swaps (each worn item's trans changed, added or taken off, also in the final polish).
+
+Trans runes as item copies (one per stat that helps) were tried first: 4 to 5× the candidates,
+since set items are never pruned, and about 3× fewer solves in the same time. At 60 s (4 cores),
+counted kinds against item copies: Huppermage 1 615 against 1 531 (1 442 without trans),
+Eniripsa 3 546 against 3 514 (3 341), Huppermage crit 6 071 against 5 953 (5 630).
 
 ### Time budget
 
