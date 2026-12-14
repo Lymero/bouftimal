@@ -135,32 +135,41 @@ improves any more. The search runs in steps:
    build in a second where the hard model alone searched for minutes;
 2. a local search that re-optimizes two slot kinds at a time, then three, with everything else
    fixed to the best build's items: small models that HiGHS solves exactly, set bonuses and
-   Dracorunes included, once per crit level next to the best build's. Up to 4 of them are solved
-   at once, in parallel workers (one CPU core is left for the page). When the best build still
-   misses a target, this first reduces the shortfall, then maximizes under it;
+   Dracorunes included. Up to 4 of them are solved at once, in parallel workers (one CPU core is
+   left for the page). When the best build still misses a target, this first reduces the
+   shortfall, then maximizes under it. In "expected" crit mode, Critique is valued point by point
+   around the best build (its damage gain per point of Critique, up to where each spell always
+   crits), not by crit levels: with levels only (0, 15, 40, 65, 90 %), Critique between two
+   levels was worth nothing to the model and crit builds stalled;
 3. exact single swaps (the "À la place" list), and the local search again if one helps;
-4. the full model, warm-started from the best build, once per crit level, for half the time
-   spent so far (at least 5 s). In the benchmarks it never beat the local search, so it no longer
+4. a "kernel" model: every slot free, but only among the best items per slot for the objective
+   and for each target, the best build's items and the other items of their sets. It finds
+   moves the local search can't, such as swapping two whole sets at once (Gein for Strigide +
+   Cycloïde: 6 slots); then steps 2 and 3 again;
+5. the full model, warm-started from the best build, once per crit level, for half the time
+   spent so far (at least 5 s). In the benchmarks it never beat the steps above, so it no longer
    gets the whole budget; if it does improve, steps 2 and 3 run again;
-5. alternatives, if asked for.
+6. alternatives, if asked for.
 
 The best build found so far is always kept, and the page shows it when the budget runs out. HiGHS
 sometimes stays in one step far past its time limit, so each solve runs in its own worker that is
-stopped when its time is up. With large models (all Dracorunes, many targets) the result is good
-but not proven optimal: the page says so when the build was still improving at the end.
+stopped when its time is up. When the search runs out of time before it is done, the page says
+so and offers to search again with more time; when it ends sooner, hovering the search time says
+it finished early (more time would not change the result).
 
 `npx tsx scripts/bench.ts [seconds]` runs a benchmark query in Node the way the browser does
 (each solve in a worker thread that is stopped when it overruns) and prints when the best build
-improved. `QUERY=hupper|eni|tank`, `RUNES=0`, `PAR=4` (parallel solves) and `VERBOSE=1` (every
-solve) change it. Measured with it (4 cores, best build after the given time):
+improved. `QUERY=hupper|eni|crit|tank`, `RUNES=0`, `PAR=4` (parallel solves) and `VERBOSE=1` (every
+solve) change it. Measured with it (4 cores unless noted, best build after a 60 s search):
 
-| Query (level 200) | Before, 60 s | Now, 60 s | Now, found after |
+| Query (level 200) | Before (Dec. 13) | Now | Best found after |
 | --- | --- | --- | --- |
-| Huppermage, Onde Céleste + Surcharge Runique, 12 PA / 6 PM / 6 PO, Dracorunes | 1 296 (same at 180 s) | 1 482 | 15–22 s |
-| Same, without Dracorunes | 1 245 | 1 396 | 25 s |
-| Eniripsa fire combo, 12 PA / 6 PM / 5 PO, PA and PM exos, Dracorunes | 3 063 | 3 224 | 11–46 s |
-| Same, without Dracorunes | 2 763 | 3 087 (3 205 with 180 s) | 6 s |
-| Huppermage stats only, 12 PA / 6 PM / 30 % rés. partout | no valid build (closest match) | 8 225 | 41 s |
+| Huppermage, Onde Céleste + Surcharge Runique, 12 PA / 6 PM / 6 PO, Dracorunes | 1 296 (same at 180 s) | 1 482 (1 482 on 1 core) | 18 s |
+| Same, without Dracorunes | 1 245 | 1 396 | 9 s |
+| Huppermage crit, 6 spells (Volcan, Lances Telluriques, Onde Céleste, Tribut, Tison, Torrent Arcanique), 12 PA / 6 PM / 6 PO, PA/PM/PO/crit exos, 3 Dofus imposed | 5 399 (5 446 on 1–2 cores, after 2–4 min) | 5 630 (same on 1 and 2 cores) | 17 s |
+| Eniripsa fire combo, 12 PA / 6 PM / 5 PO, PA and PM exos, Dracorunes | 3 063 | 3 341 | 13 s |
+| Same, without Dracorunes | 2 763 | 3 147 | 17 s |
+| Huppermage stats only, 12 PA / 6 PM / 30 % rés. partout | no valid build (closest match) | 7 935–8 225 (runs out of time) | 40–50 s |
 
 ### Opening a build in DofusBook
 

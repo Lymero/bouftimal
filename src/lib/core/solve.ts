@@ -4,8 +4,10 @@
  *  1. A fast model WITHOUT set bonuses or Dracorunes gives a first build (hard targets; if they
  *     are impossible, the weighted shortfall is minimized first: "closest match").
  *  2. A local search re-optimizes 2, then 3 slot kinds at a time with everything else fixed:
- *     small exact models (set bonuses, Dracorunes, one crit level each), several in parallel.
- *     Exact single swaps then catch what the linearised objective missed.
+ *     small exact models (set bonuses, Dracorunes, Critique valued around the build), several
+ *     in parallel. Exact single swaps then catch what the linearised objective missed, and a
+ *     "kernel" model (all slots free, promising items only) finds multi-slot moves such as
+ *     switching sets.
  *  3. The full model (with set bonuses), warm-started from that build, gets a short slot per crit
  *     level; if it improves, step 2 runs again. The search ends once nothing improves.
  *  4. Every build is scored with the exact formula; the best wins. Alternatives come from
@@ -14,7 +16,7 @@
 import { CHARACTERISTICS, type Characteristic, type StatKey } from './stats';
 import { COST_TIERS } from './character';
 import { checkDnf } from './conditions';
-import { comboPreMultiplier } from './damage';
+import { canCrit, comboLinear, comboPreMultiplier, evalLinear, expectedDamageLinear } from './damage';
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
@@ -399,6 +401,22 @@ export async function solveQuery(
 			m2: (query.range === 'melee' ? tot.meleeDmgPct : tot.rangedDmgPct) ?? 0
 		};
 	};
+	/**
+	 * Critique valued around a build (local search, "expected" crit mode): each critting spell's
+	 * expected damage per point of Critique at the build, up to where it always crits.
+	 */
+	const critTangentOf = (b: Evaluated): ModelOptions['critTangent'] => {
+		if (!combo) return undefined;
+		const tot = b.evaluation.total;
+		const c0 = tot.crit ?? 0;
+		const spells = combo
+			.filter(({ spell }) => canCrit(spell))
+			.map(({ spell, casts }) => ({
+				cap: 100 - spell.critChance,
+				gain: (casts * (evalLinear(expectedDamageLinear(spell, 1), tot) - evalLinear(expectedDamageLinear(spell, 0), tot))) / 100
+			}));
+		return { c0, spells };
+	};
 	/** The crit level a build reaches (the highest "Critique >= level" it meets). */
 	const levelOf = (b: Evaluated): CritLevel => {
 		const crit = b.evaluation.total.crit ?? 0;
@@ -420,18 +438,18 @@ export async function solveQuery(
 	const parallel = Math.max(1, Math.floor(opts.parallel ?? 1));
 
 	/**
-	 * Re-optimizes a few slot kinds at a time, everything else kept to the best build's items
-	 * (with all their variants): small models that HiGHS solves exactly, set bonuses included,
-	 * around the best build's % multipliers, once per crit level next to the best build's (a
-	 * model that picks the level itself is many times slower). Pairs of slot kinds until none
+	 * Re-optimizes a few slot kinds at a time, everything else kept to the build's items (with
+	 * all their variants): small models that HiGHS solves exactly, set bonuses included, around
+	 * the build's % multipliers and (crit builds) its Critique. Pairs of slot kinds until none
 	 * improves, then triples (which include every pair) until none improves. (Quadruples were
 	 * tried: slower, and they found nothing more in the benchmarks.)
 	 *
-	 * Up to `parallel` models are solved at once. Each starts from the best build when it is
-	 * sent; one that finishes after the best changed is still taken if it is better.
+	 * Up to `parallel` models are solved at once. Each starts from the build when it is sent;
+	 * one that finishes after the build changed is still taken if it is better.
 	 */
 	const localSearch = async (lnsMode: ModelOptions['mode'] = mode) => {
 		if (!best) return false;
+		const current = () => (best as Best).build;
 		onProgress({ key: 'local' });
 		let improvedAny = false;
 		let rnd = 12345;
@@ -449,18 +467,20 @@ export async function solveQuery(
 			}
 			return out;
 		};
-		const meetsTargets = () => (best as Best).build.evaluation.targets.every((t) => t.met);
-		const offsets = prep.levels.length > 1 && lnsMode !== 'minPenalty' ? [0, 1, -1] : [0];
-		const solveOne = async (free: ReadonlySet<SlotKind>, offset: number) => {
-			const cur = (best as Best).build;
-			const level = prep.levels[prep.levels.indexOf(levelOf(cur)) + offset];
-			if (!level) return false;
+		const meetsTargets = () => current().evaluation.targets.every((t) => t.met);
+		// Critique valued point by point around the build ("expected" crit mode): one model per
+		// neighbourhood instead of one per crit level, and gains between two levels count.
+		const tangentCrit = prep.levels.length > 1 && lnsMode !== 'minPenalty';
+		const solveOne = async (free: ReadonlySet<SlotKind>) => {
+			const cur = current();
+			const tangent = tangentCrit ? critTangentOf(cur) : undefined;
+			const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
 			const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
 			const sub: Prepared = {
 				...prep,
 				candidates: prep.candidates.filter((c) => free.has(c.variant.item.slot) || keep.has(c.variant.item.id))
 			};
-			const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap };
+			const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap, critTangent: tangent };
 			const m = buildModel(sub, query, o);
 			const r = await run(m, startFor(cur, m, sub), Math.min(3, left()));
 			if (!ok(r)) return false;
@@ -469,13 +489,12 @@ export async function solveQuery(
 			return take(b, o);
 		};
 		for (const size of [2, 3]) {
-			const jobs = groups(size).flatMap((g) => offsets.map((o) => [new Set(g), o] as const));
+			const jobs = groups(size).map((g) => new Set(g));
 			let since = 0;
 			let k = 0;
 			const worker = async () => {
 				while (since < jobs.length && left() > 1 && !(lnsMode === 'minPenalty' && meetsTargets())) {
-					const [g, o] = jobs[k++ % jobs.length];
-					if (await solveOne(g, o)) {
+					if (await solveOne(jobs[k++ % jobs.length])) {
 						since = 0;
 						improvedAny = true;
 					} else since++;
@@ -550,6 +569,74 @@ export async function solveQuery(
 
 	if (seed) take(seed, fullOpts(seed));
 	await settle();
+
+	/**
+	 * Kernel search: every slot free at once, but only among the most promising candidates (the
+	 * best per slot for the objective around the best build, and for each target stat), the best
+	 * build's items, and the other items of the sets those use. Switching two sets at once (e.g.
+	 * Gein → Strigide + Cycloïde, 6 slots) is out of reach of the local search, and the full model
+	 * is too big to find it in time; this small one does.
+	 */
+	const kernelSearch = async () => {
+		if (!best) return false;
+		const cur = (best as Best).build;
+		const tangent = prep.levels.length > 1 ? critTangentOf(cur) : undefined;
+		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
+		// objective per point of each stat, around the best build
+		const dw = combo ? (query.damageWeight ?? 1) : 0;
+		const value: Partial<Record<StatKey, number>> = {};
+		const add = (k: StatKey, v: number) => (value[k] = (value[k] ?? 0) + v);
+		for (const [k, w] of Object.entries(query.weights)) add(k as StatKey, w ?? 0);
+		if (combo && dw) {
+			for (const [k, v] of Object.entries(comboLinear(combo, level).coef)) add(k as StatKey, dw * (v ?? 0));
+			if (tangent) add('crit', dw * tangent.spells.reduce((a, x) => a + (tangent.c0 < x.cap ? x.gain : 0), 0));
+			const E0 = comboPreMultiplier(combo, cur.evaluation.total);
+			add('spellDmgPct', (dw * E0) / 100);
+			add(query.range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct', (dw * E0) / 100);
+		}
+		const score = (c: (typeof prep.candidates)[number], v: Partial<Record<StatKey, number>>) => {
+			let x = 0;
+			for (const [k, w] of Object.entries(v)) x += (w ?? 0) * (c.variant.stats[k as StatKey] ?? 0);
+			return x;
+		};
+		const pick = new Set<number>();
+		const worn = new Set(cur.variants.map((v) => v.key));
+		const bySlot = new Map<SlotKind, number[]>();
+		prep.candidates.forEach((c, i) => {
+			if (worn.has(c.variant.key) || locked.has(c.variant.item.id)) pick.add(i);
+			const sl = c.variant.item.slot;
+			if (!bySlot.has(sl)) bySlot.set(sl, []);
+			bySlot.get(sl)!.push(i);
+		});
+		const top = (list: number[], v: Partial<Record<StatKey, number>>, n: number) =>
+			[...list].sort((a, b) => score(prep.candidates[b], v) - score(prep.candidates[a], v)).slice(0, n);
+		for (const [sl, list] of bySlot) {
+			const k = sl === 'dofus' ? 16 : sl === 'ring' ? 12 : 8;
+			for (const i of top(list, value, k)) pick.add(i);
+			for (const t of prep.targets)
+				if (t.op === '>=') for (const i of top(list, { [t.stat]: 1 }, 2)) if (score(prep.candidates[i], { [t.stat]: 1 }) > 0) pick.add(i);
+		}
+		const setIds = new Set<number>();
+		for (const i of pick) {
+			const sid = prep.candidates[i].variant.item.setId;
+			if (sid !== undefined) setIds.add(sid);
+		}
+		prep.candidates.forEach((c, i) => {
+			if (c.variant.item.setId !== undefined && setIds.has(c.variant.item.setId)) pick.add(i);
+		});
+		const sub: Prepared = { ...prep, candidates: prep.candidates.filter((_, i) => pick.has(i)) };
+		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode, penaltyCap, critTangent: tangent };
+		const m = buildModel(sub, query, o);
+		const r = await run(m, startFor(cur, m, sub), Math.min(left() / 2, Math.max(3, budget / 10)));
+		if (!ok(r)) return false;
+		const b = evaluate(extract(r, m, sub));
+		offer(b);
+		return take(b, o);
+	};
+	for (let i = 0; i < 5 && left() > 2; i++) {
+		if (!(await kernelSearch())) break;
+		await settle();
+	}
 
 	// Full models per crit level, warm-started from the best build. Exact when small enough
 	// (all set bonuses at once); otherwise first without set bonuses, then with the bonuses of

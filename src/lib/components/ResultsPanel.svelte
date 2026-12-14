@@ -20,6 +20,7 @@
 		stopped,
 		error,
 		onStop,
+		onMoreTime,
 		noRune,
 		onStopNoRune,
 		onExport,
@@ -39,6 +40,8 @@
 		stopped: boolean;
 		error: string;
 		onStop: () => void;
+		/** Search again with this many seconds (offered when the search ran out of time). */
+		onMoreTime?: (seconds: number) => void;
 		/** Same search without Dracorunes (running, or its best score). */
 		noRune?: { running: boolean; build?: SolvedBuild } | null;
 		onStopNoRune?: () => void;
@@ -92,8 +95,13 @@
 		});
 	});
 
-	/** Still improving near the end of the time budget: more time may find better. */
-	const lateGain = $derived(!!result && result.info.timeLimited && result.info.lastImprovementMs > result.info.ms * 0.7);
+	/**
+	 * The search ran out of time before it finished (it ends on its own once nothing improves):
+	 * more time may find better.
+	 */
+	const lateGain = $derived(!!result && result.info.timeLimited);
+	const MAX_TIME = 600;
+	const moreTime = $derived(Math.min(MAX_TIME, Math.max(120, Math.ceil((budgetS * 3) / 60) * 60)));
 
 	/**
 	 * Dracorunes: the best build without them (the second search, or Stuff 1 with its runes taken
@@ -140,7 +148,7 @@
 	<div class="top">
 		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
-			<small class="muted info"
+			<small class="muted info" title={result.info.timeLimited || stopped ? undefined : t.searchDone(result.info.ms)}
 				>{t.searchTime(result.info.ms)}
 				<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" /></small
 			>
@@ -184,7 +192,12 @@
 				{#if stopped}
 					<div class="status warn">{t.stoppedEarly}</div>
 				{:else if lateGain}
-					<div class="status warn">{t.timeLimited}</div>
+					<div class="status warn">
+						<span>{t.timeLimited}</span>
+						{#if onMoreTime && budgetS < MAX_TIME}
+							<button type="button" class="more-time" onclick={() => onMoreTime(moreTime)}>{t.moreTime(moreTime)}</button>
+						{/if}
+					</div>
 				{/if}
 			</div>
 		{/if}
@@ -362,6 +375,10 @@
 		margin-bottom: 12px;
 	}
 	/* Status: a plain line; only the small icon carries the meaning. */
+	.more-time {
+		margin-left: auto;
+		white-space: nowrap;
+	}
 	.status {
 		display: flex;
 		align-items: baseline;

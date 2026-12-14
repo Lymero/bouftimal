@@ -293,7 +293,9 @@ export const fr = {
 	searchTime: (ms: number) => `${(ms / 1000).toFixed(1)} s`,
 	searchDetails: (c: number, v: number, s: number) =>
 		`Recherche parmi ${c} variantes d’objets retenues sur ${v}, en ${s} calculs.`,
-	timeLimited: 'Le stuff s’améliorait encore à la fin : un temps max plus long peut trouver mieux.',
+	timeLimited: 'La recherche n’a pas fini dans le temps max : avec plus de temps, elle peut trouver mieux.',
+	moreTime: (s: number) => `Relancer avec ${s} s`,
+	searchDone: (ms: number) => `Recherche terminée en ${(ms / 1000).toFixed(1)} s, avant le temps max : elle n’avait plus rien à améliorer.`,
 	lock: 'Imposer',
 	exclude: 'Exclure',
 	runeFromTo: (rune: string, from: string, to: string) => `${rune} : ${from} → ${to}`,

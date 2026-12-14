@@ -774,6 +774,10 @@
 			{stopped}
 			error={solveError}
 			onStop={stop}
+			onMoreTime={(s) => {
+				query.timeLimit = s;
+				solve();
+			}}
 			{noRune}
 			onStopNoRune={cancelNoRune}
 			onExport={exportBuild}

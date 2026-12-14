@@ -46,6 +46,13 @@ export interface ModelOptions {
 	/** Forbid Dracorune variants (smaller model, used to get a fast warm start). */
 	noRunes?: boolean;
 	penaltyCap?: number;
+	/**
+	 * Values Critique around a build instead of by levels (local search): the single level's
+	 * crit chances are taken at the build's Critique `c0`, and each critting spell adds
+	 * `gain` × (min(Critique, cap) − min(c0, cap)), its expected damage per point of Critique at
+	 * the build (first order: (crit damage − normal damage) / 100), up to where it always crits.
+	 */
+	critTangent?: { c0: number; spells: Array<{ cap: number; gain: number }> };
 	/** Previous solutions to exclude: lists of [varName, value]. */
 	cuts?: Array<Array<[string, number]>>;
 }
@@ -463,6 +470,18 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 				const f = objectiveFor(levels[0]);
 				const cm = levels[0].critMin ?? 0;
 				if (cm > 0 && statSet.has('crit')) lp.addConstraint([[1, statVar('crit')]], '>=', cm, 'crit');
+				const tan = opts.critTangent;
+				if (tan && statSet.has('crit')) {
+					const scale = dw * A0 * B0;
+					tan.spells.forEach(({ cap, gain }, i) => {
+						if (gain <= 0) return;
+						// u <= Critique, u <= cap: maximizing makes u = min(Critique, cap)
+						const u = lp.addVar(`cu${i}`, 'continuous', -1000, cap);
+						lp.addConstraint([[1, u], [-1, statVar('crit')]], '<=', 0, 'cu');
+						lp.addObjective(scale * gain, u);
+						lp.addObjectiveConstant(-scale * gain * Math.min(tan.c0, cap));
+					});
+				}
 				lp.addObjectiveConstant(f.constant);
 				for (const [st, c] of Object.entries(f.coef))
 					if (c && statSet.has(st as StatKey)) lp.addObjective(c, statVar(st as StatKey));
