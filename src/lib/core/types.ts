@@ -44,6 +44,8 @@ export interface Item {
 	noDracorune?: boolean;
 	iconId?: number;
 	lines: StatLine[];
+	/** Weapons: their hit, which the combo can include (needs the weapon imposed). */
+	hit?: WeaponHit;
 	/**
 	 * Effects shown in game that are not stats the solver counts (legendary items' passives,
 	 * weapon hits, spells cast…), as display text.
@@ -86,6 +88,19 @@ export interface SpellDamageLine {
 	share?: number;
 }
 
+/**
+ * A weapon's hit: AP cost, crit chance (%) and the bonus a critical hit adds to each line, range,
+ * and its damage lines (life steals count as damage; other effects are left out).
+ */
+export interface WeaponHit {
+	apCost: number;
+	critChance: number;
+	critBonus: number;
+	minRange: number;
+	range: number;
+	lines: SpellDamageLine[];
+}
+
 /** A spell at one grade, ready for damage computations. */
 export interface Spell {
 	id: number;
@@ -100,6 +115,8 @@ export interface Spell {
 	weapon?: boolean;
 	/** DofusDB picture id (see #lib/icons.ts). */
 	iconId?: number;
+	/** A weapon hit: the weapon (its picture is an item picture). */
+	itemId?: number;
 }
 
 export interface Breed {

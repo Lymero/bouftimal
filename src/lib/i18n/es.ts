@@ -71,7 +71,8 @@ const t: Messages = {
 	constraints: 'Restricciones',
 	hintTargets: 'Valores a alcanzar. Prioridad: lo que más importa si no se puede alcanzar todo.',
 	hintExos: 'Exos/overs que puedes hacer. El solver elige en qué objeto ponerlos.',
-	hintObjective: 'El solver maximiza los daños de estos hechizos (× lanzamientos), más los pesos que haya.',
+	hintObjective:
+		'El solver maximiza los daños de estos hechizos (× lanzamientos), más los pesos que haya. Impón un arma para añadir su golpe.',
 	hintExport: 'Las Dracorrunas y los exos se envían como «Forjamagia global». «Copiar detalle» dice quién lleva qué.',
 	addConstraint: 'Añadir',
 	importance: 'Prioridad',
@@ -90,6 +91,7 @@ const t: Messages = {
 	spellsPicked: (n) => `${n} hechizo${n > 1 ? 's' : ''} elegido${n > 1 ? 's' : ''}`,
 	clearCombo: 'Quitar todo',
 	pickSpell: 'Elegir',
+	weaponHit: 'Golpe de arma',
 	overCap: (c: number) => `máx. ${c} %`,
 	overCapHelp: (c: number) => `En combate cuenta como ${c} % como máximo: el resto no sirve.`,
 	rangedShort: 'Dist.',

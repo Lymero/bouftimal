@@ -7,6 +7,7 @@
 	import RuneMark from '#lib/components/RuneMark.svelte';
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
+	import ItemImg from '#lib/components/ItemImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
 	import {
 		DEFAULT_TIME_LIMIT,
@@ -20,7 +21,7 @@
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
-	import { spellAtLevel, spellsForBreed } from '#lib/core/spells.ts';
+	import { spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
 	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
 	import { CHARACTERISTICS, ELEMENTS, STAT_KEYS, type Element, type StatKey } from '#lib/core/stats.ts';
 	import { RES_PRESETS, resSummary, sameRes, type ResPreset } from '#lib/targetRes.ts';
@@ -58,15 +59,30 @@
 		const els = new Set(lines.map((l) => (l.pick ? 'multi' : l.element)));
 		return els.size === 1 ? [...els][0] : 'multi';
 	}
-	const spells = $derived(
+	/** Hits of the imposed weapons, first in the grid (a weapon hit counts only with its weapon). */
+	const weaponHits = $derived(
 		data
-			? spellsForBreed(data.spells, query.character.breedId, query.character.level)
-					.map((s) => ({ s, g: spellAtLevel(s, query.character.level)! }))
-					.map((x) => ({ ...x, el: ELEMENT_ORDER.indexOf(mainElement(x.g.normal)) }))
-					.sort((a, b) => a.el - b.el || a.g.apCost - b.g.apCost || tr(a.s.name).localeCompare(tr(b.s.name)))
-					.map((x) => x.s)
+			? (query.lockedItems
+					.map((id) => data!.items.find((i) => i.id === id))
+					.filter((i) => i?.slot === 'weapon')
+					.map((i) => weaponHitSpell(i!))
+					.filter((s) => !!s && spellAtLevel(s, query.character.level)) as SpellData[])
 			: []
 	);
+	const spells = $derived(
+		data
+			? [
+					...weaponHits,
+					...spellsForBreed(data.spells, query.character.breedId, query.character.level)
+						.map((s) => ({ s, g: spellAtLevel(s, query.character.level)! }))
+						.map((x) => ({ ...x, el: ELEMENT_ORDER.indexOf(mainElement(x.g.normal)) }))
+						.sort((a, b) => a.el - b.el || a.g.apCost - b.g.apCost || tr(a.s.name).localeCompare(tr(b.s.name)))
+						.map((x) => x.s)
+				]
+			: []
+	);
+	/** Spells and weapon hits the combo can use, by id. */
+	const spellById = $derived(new Map(spells.map((s) => [s.id, s])));
 
 	/**
 	 * Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile.
@@ -281,7 +297,7 @@
 	const comboAp = $derived(
 		data
 			? (query.combo ?? []).reduce((sum, e) => {
-					const sd = data!.spells.find((s) => s.id === e.spellId);
+					const sd = spellById.get(e.spellId);
 					const g = sd ? spellAtLevel(sd, query.character.level) : undefined;
 					return sum + (g?.apCost ?? 0) * (Number(e.casts) || 0);
 				}, 0)
@@ -718,7 +734,14 @@
 							{@const n = castsOf(s.id)}
 							{@const tip = (e: Event, pinned = false) =>
 								g &&
-								showSpellTip(e, s.id, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '), pinned)}
+								showSpellTip(
+									e,
+									s.id,
+									s.itemId ? `${t.weaponHit}${t.sep}${tr(s.name)}` : tr(s.name),
+									`${g.apCost} ${statLabels.ap}`,
+									groupedText(g.normal).slice(0, 3).join(', '),
+									pinned
+								)}
 							<div class="spell-cell">
 								<button
 									type="button"
@@ -748,7 +771,10 @@
 									onpointerleave={(e) => e.pointerType === 'mouse' && !spellTip?.pinned && (spellTip = null)}
 									onblur={() => !spellTip?.pinned && (spellTip = null)}
 								>
-									{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
+									{#if s.itemId}<ItemImg iconId={s.iconId} slot="weapon" size={34} />{:else if s.iconId}<SpellImg
+											iconId={s.iconId}
+											size={34}
+										/>{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
 									{#if n > 1}<span class="badge">{n}</span>{/if}
 								</button>
 								{#if n > 0}
@@ -795,11 +821,11 @@
 						</div>
 					{:else}
 						{#each query.combo ?? [] as entry, i (i)}
-							{@const sd = data.spells.find((s) => s.id === entry.spellId)}
+							{@const sd = spellById.get(entry.spellId)}
 							{@const g = sd ? spellAtLevel(sd, query.character.level) : undefined}
 							{@const r = entry.range ?? query.range}
 							<div class="spell-row">
-								<SpellImg iconId={sd?.iconId} size={22} />
+								{#if sd?.itemId}<ItemImg iconId={sd.iconId} slot="weapon" size={22} />{:else}<SpellImg iconId={sd?.iconId} size={22} />{/if}
 								<div class="spell-text">
 									<span class="spell-name">{sd ? tr(sd.name) : '?'}</span>
 									{#if g}

@@ -71,7 +71,8 @@ const t: Messages = {
 	constraints: 'Restrições',
 	hintTargets: 'Valores a atingir. Prioridade: o que mais importa se não der para atingir tudo.',
 	hintExos: 'Exos/overs que você pode fazer. O solver escolhe em qual item colocá-los.',
-	hintObjective: 'O solver maximiza os danos destes feitiços (× lançamentos), mais os pesos, se houver.',
+	hintObjective:
+		'O solver maximiza os danos destes feitiços (× lançamentos), mais os pesos, se houver. Imponha uma arma para adicionar o seu golpe.',
 	hintExport: 'Dracorrunas e exos vão como “Forjamagia global”. “Copiar detalhes” diz quem usa o quê.',
 	addConstraint: 'Adicionar',
 	importance: 'Prioridade',
@@ -90,6 +91,7 @@ const t: Messages = {
 	spellsPicked: (n) => `${n} feitiço${n > 1 ? 's' : ''} escolhido${n > 1 ? 's' : ''}`,
 	clearCombo: 'Remover tudo',
 	pickSpell: 'Escolher',
+	weaponHit: 'Golpe de arma',
 	overCap: (c: number) => `máx. ${c}%`,
 	overCapHelp: (c: number) => `Em combate conta no máximo ${c}%: o resto não serve.`,
 	rangedShort: 'Dist.',

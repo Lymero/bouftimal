@@ -317,7 +317,10 @@
 								{@const repeat = d.casts === 1 && span(r) === fmt(d.result.expected)}
 								<div class="srow" class:compact={many} title={many ? detailText(d) : undefined}>
 									<span class="sname">
-										<SpellImg iconId={d.spell.iconId} size={20} />{tr(d.spell.name)}{#if d.casts > 1}<em>
+										{#if d.spell.itemId}<ItemImg iconId={d.spell.iconId} slot="weapon" size={20} />{:else}<SpellImg
+												iconId={d.spell.iconId}
+												size={20}
+											/>{/if}{tr(d.spell.name)}{#if d.casts > 1}<em>
 												× {d.casts}
 											</em>{/if}{#if mixed}<small class="srange">{d.range === 'melee' ? t.meleeShort : t.rangedShort}</small>{/if}
 									</span>

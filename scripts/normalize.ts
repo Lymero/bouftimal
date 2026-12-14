@@ -4,7 +4,7 @@
  */
 import { isDracoruneForbiddenSetName } from '../src/lib/core/dracorune';
 import { CHARACTERISTIC_TO_STAT, type Element, type StatVec } from '../src/lib/core/stats';
-import type { Breed, I18nText, Item, Lang, ItemSet, SlotKind, SpellDamageLine, StatLine } from '../src/lib/core/types';
+import type { Breed, I18nText, Item, Lang, ItemSet, SlotKind, SpellDamageLine, StatLine, WeaponHit } from '../src/lib/core/types';
 import type { SpellData, SpellGrade } from '../src/lib/core/spells';
 
 export const LANGS = ['fr', 'en', 'es', 'pt'] as const;
@@ -46,6 +46,12 @@ export interface RawItem {
 	description?: RawText;
 	/** Effects as templates (dice): where the item's passive spell is named (effect 1175). */
 	possibleEffects?: Array<{ effectId: number; diceNum: number; diceSide?: number }>;
+	/** Weapons: the hit's AP cost, crit chance (%), crit bonus and range. */
+	apCost?: number;
+	criticalHitProbability?: number;
+	criticalHitBonus?: number;
+	minRange?: number;
+	range?: number;
 }
 
 export interface RawItemSet {
@@ -272,8 +278,39 @@ export function normalizeItem(
 	if (raw.iconId) item.iconId = raw.iconId;
 	const others = otherEffects(raw, infos);
 	if (others.length) item.others = others;
+	if (slot === 'weapon') {
+		const hit = normalizeWeaponHit(raw);
+		if (hit) item.hit = hit;
+	}
 	if (item.setId && isDracoruneForbiddenSetName(setNames.get(item.setId))) item.noDracorune = true;
 	return item;
+}
+
+/**
+ * A weapon's hit: its damage and life-steal lines (category-2 effects; a steal counts as damage
+ * for the target), AP cost, crit chance and bonus, range. Null when the hit deals no damage.
+ * Other hit effects (AP or MP removal, healing, pushes) are left out.
+ */
+export function normalizeWeaponHit(raw: RawItem): WeaponHit | null {
+	const lines: SpellDamageLine[] = [];
+	for (const e of raw.effects) {
+		if (e.category !== WEAPON_HIT) continue;
+		const d = DAMAGE_EFFECTS[e.effectId];
+		if (!d || d.kind === 'hp') continue;
+		const min = e.from;
+		const max = e.to > e.from ? e.to : e.from;
+		if (max <= 0) continue;
+		lines.push({ element: d.element, min, max, kind: d.kind, ...(d.pick ? { pick: d.pick } : {}) });
+	}
+	if (!lines.length || !raw.apCost) return null;
+	return {
+		apCost: raw.apCost,
+		critChance: raw.criticalHitProbability ?? 0,
+		critBonus: raw.criticalHitBonus ?? 0,
+		minRange: raw.minRange ?? 1,
+		range: raw.range ?? 1,
+		lines
+	};
 }
 
 export function normalizeSet(raw: RawItemSet, ops: EffectOperators): ItemSet | null {

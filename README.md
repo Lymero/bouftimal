@@ -277,8 +277,11 @@ stuff from DofusBook to keep it in your account. No DofusBook login goes through
 - Spell lines that need an in-fight state, a counter or a set-up are left out: Torrent Arcanique,
   for example, is computed without its combination bonuses. Lines in the best, worst or a random
   element, and poisons (ticks × turns), are counted.
-- Weapon hits can't be picked in the page (weapons are chosen for their stats). The damage code
-  handles them; `scripts/run-eni.ts` uses that.
+- A weapon hit can join the combo only once its weapon is imposed: the search does not pick a
+  weapon for its hit. Its damage and life-steal lines count (a steal hits like damage); its other
+  effects (AP or MP removal, heals, pushes) and one unknown effect (3001, on 23 weapons) are left
+  out. A critical hit adds the weapon's crit bonus to each line, and its crit chance is read as a
+  percentage like a spell's; both are worth checking in game.
 - Item conditions are checked against your total stats, including the item itself.
 
 ## License

@@ -158,7 +158,8 @@ export const fr = {
 	constraints: 'Contraintes',
 	hintTargets: 'Valeurs à atteindre. Priorité : ce qui compte le plus si tout n’est pas atteignable.',
 	hintExos: 'Exos/overs que vous pouvez faire. Le solveur choisit sur quel objet les poser.',
-	hintObjective: 'Le solveur maximise les dommages de ces sorts (× lancers), plus les poids éventuels.',
+	hintObjective:
+		'Le solveur maximise les dommages de ces sorts (× lancers), plus les poids éventuels. Imposez une arme pour ajouter son coup.',
 	hintExport: 'Dracorunes et exos sont envoyés en « Forgemagie globale ». « Copier le détail » dit qui porte quoi.',
 	addConstraint: 'Ajouter',
 	importance: 'Priorité',
@@ -177,6 +178,7 @@ export const fr = {
 	spellsPicked: (n: number) => `${n} sort${n > 1 ? 's' : ''} choisi${n > 1 ? 's' : ''}`,
 	clearCombo: 'Tout retirer',
 	pickSpell: 'Choisir',
+	weaponHit: "Coup d'arme",
 	overCap: (c: number) => `max ${c} %`,
 	overCapHelp: (c: number) => `En combat, compté à ${c} % au plus : le reste ne sert à rien.`,
 	rangedShort: 'Dist.',

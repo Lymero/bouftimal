@@ -205,7 +205,12 @@ async function main() {
 				'twoHanded',
 				'etheral',
 				'description',
-				'possibleEffects'
+				'possibleEffects',
+				'apCost',
+				'criticalHitProbability',
+				'criticalHitBonus',
+				'minRange',
+				'range'
 			)
 		],
 		'items'

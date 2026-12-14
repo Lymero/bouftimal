@@ -66,6 +66,49 @@ describe('normalizeItem', () => {
 	});
 });
 
+describe('weapon hits', () => {
+	// Shape of a DofusDB weapon: hit effects are category 2, next to the weapon's stats.
+	const weapon: RawItem = {
+		id: 1,
+		name: { fr: 'Arc test' },
+		level: 100,
+		typeId: 2,
+		apCost: 4,
+		criticalHitProbability: 25,
+		criticalHitBonus: 5,
+		minRange: 2,
+		range: 6,
+		effects: [
+			{ from: 20, to: 0, characteristic: 10, effectId: 118 },
+			{ from: 11, to: 15, characteristic: 0, effectId: 98, category: 2 },
+			{ from: 5, to: 0, characteristic: 0, effectId: 91, category: 2 },
+			{ from: 1, to: 0, characteristic: 0, effectId: 101, category: 2 }
+		]
+	};
+
+	it('keeps the damage and steal lines, AP cost, crit and range', () => {
+		const it = normalizeItem(weapon, new Map([[2, 2]]), new Map(), ops)!;
+		expect(it.slot).toBe('weapon');
+		expect(it.lines).toEqual([{ stat: 'strength', min: 20, max: 20 }]);
+		expect(it.hit).toEqual({
+			apCost: 4,
+			critChance: 25,
+			critBonus: 5,
+			minRange: 2,
+			range: 6,
+			lines: [
+				{ element: 'air', min: 11, max: 15, kind: 'damage' },
+				{ element: 'water', min: 5, max: 5, kind: 'steal' }
+			]
+		});
+	});
+
+	it('has no hit when the weapon deals no damage', () => {
+		const it = normalizeItem({ ...weapon, effects: weapon.effects.slice(3) }, new Map([[2, 2]]), new Map(), ops)!;
+		expect(it.hit).toBeUndefined();
+	});
+});
+
 describe('normalizeSet', () => {
 	it('keeps per-threshold bonuses and pads to the item count', () => {
 		const s = normalizeSet(
