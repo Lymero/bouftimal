@@ -33,7 +33,7 @@ describe('solver on the benchmark queries (real data, small item pool)', () => {
 			const query = benchmarkQuery(c.benchmark, { ...c.over, timeLimit: 600 });
 			const r = await solveQuery(pool, query, runner);
 			const best = r.builds[0];
-			expect(r.status).toBe('optimal');
+			expect(r.status).toBe('met');
 			expect(r.info.timeLimited).toBe(false);
 			const keys = best.variants.map((v) => v.key);
 			const found = `found ${best.score} with ${JSON.stringify(keys)} and ${JSON.stringify(best.allocation)}`;

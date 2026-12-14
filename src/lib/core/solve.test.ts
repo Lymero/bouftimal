@@ -128,7 +128,7 @@ describe('solver vs brute force', () => {
 		});
 		const res = await solveQuery(fixtureData, q, getHighs);
 		const bf = bruteForce(q);
-		expect(res.status).toBe('optimal');
+		expect(res.status).toBe('met');
 		expect(res.builds[0].evaluation.unmetConditions).toEqual([]);
 		expect(res.builds[0].score).toBeCloseTo(bf.best, 6);
 	});
@@ -168,7 +168,7 @@ describe('solver vs brute force', () => {
 		});
 		const res = await solveQuery(fixtureData, q, getHighs);
 		const bf = bruteForce(q);
-		expect(res.status).toBe('optimal');
+		expect(res.status).toBe('met');
 		const dmg = res.builds[0].evaluation.damage!;
 		expect(dmg.spells.map((x) => [x.spell.id, x.casts])).toEqual([[900, 2], [901, 1]]);
 		expect(dmg.expected).toBeCloseTo(2 * dmg.spells[0].result.expected + dmg.spells[1].result.expected, 9);
@@ -184,7 +184,7 @@ describe('solver vs brute force', () => {
 		});
 		const res = await solveQuery(fixtureData, q, getHighs);
 		const bf = bruteForce(q);
-		expect(res.status).toBe('optimal');
+		expect(res.status).toBe('met');
 		// 4 damage lines, each floored once: at most 4 points of difference
 		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best - 4);
 		expect(res.builds[0].score).toBeLessThanOrEqual(bf.best + 1e-9);
@@ -199,7 +199,7 @@ describe('solver vs brute force', () => {
 		const res = await solveQuery(fixtureData, q, getHighs);
 		const bf = bruteForce(q);
 		const plain = bruteForce({ ...q, targetRes: undefined });
-		expect(res.status).toBe('optimal');
+		expect(res.status).toBe('met');
 		expect(bf.best).not.toBeCloseTo(plain.best, 0);
 		// 4 lines, each floored three times (multipliers, distance, resistances)
 		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best - 8);
@@ -345,7 +345,7 @@ describe('exos and overs', () => {
 		const res = await solveQuery(fixtureData, q, getHighs);
 		const bf = bruteForce(q);
 		expect(bf.best).toBeGreaterThan(-Infinity);
-		expect(res.status).toBe('optimal');
+		expect(res.status).toBe('met');
 		expect(res.builds[0].score).toBeCloseTo(bf.best, 6);
 		const placed = res.builds[0].variants.filter((v) => v.exo);
 		for (const v of placed) expect(exoEligible(v.item, v.exo!.stat)).toBe(true);

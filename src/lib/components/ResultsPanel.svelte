@@ -182,9 +182,9 @@
 		{/if}
 	{:else}
 		<!-- All constraints met: the ✓ on each target already says it, so no line for it. -->
-		{#if !solving && (result.status !== 'optimal' || stopped || lateGain)}
+		{#if !solving && (result.status !== 'met' || stopped || lateGain)}
 			<div class="statuses">
-				{#if result.status !== 'optimal'}
+				{#if result.status !== 'met'}
 					<div class="status" class:warn={result.status === 'closest'} class:bad={result.status === 'infeasible' || result.status === 'error'}>
 						{result.status === 'closest' ? t.statusClosest : (result.message ? solveMsgText(result.message) : t.statusInfeasible)}
 					</div>

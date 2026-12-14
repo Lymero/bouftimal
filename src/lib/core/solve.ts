@@ -34,7 +34,11 @@ export interface SolvedBuild {
 	score: number;
 }
 
-export type SolveStatus = 'optimal' | 'closest' | 'infeasible' | 'error';
+/**
+ * met: the best build meets every target and item condition (the best found in the time, not a
+ * proven optimum); closest: it misses some, by the least found; infeasible / error: no build.
+ */
+export type SolveStatus = 'met' | 'closest' | 'infeasible' | 'error';
 
 export interface SolveResult {
 	status: SolveStatus;
@@ -269,7 +273,7 @@ export async function solveQuery(
 
 	let bestSoFar: Evaluated | undefined;
 	const snapshotOf = (b: Evaluated): SolveResult => ({
-		status: b.evaluation.targets.every((t) => t.met) && b.evaluation.unmetConditions.length === 0 ? 'optimal' : 'closest',
+		status: b.evaluation.targets.every((t) => t.met) && b.evaluation.unmetConditions.length === 0 ? 'met' : 'closest',
 		builds: [{ variants: b.variants, allocation: b.evaluation.allocation, evaluation: b.evaluation, score: b.score }],
 		info: { ...info(), timeLimited: true }
 	});
@@ -770,7 +774,7 @@ export async function solveQuery(
 
 	const allMet = builds[0].evaluation.targets.every((t) => t.met);
 	return {
-		status: allMet && builds[0].evaluation.unmetConditions.length === 0 ? 'optimal' : 'closest',
+		status: allMet && builds[0].evaluation.unmetConditions.length === 0 ? 'met' : 'closest',
 		builds: builds.map((b) => ({
 			variants: b.variants,
 			allocation: b.evaluation.allocation,
