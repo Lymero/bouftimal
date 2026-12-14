@@ -115,5 +115,5 @@ const r = await solveQuery(
 	{ parallel: Number(process.env.PAR ?? 1) }
 );
 const b = r.builds[0];
-console.log(JSON.stringify({ label: process.argv[3] ?? '', time, status: r.status, score: b?.score, crit: b?.evaluation.total.crit, info: r.info, items: b?.variants.map((v) => v.key) }));
+console.log(JSON.stringify({ label: process.argv[3] ?? '', time, status: r.status, score: b?.score, crit: b?.evaluation.total.crit, alts: r.builds.slice(1).map((x) => [Math.round(x.score * 10) / 10, x.variants.filter((v) => !b.variants.some((w) => w.item.id === v.item.id)).length]), info: r.info, items: b?.variants.map((v) => v.key) }));
 process.exit(0);

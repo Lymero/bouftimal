@@ -291,8 +291,24 @@ export async function solveQuery(
 		}
 		return a.score > b.score + 1e-9;
 	};
+	/**
+	 * Every valid build the search met, the best one per set of items: the alternatives (Stuff
+	 * 2, 3…) are taken from here, at no extra cost.
+	 */
+	const itemsKey = (b: Evaluated) => b.variants.map((v) => v.item.id).sort((x, y) => x - y).join(',');
+	const pool = new Map<string, Evaluated>();
 	const offer = (b: Evaluated) => {
 		if (b.evaluation.unmetConditions.length) return;
+		if (query.alternatives > 0) {
+			const k = itemsKey(b);
+			const prev = pool.get(k);
+			if (!prev || better(b, prev)) pool.set(k, b);
+			if (pool.size > 3000) {
+				const keep = [...pool].sort((x, y) => (better(x[1], y[1]) ? -1 : better(y[1], x[1]) ? 1 : 0)).slice(0, 1500);
+				pool.clear();
+				for (const [kk, v] of keep) pool.set(kk, v);
+			}
+		}
 		if (better(b, bestSoFar)) {
 			// Small gains (< 0.5 %) don't count as "still improving".
 			if (!bestSoFar || b.score > bestSoFar.score * 1.005 || !b.evaluation.targets.every((t) => t.met)) lastImprovementMs = Date.now() - t0;
@@ -348,7 +364,8 @@ export async function solveQuery(
 			fastTried = true;
 			fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
 			const reached = !!fastSeed && fastSeed.evaluation.targets.every((t) => t.met);
-			r = await run(m, fastSeed ? startFor(fastSeed, m, prepFast) : undefined, reached ? budget / 6 : budget / 3, listenFast(m));
+			// With a valid start, a few seconds: the local search improves it much faster.
+			r = await run(m, fastSeed ? startFor(fastSeed, m, prepFast) : undefined, reached ? Math.min(3, budget / 6) : budget / 3, listenFast(m));
 		}
 		if (ok(r)) {
 			seed = evaluate(extract(r, m, prepFast));
@@ -433,7 +450,8 @@ export async function solveQuery(
 		return true;
 	};
 	/** Time kept for the alternatives (phase 3). */
-	const altReserve = () => (query.alternatives > 0 ? budget * 0.15 : 0);
+	/** Time kept for alternatives the pool could not provide (rare: they usually come from it). */
+	const altReserve = () => 0;
 	const left = () => remaining() - altReserve();
 	const parallel = Math.max(1, Math.floor(opts.parallel ?? 1));
 
@@ -447,7 +465,7 @@ export async function solveQuery(
 	 * Up to `parallel` models are solved at once. Each starts from the build when it is sent;
 	 * one that finishes after the build changed is still taken if it is better.
 	 */
-	const localSearch = async (lnsMode: ModelOptions['mode'] = mode) => {
+	const localSearch = async (lnsMode: ModelOptions['mode'] = mode, sizes = [2, 3]) => {
 		if (!best) return false;
 		const current = () => (best as Best).build;
 		onProgress({ key: 'local' });
@@ -488,7 +506,7 @@ export async function solveQuery(
 			offer(b);
 			return take(b, o);
 		};
-		for (const size of [2, 3]) {
+		for (const size of sizes) {
 			const jobs = groups(size).map((g) => new Set(g));
 			let since = 0;
 			let k = 0;
@@ -545,7 +563,7 @@ export async function solveQuery(
 		return improved;
 	};
 	/** Local search and exact swaps, until neither finds anything better. */
-	const settle = async () => {
+	const settle = async (sizes = [2, 3]) => {
 		const misses = () => !!best && best.build.evaluation.targets.some((t) => !t.met);
 		if (misses()) {
 			// Closest match: first reduce the shortfall (the targets may well be reachable, the
@@ -562,13 +580,10 @@ export async function solveQuery(
 			if (best) best = { ...best, opts: fullOpts(best.build), model: undefined };
 		}
 		for (let i = 0; i < 10 && left() > 1; i++) {
-			await localSearch();
+			await localSearch(mode, sizes);
 			if (!polish()) break;
 		}
 	};
-
-	if (seed) take(seed, fullOpts(seed));
-	await settle();
 
 	/**
 	 * Kernel search: every slot free at once, but only among the most promising candidates (the
@@ -633,18 +648,29 @@ export async function solveQuery(
 		offer(b);
 		return take(b, o);
 	};
-	for (let i = 0; i < 5 && left() > 2; i++) {
-		if (!(await kernelSearch())) break;
-		await settle();
-	}
+	// Pairs, then triples, then the kernel (one cheap solve that can jump far, e.g. switch two
+	// sets). When the pairs alone took a third of the time (slow machine, big query), the triples
+	// would not finish: the kernel goes first then. (Always kernel-first ends in worse builds on
+	// some queries: the order of the moves decides which build the search settles on.)
+	const kernelRounds = async (sizes: number[]) => {
+		for (let i = 0; i < 5 && left() > 2; i++) {
+			if (!(await kernelSearch())) break;
+			await settle(sizes);
+		}
+	};
+	if (seed) take(seed, fullOpts(seed));
+	await settle([2]);
+	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
+	await settle();
+	await kernelRounds([2, 3]);
 
 	// Full models per crit level, warm-started from the best build. Exact when small enough
 	// (all set bonuses at once); otherwise first without set bonuses, then with the bonuses of
 	// the sets that build and the incumbent use. In the benchmarks (scripts/bench.ts) they never
-	// improved on a settled local search, so they get half the time spent so far (at least 5 s),
-	// not the whole budget: the search ends early instead. If one does improve, the local search
-	// runs again from it.
-	const fullEnd = Date.now() + 1000 * Math.max(5, (Date.now() - t0) / 2000);
+	// improved on a settled local search, so they only get a sixth of the time spent so far (at
+	// least 3 s; small models are often proven optimal in that time), not the whole budget: the
+	// search ends early instead. If one does improve, the local search runs again from it.
+	const fullEnd = Date.now() + 1000 * Math.max(3, (Date.now() - t0) / 6000);
 	const fullLeft = () => Math.min(left(), (fullEnd - Date.now()) / 1000);
 	for (let pass = 0; pass < 3 && best && fullLeft() > 1; pass++) {
 		let improved = false;
@@ -677,6 +703,12 @@ export async function solveQuery(
 		if (!improved || allProven) break;
 		await settle();
 	}
+	// A build streamed by a solve that was not taken (a full model's or the first step's
+	// incumbent) can still be the best one met.
+	if (bestSoFar && best && better(bestSoFar, best.build)) {
+		best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
+		polish();
+	}
 	outOfTime = left() <= 1.5;
 	if (seed && (!best || seed.score > best.build.score + 1e-9)) {
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
@@ -687,32 +719,76 @@ export async function solveQuery(
 	const won = best as Best;
 	const winner = { ...won, model: won.model ?? buildModel(prep, query, won.opts) };
 
-	// Phase 3: alternatives (no-good cuts on the winning model).
+	// Phase 3: alternatives. The best other builds the search met, each with a different set of
+	// items (not only another Dracorune or exo placement). Only real alternatives: no more missed
+	// targets, no unmet condition, and at least half the best score. If the pool is short, the
+	// winning model with no-good cuts fills in, with whatever time is left.
 	const builds: Evaluated[] = [winner.build];
+	const missOf = (x: Evaluated) => x.evaluation.targets.filter((t) => !t.met).length;
+	const real = (b: Evaluated) =>
+		!b.evaluation.unmetConditions.length &&
+		missOf(b) <= missOf(winner.build) &&
+		!(winner.build.score > 0 && b.score < winner.build.score / 2);
+	const seen = new Set([itemsKey(winner.build)]);
+	// Stuff 1 with one item swapped, scored exactly: often the best second choices, and the pool
+	// may not have them when Stuff 1 was found late.
+	const twins: Evaluated[] = [];
+	if (query.alternatives > 0) {
+		const w = winner.build;
+		const alloc = query.character.autoAllocate ? w.allocation : query.character.allocation;
+		for (const v of w.variants) {
+			if (locked.has(v.item.id)) continue;
+			for (const sw of slotSwaps(ctx, w.variants, alloc, v, w.evaluation)) {
+				if (sw.breaks || sw.evaluation.unmetConditions.length) continue;
+				const b: Evaluated = { variants: sw.variants, allocation: w.allocation, counts: new Map(), evaluation: sw.evaluation, score: sw.score };
+				const k = itemsKey(b);
+				if (!pool.has(k)) twins.push(b);
+			}
+		}
+	}
+	const ranked = [...pool.values(), ...twins].filter((b) => !seen.has(itemsKey(b)) && real(b));
+	ranked.sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0));
+	// At least 2 items different from every build already shown: a twin that only swaps one
+	// item for one with the same useful stats is not an alternative worth a tab.
+	const differs = (a: Evaluated, b: Evaluated) => {
+		const ids = new Map<number, number>();
+		for (const v of b.variants) ids.set(v.item.id, (ids.get(v.item.id) ?? 0) + 1);
+		let diff = 0;
+		for (const v of a.variants) {
+			const n = ids.get(v.item.id) ?? 0;
+			if (n > 0) ids.set(v.item.id, n - 1);
+			else diff++;
+		}
+		return diff >= 2;
+	};
+	for (const b of ranked) {
+		if (builds.length > query.alternatives) break;
+		if (!builds.every((x) => differs(b, x))) continue;
+		builds.push(b);
+		seen.add(itemsKey(b));
+	}
 	const cuts: Array<Array<[string, number]>> = [];
-	const cutOf = (p: Picked, m: BuiltModel) =>
-		m.xVars
-			.filter(({ cand }) => p.counts.has(cand))
-			.map(({ name, cand }) => [name, p.counts.get(cand)!] as [string, number]);
-	const keyOf = (b: Evaluated) => b.variants.map((v) => v.key).sort().join(',');
-	const seen = new Set([keyOf(winner.build)]);
-	cuts.push(cutOf(winner.build, winner.model));
-	for (let a = 0; a < query.alternatives; a++) {
+	/** The build's variants as columns of the full model (builds from small models count by key). */
+	const baseKey = (v: ItemVariant) => v.key.split('+exo')[0];
+	const cutOf = (p: Picked, m: BuiltModel) => {
+		const n = new Map<string, number>();
+		for (const v of p.variants) n.set(baseKey(v), (n.get(baseKey(v)) ?? 0) + 1);
+		return m.xVars
+			.filter(({ cand }) => n.has(prep.candidates[cand].variant.key))
+			.map(({ name, cand }) => [name, n.get(prep.candidates[cand].variant.key)!] as [string, number]);
+	};
+	for (const b of builds) cuts.push(cutOf(b, winner.model));
+	for (let a = builds.length - 1; a < query.alternatives; a++) {
 		onProgress({ key: 'alternatives', args: [a + 1, query.alternatives] });
-		const m = buildModel(prep, query, { ...winner.opts, cuts });
 		if (remaining() <= 1.5) break;
+		const m = buildModel(prep, query, { ...winner.opts, cuts });
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
 		if (!ok(r)) break;
 		const b = evaluate(extract(r, m, prep));
 		cuts.push(cutOf(b, m));
-		const k = keyOf(b);
-		if (seen.has(k)) continue;
+		const k = itemsKey(b);
+		if (seen.has(k) || !real(b)) continue;
 		seen.add(k);
-		// A time-limited solve can stop on a poor build: only keep real alternatives (no more
-		// missed targets, no unmet condition, and at least half the best score).
-		const miss = (x: Evaluated) => x.evaluation.targets.filter((t) => !t.met).length;
-		const poor = winner.build.score > 0 && b.score < winner.build.score / 2;
-		if (b.evaluation.unmetConditions.length || miss(b) > miss(winner.build) || poor) continue;
 		builds.push(b);
 	}
 	builds.sort((x, y) => y.score - x.score);
