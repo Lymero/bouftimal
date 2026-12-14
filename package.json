@@ -19,6 +19,7 @@
 		"fetch-icons": "tsx scripts/fetch-icons.ts",
 		"test": "vitest run",
 		"test:watch": "vitest",
+		"e2e": "playwright test",
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"lint": "prettier --check . && eslint .",
 		"format": "prettier --write .",
