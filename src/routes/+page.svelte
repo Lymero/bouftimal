@@ -68,16 +68,34 @@
 			: []
 	);
 
-	/** Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile. */
-	let spellTip = $state<{ id: number; name: string; ap: string; info: string; x: number; y: number; below: boolean } | null>(null);
-	function showSpellTip(e: Event, id: number, name: string, ap: string, info: string) {
+	/**
+	 * Spell grid tooltip: name and short stats, shown at once next to the hovered/focused tile.
+	 * On a touch screen a tap shows it first, pinned, with the buttons to pick the spell: a tap
+	 * no longer picks a spell before you can see which one it is.
+	 */
+	let spellTip = $state<{
+		id: number;
+		name: string;
+		ap: string;
+		info: string;
+		x: number;
+		y: number;
+		below: boolean;
+		pinned?: boolean;
+	} | null>(null);
+	/** How the last tile press was made ('mouse', 'touch', 'pen'). */
+	let tilePointer = 'mouse';
+	/** Scroll position when the tooltip was placed. */
+	let tipScrollY = 0;
+	function showSpellTip(e: Event, id: number, name: string, ap: string, info: string, pinned = false) {
 		const el = e.currentTarget as HTMLElement;
 		const r = el.getBoundingClientRect();
 		const x = Math.min(Math.max(r.left + r.width / 2, 120), window.innerWidth - 120);
 		// First row: open below the tile, so the card's title stays visible.
 		const gridTop = el.closest('.spell-grid')?.getBoundingClientRect().top ?? 0;
 		const below = r.top - gridTop < r.height / 2;
-		spellTip = { id, name, ap, info, x, y: below ? r.bottom : r.top, below };
+		spellTip = { id, name, ap, info, x, y: below ? r.bottom : r.top, below, pinned };
+		tipScrollY = window.scrollY;
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
 
@@ -422,8 +440,20 @@
 {/snippet}
 
 <svelte:window
-	onscroll={() => (spellTip = null)}
-	onclick={() => (langOpen = false)}
+	onscroll={() => {
+		// a pinned card (touch) follows the page; it closes on a tap elsewhere
+		if (spellTip?.pinned) {
+			spellTip.y -= window.scrollY - tipScrollY;
+			tipScrollY = window.scrollY;
+		} else spellTip = null;
+	}}
+	onclick={(e) => {
+		langOpen = false;
+		// a pinned spell card (touch) closes on a tap anywhere else
+		// (the path, not the target: a button of the card may already be replaced by then)
+		const inside = e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.spell-tip, .spell-tile'));
+		if (spellTip?.pinned && !inside) spellTip = null;
+	}}
 	onkeydown={(e) => {
 		// Ctrl (⌘) + Enter optimizes from anywhere in the page; Esc stops a search (or closes the
 		// language menu first). A picker that handles Esc itself prevents the default.
@@ -678,25 +708,37 @@
 						{#each spells as s (s.id)}
 							{@const g = spellAtLevel(s, query.character.level)}
 							{@const n = castsOf(s.id)}
-							{@const tip = (e: Event) =>
-								g && showSpellTip(e, s.id, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '))}
+							{@const tip = (e: Event, pinned = false) =>
+								g &&
+								showSpellTip(e, s.id, tr(s.name), `${g.apCost} ${statLabels.ap}`, groupedText(g.normal).slice(0, 3).join(', '), pinned)}
 							<div class="spell-cell">
 								<button
 									type="button"
 									class="spell-tile"
 									class:on={n > 0}
 									aria-label="{tr(s.name)}{n > 0 ? ` × ${n}` : ''}"
-									onclick={() => (n > 0 ? removeCast(s.id) : addCast(s.id))}
+									onpointerdown={(e) => (tilePointer = e.pointerType)}
+									onclick={(e) => {
+										// touch: the first tap shows the spell, the second one closes it
+										if (tilePointer === 'touch' || tilePointer === 'pen') {
+											tilePointer = 'mouse';
+											if (spellTip?.pinned && spellTip.id === s.id) spellTip = null;
+											else tip(e, true);
+											return;
+										}
+										if (n > 0) removeCast(s.id);
+										else addCast(s.id);
+									}}
 									onkeydown={(e) => {
 										if (e.key === '+' && n > 0) {
 											e.preventDefault();
 											addCast(s.id);
 										}
 									}}
-									onpointerenter={tip}
-									onfocus={tip}
-									onpointerleave={() => (spellTip = null)}
-									onblur={() => (spellTip = null)}
+									onpointerenter={(e) => e.pointerType === 'mouse' && tip(e)}
+									onfocus={(e) => !spellTip?.pinned && tip(e)}
+									onpointerleave={(e) => e.pointerType === 'mouse' && !spellTip?.pinned && (spellTip = null)}
+									onblur={() => !spellTip?.pinned && (spellTip = null)}
 								>
 									{#if s.iconId}<SpellImg iconId={s.iconId} size={34} />{:else}<span class="initials">{tr(s.name).slice(0, 2)}</span>{/if}
 									{#if n > 1}<span class="badge">{n}</span>{/if}
@@ -711,12 +753,31 @@
 					</div>
 					{#if spellTip}
 						{@const n = castsOf(spellTip.id)}
-						<div class="spell-tip" class:below={spellTip.below} role="tooltip" style="left: {spellTip.x}px; top: {spellTip.y}px">
+						{@const id = spellTip.id}
+						<div
+							class="spell-tip"
+							class:below={spellTip.below}
+							class:pinned={spellTip.pinned}
+							role={spellTip.pinned ? 'dialog' : 'tooltip'}
+							aria-label={spellTip.name}
+							style="left: {spellTip.x}px; top: {spellTip.y}px"
+						>
 							<b>
 								{spellTip.name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}
 							</b>
 							<span><b class="tip-ap">{spellTip.ap}</b> {spellTip.info}</span>
-							<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
+							{#if spellTip.pinned}
+								<div class="tip-actions">
+									{#if n > 0}
+										<button type="button" aria-label={t.less} onclick={() => removeCast(id)}>−1</button>
+										<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+1</button>
+									{:else}
+										<button type="button" class="pick" onclick={() => addCast(id)}>{t.pickSpell}</button>
+									{/if}
+								</div>
+							{:else}
+								<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
+							{/if}
 						</div>
 					{/if}
 					{#if (query.combo ?? []).length > LIST_MAX}
@@ -1685,6 +1746,22 @@
 		.spell-tip small {
 			display: none;
 		}
+	}
+	.spell-tip.pinned {
+		pointer-events: auto;
+		max-width: 240px;
+		padding: 8px 10px;
+	}
+	.tip-actions {
+		display: flex;
+		gap: 6px;
+		margin-top: 7px;
+	}
+	.tip-actions button {
+		flex: 1;
+		min-height: 34px;
+		padding: 4px 12px;
+		font-weight: 600;
 	}
 	.changed {
 		color: var(--warn, #e0b25a);

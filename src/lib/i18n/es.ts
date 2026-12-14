@@ -89,6 +89,7 @@ const t: Messages = {
 	comboTotal: 'Total del combo',
 	spellsPicked: (n) => `${n} hechizo${n > 1 ? 's' : ''} elegido${n > 1 ? 's' : ''}`,
 	clearCombo: 'Quitar todo',
+	pickSpell: 'Elegir',
 	spellTilePick: 'Clic: elegir',
 	spellTileHelp: 'Clic: −1, botón +: +1',
 	addCastLabel: 'Añadir un lanzamiento',

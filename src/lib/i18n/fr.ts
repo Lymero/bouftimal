@@ -176,6 +176,7 @@ export const fr = {
 	comboTotal: 'Total du combo',
 	spellsPicked: (n: number) => `${n} sort${n > 1 ? 's' : ''} choisi${n > 1 ? 's' : ''}`,
 	clearCombo: 'Tout retirer',
+	pickSpell: 'Choisir',
 	spellTilePick: 'Clic : choisir',
 	spellTileHelp: 'Clic : −1, bouton + : +1',
 	addCastLabel: 'Ajouter un lancer',

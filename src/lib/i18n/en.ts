@@ -89,6 +89,7 @@ const t: Messages = {
 	comboTotal: 'Combo total',
 	spellsPicked: (n) => `${n} spell${n > 1 ? 's' : ''} picked`,
 	clearCombo: 'Clear all',
+	pickSpell: 'Pick',
 	spellTilePick: 'Click: pick',
 	spellTileHelp: 'Click: −1, + button: +1',
 	addCastLabel: 'Add one cast',
