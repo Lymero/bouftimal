@@ -217,19 +217,26 @@ improves any more. The search runs in steps:
    ones before it left (a move solved ahead from a build that has since changed is solved
    again), so the cores only change the speed: the same query gives the same build on any PC,
    as long as the search finishes within its time. When the best build still misses a target,
-   this first reduces the shortfall, then maximizes under it. In "expected" crit mode, Critique is valued point by point
-   around the best build (its damage gain per point of Critique, up to where each spell always
-   crits), not by crit levels: with levels only (0, 15, 40, 65, 90 %), Critique between two
-   levels was worth nothing to the model and crit builds stalled;
+   this first reduces the shortfall, then maximizes under it. In "expected" crit mode, Critique
+   is valued point by point around the best build (its damage gain per point of Critique, up to
+   where each spell always crits), not by crit levels: with levels only (0, 15, 40, 65, 90 %),
+   Critique between two levels was worth nothing to the model and crit builds stalled;
 3. exact single swaps (the "À la place" list), and the local search again if one helps;
 4. a "kernel" model: every slot free, but only among the best items per slot for the objective
    and for each target, the best build's items and the other items of their sets. It finds
    moves the local search can't, such as swapping two whole sets at once (Gein for Strigide +
    Cycloïde: 6 slots); then steps 2 and 3 again;
-5. that's it: the search ends there. A last pass of the full model (every item, all set
+5. restarts, with the time left: the best build is shaken (the items of three slot kinds forced
+   out, a bigger move than the local search makes), steps 2 and 3 run again from there, and the
+   better of the two builds is kept; up to 6 times. Draws are fixed, so this too gives the same
+   build on any PC that has the time to finish it. With a 90 s budget it takes the Eniripsa query
+   without Dracorunes from 3 147 to 3 205; on the other benchmarks it finds nothing more, and
+   when it runs out of time the page offers more. Restarts from other good builds the search
+   met were tried first: they mostly led back to the same build;
+6. that's it: the search ends there. A last pass of the full model (every item, all set
    bonuses), warm-started from the best build, used to follow; it never found a better build in
    the benchmarks, so it was dropped;
-6. alternatives, if asked for: the best other builds the search met along the way (each with a
+7. alternatives, if asked for: the best other builds the search met along the way (each with a
    different set of items), so they cost no extra time. Only when there are not enough of them
    does the full model with "not this build again" cuts fill in.
 
@@ -250,7 +257,7 @@ solve) change it. Measured with it (4 cores unless noted, best build after a 60 
 | Same, without Dracorunes | 1 245 | 1 396 | 1 378 / 1 378 |
 | Huppermage crit, 6 spells (Volcan, Lances Telluriques, Onde Céleste, Tribut, Tison, Torrent Arcanique), 12 PA / 6 PM / 6 PO, PA/PM/PO/crit exos, 3 Dofus imposed | 5 399 (5 446 on 1–2 cores, after 2–4 min); alternatives 3 772 | 5 630 (also on 1 core) | 5 420 / 5 337 |
 | Eniripsa fire combo, 12 PA / 6 PM / 5 PO, PA and PM exos, Dracorunes | 3 063 | 3 341 | 3 160 / 3 153 |
-| Same, without Dracorunes | 2 763 | 3 134 | 3 105 / 3 087 |
+| Same, without Dracorunes | 2 763 | 3 147, same on 1 core (3 205 with a 90 s budget) | 3 105 / 3 087 |
 | Huppermage stats only, 12 PA / 6 PM / 30 % rés. partout | no valid build (closest match) | 7 805–8 225 (runs out of time) | ≈ 2–3 % below |
 
 ### Opening a build in DofusBook

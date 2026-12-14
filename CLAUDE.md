@@ -17,9 +17,14 @@ README.md "How it works" has the file map, the model, the Dracorune rules and th
 steps. In short: `src/lib/core/` is the solver (plain TypeScript, no UI), `solve.ts` drives it,
 `src/routes/+page.svelte` is the form, `src/lib/components/` the results.
 
+## Roadmap
+
+`ROADMAP.md` lists what was done, what is left to do and what could be done. Update it when an
+item is done or a new one comes up.
+
 ## Checking a change
 
-- `npm run check` (type check) and `npm test` (150 tests, about 30 s). CI runs both on every push.
+- `npm run check` (type check) and `npm test` (about 160 tests, about a minute). CI runs both on every push.
 - `src/lib/core/realdata.test.ts` and `benchmarks.test.ts` pin damage values and solver scores
   on the real data. If a change is meant to move one (formula fix, data refresh), check the new
   value, then update the pin in `src/lib/core/test-realdata.ts`; never loosen a tolerance to

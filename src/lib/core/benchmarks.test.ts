@@ -31,7 +31,8 @@ describe('solver on the benchmark queries (real data, small item pool)', () => {
 		async (_, c) => {
 			// a time limit far above what the search needs, so that it never cuts the search short
 			const query = benchmarkQuery(c.benchmark, { ...c.over, timeLimit: 600 });
-			const r = await solveQuery(pool, query, runner);
+			// two restarts: enough to cover them, at a fraction of the time of all six
+			const r = await solveQuery(pool, query, runner, undefined, undefined, { restarts: 2 });
 			const best = r.builds[0];
 			expect(r.status).toBe('met');
 			expect(r.info.timeLimited).toBe(false);

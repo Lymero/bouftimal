@@ -95,12 +95,16 @@ export interface SolveOptions {
 	 * back at once (the runner ends the solves already running).
 	 */
 	signal?: AbortSignal;
+	/** Restarts at most, with the time left once the search has settled (default MAX_RESTARTS). */
+	restarts?: number;
 }
 
 export type ProgressFn = (msg: SolveMsg) => void;
 
 /** Local-search jobs started ahead, per parallel solve (the runner queues those past `parallel`). */
 const LOOKAHEAD = 3;
+/** Restarts tried at most once the search has settled (see restarts in solveQuery). */
+const MAX_RESTARTS = 6;
 
 /** Receives the best result found so far, each time it improves. */
 export type SnapshotFn = (r: SolveResult) => void;
@@ -329,6 +333,18 @@ export async function solveQuery(
 			.sort((x, y) => x - y)
 			.join(',');
 	const pool = new Map<string, Evaluated>();
+	/** At least `min` items differ between the builds (an alternative, or a restart, worth its time). */
+	const differs = (a: Picked, b: Picked, min = 2) => {
+		const ids = new Map<number, number>();
+		for (const v of b.variants) ids.set(v.item.id, (ids.get(v.item.id) ?? 0) + 1);
+		let diff = 0;
+		for (const v of a.variants) {
+			const n = ids.get(v.item.id) ?? 0;
+			if (n > 0) ids.set(v.item.id, n - 1);
+			else diff++;
+		}
+		return diff >= min;
+	};
 	const offer = (b: Evaluated) => {
 		if (b.evaluation.unmetConditions.length) return;
 		if (query.alternatives > 0) {
@@ -744,11 +760,55 @@ export async function solveQuery(
 			await settle(sizes);
 		}
 	};
+	/**
+	 * Restarts, with the time left once the search has settled: shake the best build (the items
+	 * of three slot kinds forced out, a move bigger than the local search's), settle from there,
+	 * and keep whichever ends best. Restarts from other builds the search met were tried: they
+	 * mostly retraced its steps. The draws are fixed, so the result still depends only on the
+	 * query when the search has the time to finish.
+	 */
+	/** Returns true when the time ran out before every restart was tried. */
+	const restarts = async () => {
+		if (!best || mode !== 'hard') return false;
+		const starts: Evaluated[] = [(best as Best).build];
+		const metAll = (b: Evaluated) => b.evaluation.targets.every((t) => t.met);
+		let rnd = 2024;
+		const next = () => (rnd = (rnd * 1103515245 + 12345) % 2147483648) / 2147483648;
+		/** The best build with the items of three slot kinds forced out (a few draws: some are infeasible). */
+		const shaken = async (home: Evaluated) => {
+			const kinds = [...new Set(home.variants.filter((v) => !locked.has(v.item.id)).map((v) => v.item.slot))];
+			for (let draw = 0; draw < 4 && remaining() > 5; draw++) {
+				const free = new Set<SlotKind>();
+				while (free.size < Math.min(3, kinds.length)) free.add(kinds[Math.floor(next() * kinds.length)]);
+				const banned = new Set(home.variants.filter((v) => free.has(v.item.slot)).map((v) => v.item.id));
+				const r = await solveAround(home, free, mode, prep.levels.length > 1, Math.min(3, remaining()), banned);
+				if (r && metAll(r.build) && !r.build.evaluation.unmetConditions.length) return r.build;
+			}
+			return undefined;
+		};
+		const max = opts.restarts ?? MAX_RESTARTS;
+		let i = 0;
+		for (; i < max && remaining() > Math.max(5, budget / 8); i++) {
+			const home = best as Best;
+			const from = await shaken(home.build);
+			if (!from || !starts.every((x) => differs(from, x))) continue;
+			starts.push(from);
+			offer(from);
+			best = { build: from, opts: fullOpts(from) };
+			// pairs first; the triples only for a restart that comes close (within 1 %)
+			await settle([2]);
+			if ((best as Best).build.score >= home.build.score * 0.99) await settle();
+			if (!better((best as Best).build, home.build)) best = home;
+		}
+		return i < max;
+	};
+
 	if (seed) take(seed, fullOpts(seed));
 	await settle([2]);
 	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
 	await settle();
 	await kernelRounds([2, 3]);
+	const restartsCut = await restarts();
 
 	// A build streamed by a solve that was not taken (a full model's or the first step's
 	// incumbent) can still be the best one met.
@@ -756,7 +816,8 @@ export async function solveQuery(
 		best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
 		polish();
 	}
-	outOfTime = remaining() <= 1.5;
+	// out of time also when restarts were left untried: more time could still find better
+	outOfTime = remaining() <= 1.5 || restartsCut;
 	if (seed && (!best || seed.score > best.build.score + 1e-9)) {
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
 		best = { build: seed, opts: fullOpts(seed) };
@@ -801,19 +862,8 @@ export async function solveQuery(
 	}
 	const ranked = [...pool.values(), ...twins].filter((b) => !seen.has(itemsKey(b)) && real(b));
 	ranked.sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0));
-	// At least 2 items different from every build already shown: a twin that only swaps one
-	// item for one with the same useful stats is not an alternative worth a tab.
-	const differs = (a: Evaluated, b: Evaluated) => {
-		const ids = new Map<number, number>();
-		for (const v of b.variants) ids.set(v.item.id, (ids.get(v.item.id) ?? 0) + 1);
-		let diff = 0;
-		for (const v of a.variants) {
-			const n = ids.get(v.item.id) ?? 0;
-			if (n > 0) ids.set(v.item.id, n - 1);
-			else diff++;
-		}
-		return diff >= 2;
-	};
+	// At least 2 items different from every build already shown (see differs): a twin that only
+	// swaps one item for one with the same useful stats is not an alternative worth a tab.
 	for (const b of ranked) {
 		if (builds.length > query.alternatives) break;
 		if (!builds.every((x) => differs(b, x))) continue;

@@ -1,0 +1,92 @@
+# Roadmap
+
+What was done, what is left to do, and ideas that could be done. Numbers refer to the improvement
+list of 14 Dec 2026. Keep this file current when an item is done or a new one comes up.
+
+## Done (Dec 2026)
+
+### Bugs
+
+- 1 · Phone: the help tooltips no longer widen the page (no more sideways scroll).
+- 2 · Closest match: builds are ordered by missed targets, then shortfall, then score.
+- 3 · Data load error: a message for visitors; the developer hint goes to the console.
+- 4 · `npm run check` runs `svelte-kit sync` first, so it works on a fresh clone.
+
+### Solver
+
+- 5 · Time left when the search ends early goes to restarts from a shaken-up best build (up to
+  6, fixed draws). Eniripsa without Dracorunes: 3 147 → 3 205 with a 90 s budget; nothing more
+  on the other benchmarks. Restarts from other builds the search met were tried and dropped.
+- 7 · The local search takes its moves in order, each from the build the ones before it left;
+  moves solved ahead on other cores are solved again when the build changed. The same query
+  gives the same build on 1 or 4 cores (checked on two benchmarks). A search that runs into its
+  time limit (or a solve that hits its 3 s cap) still depends on the machine's speed. Fixed
+  batches were tried first: slower, and worse builds.
+- 8 · Item conditions are parsed once per item (single swaps about 1.7× faster).
+- 9 · Status `optimal` renamed `met`: it means "targets met", not "proven best".
+- 15 · Stat caps: % elemental resistances count up to 50 %.
+
+### Features
+
+- 10 · The share link carries the builds found; opening it shows them at once, re-evaluated.
+- 12 · Melee or ranged per spell (a chip on each spell row).
+- 16 · Weapon hits in the spell picker, for an imposed weapon.
+
+### UI
+
+- 20 · Footer: data date, DofusDB credit, "not affiliated with Ankama", source link.
+- 23 · Ctrl+Enter optimizes, Esc stops a search.
+- 24 · Spells on a touch screen: a tap shows the spell, with buttons to pick it.
+
+### Code, tests, docs
+
+- 26 · CI builds the site.
+- 27 · Playwright smoke test in CI (desktop and phone).
+- 28 · Old-link fix-ups live in `sanitizeQuery` (tested); one cast limit (20).
+- 29 · Stop ends the search and keeps the worker (no reload of the data and HiGHS).
+- 30 · Prettier and ESLint, checked in CI (`npm run lint`).
+- 31 · Dependabot for npm and GitHub Actions (weekly, grouped).
+- 34 · README: four languages.
+- 35 · MIT license for the code; the game data and pictures stay Ankama's.
+
+## To do (known gaps)
+
+- Dependabot npm update (PR #6) fails `npm ci`: TypeScript 7.0.2 is outside `@sveltejs/kit`'s peer
+  range (`^6.0.0 || ^7.1.0`). Wait for TypeScript 7.1, or pin TypeScript to 6 in the group.
+- Weapon hits: the crit chance is read as a percentage like a spell's and the crit bonus is
+  added to each line; check both against the game. Effect 3001 (on 23 weapons) is unknown and
+  left out, as are the non-damage effects of a hit.
+- The shipped `game.json` got its weapon hits from a one-off patch; the next `npm run fetch-data`
+  reads them itself (the fields are in the fetch script).
+- 6 · Exact swaps ("À la place" and the final polish) never try a Dracorune on the new item and keep
+  the characteristic points fixed.
+- 32 · `game.json` has a fixed URL: browsers or a CDN can keep the old file after a refresh. Add a
+  content hash or version to its URL.
+
+## Could do
+
+### Features
+
+- 11 · "Improve my current build": import a DofusBook stuff or pick items, allow at most N changes.
+- 13 · Heals as a goal (Eniripsa: heal lines, Soins, Intelligence).
+- 14 · Check the combo against the game: AP per turn, casts per turn, cooldowns.
+- 17 · Impose an item with a given Dracorune, or forbid a rune on an item owned as is.
+- 18 · Survivability goal: effective HP against a chosen element mix.
+- 19 · Spell lines that need a state or a combo (Torrent Arcanique bonuses) as switchable options.
+- 39 · Kamas budget. 40 · Multi-turn rotation. 43 · Saved builds. 44 · Build comparison.
+  45 · Owned items. 46 · Image export.
+
+### UI
+
+- 21 · Keep the form and the last result across reloads (local storage).
+- 22 · Link previews (description, Open Graph image) for Discord and the like.
+- 25 · Offline and installable (PWA).
+- 47 · Mobile polish of the results.
+
+### Code, data, docs
+
+- 33 · A refresh report after `fetch-data`: items added, changed, removed; which pins moved.
+- 36 · A short player guide in French, separate from the developer README.
+- 37 · Split `solveQuery`, `+page.svelte` and `BuildView` into smaller pieces.
+- 38 · Accuracy check against in-game damage.
+- 41 · Automatic data refresh. 42 · Hosting.
