@@ -59,5 +59,5 @@ if (!b) process.exit(1);
 const link = dofusbookUrl(b, 200, 'max', true);
 const txt = buildToText(b, { title: 'Eniripsa Feu 200', link });
 console.log(txt);
-console.log(JSON.stringify({ totals: b.evaluation.totals ?? b.evaluation, score: b.score, allocation: b.allocation }).slice(0, 3000));
+console.log(JSON.stringify({ totals: b.evaluation.total, score: b.score, allocation: b.allocation }).slice(0, 3000));
 writeFileSync(process.argv[3] ?? '/home/user/run/out.json', JSON.stringify({ link, txt, status: r.status, info: r.info }));

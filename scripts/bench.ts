@@ -1,89 +1,22 @@
 /**
  * Solver benchmark: runs one realistic query in-process and prints when the best build improved.
  * Usage: npx tsx scripts/bench.ts [seconds] [label]
- *   QUERY=hupper|eni|crit|tank picks the query; RUNES=0 disables Dracorunes; ALT=n sets alternatives;
- *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
+ *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts); RUNES=0 disables
+ *   Dracorunes; ALT=n sets alternatives; *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
  *   in-process (overrunning solves are not stopped, unlike in the browser).
  */
-import { readFileSync } from 'node:fs';
 import highsLoader from 'highs';
-import { sanitizeQuery, type SolveQuery } from '#lib/core/query.ts';
+import { BENCHMARKS, benchmarkQuery, gameData, type BenchmarkName } from '#lib/core/test-realdata.ts';
 import { solveQuery } from '#lib/core/solve.ts';
 import { threadRunner } from './threadRunner.ts';
 import { localRunner, type HighsInstance } from '#lib/core/highsRunner.ts';
 
-const data = JSON.parse(readFileSync('static/data/game.json', 'utf8'));
+const data = gameData();
 const time = Number(process.argv[2] ?? 60);
-const presets: Record<string, Partial<SolveQuery>> = {
-	// Huppermage 200, Onde Céleste + Surcharge Runique, PA 12 / PM 6 / PO 6
-	hupper: {
-		character: { level: 200, breedId: 17, scrolls: true, allocation: {}, autoAllocate: true },
-		targets: [
-			{ stat: 'ap', op: '>=', value: 12 },
-			{ stat: 'mp', op: '>=', value: 6 },
-			{ stat: 'range', op: '>=', value: 6 }
-		],
-		combo: [
-			{ spellId: 13708, casts: 1 }, // Onde Céleste
-			{ spellId: 13724, casts: 1 } // Surcharge Runique
-		]
-	},
-	// Eniripsa 200, three fire spells, PA 12 / PM 6 / PO 5, one PA and one PM exo
-	eni: {
-		character: { level: 200, breedId: 7, scrolls: true, allocation: {}, autoAllocate: true },
-		targets: [
-			{ stat: 'ap', op: '>=', value: 12 },
-			{ stat: 'mp', op: '>=', value: 6 },
-			{ stat: 'range', op: '>=', value: 5 }
-		],
-		combo: [
-			{ spellId: 25861, casts: 1 },
-			{ spellId: 25860, casts: 1 },
-			{ spellId: 25856, casts: 1 }
-		],
-		exos: [
-			{ stat: 'ap', value: 1, count: 1 },
-			{ stat: 'mp', value: 1, count: 1 }
-		]
-	},
-	// Huppermage crit build: 6 spells, no Dracorunes, PA/PM/PO/crit exos, 3 Dofus locked
-	crit: {
-		character: { level: 200, breedId: 17, scrolls: true, allocation: {}, autoAllocate: true },
-		targets: [
-			{ stat: 'ap', op: '>=', value: 12 },
-			{ stat: 'mp', op: '>=', value: 6 },
-			{ stat: 'range', op: '>=', value: 6 }
-		],
-		lockedItems: [7754, 6980, 739], // Dofus Ocre, Vulbis, Turquoise
-		exos: [
-			{ stat: 'ap', value: 1, count: 1 },
-			{ stat: 'range', value: 1, count: 1 },
-			{ stat: 'mp', value: 1, count: 1 },
-			{ stat: 'crit', value: 4, count: 1 }
-		],
-		combo: [13718, 13709, 13708, 13713, 13712, 14342].map((spellId) => ({ spellId, casts: 1 })), // Volcan, Lances Telluriques, Onde Céleste, Tribut, Tison, Torrent Arcanique
-		allowDracorunes: false
-	},
-	// Stats only: Huppermage PA 12 / PM 6, 30 % res everywhere, max Vitalité + 2 × Intelligence
-	tank: {
-		character: { level: 200, breedId: 17, scrolls: true, allocation: {}, autoAllocate: true },
-		targets: [
-			{ stat: 'ap', op: '>=', value: 12 },
-			{ stat: 'mp', op: '>=', value: 6 },
-			{ stat: 'resPctAll', op: '>=', value: 30 }
-		],
-		weights: { vitality: 1, intelligence: 2 },
-		combo: []
-	}
-};
-const preset = presets[process.env.QUERY ?? 'hupper'];
-const q = sanitizeQuery({
-	weights: {},
-	range: 'ranged',
-	critMode: 'expected',
-	rollMode: 'max',
-	...preset,
-	allowDracorunes: process.env.RUNES ? process.env.RUNES !== '0' : (preset.allowDracorunes ?? true),
+const name = (process.env.QUERY ?? 'hupper') as BenchmarkName;
+if (!(name in BENCHMARKS)) throw new Error(`QUERY must be one of ${Object.keys(BENCHMARKS).join(', ')}`);
+const q = benchmarkQuery(name, {
+	...(process.env.RUNES ? { allowDracorunes: process.env.RUNES !== '0' } : {}),
 	alternatives: Number(process.env.ALT ?? 0),
 	timeLimit: time
 });
