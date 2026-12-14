@@ -10,3 +10,32 @@
 - Enable the guard hook once per clone: `git config core.hooksPath .githooks`
   (`npm install` does this through the `prepare` script). The
   "Commit attribution" CI workflow fails on any commit that breaks this rule.
+
+## Where things are
+
+README.md "How it works" has the file map, the model, the Dracorune rules and the search
+steps. In short: `src/lib/core/` is the solver (plain TypeScript, no UI), `solve.ts` drives it,
+`src/routes/+page.svelte` is the form, `src/lib/components/` the results.
+
+## Checking a change
+
+- `npm run check` (type check) and `npm test` (149 tests, about 30 s). CI runs both on every push.
+- `src/lib/core/realdata.test.ts` and `benchmarks.test.ts` pin damage values and solver scores
+  on the real data. If a change is meant to move one (formula fix, data refresh), check the new
+  value, then update the pin in `src/lib/core/test-realdata.ts`; never loosen a tolerance to
+  get green.
+- `npx tsx scripts/bench.ts 60` measures search quality the way the browser runs it
+  (`QUERY=hupper|eni|crit|tank`, `PAR=4`). Use it before changing `solve.ts`.
+
+## Solver decisions to keep
+
+- The local search tries pairs of slot kinds, then triples. Keep the triples: the owner chose
+  to keep them when the search was sped up. Quadruples were tried and found nothing more.
+- The final full-model pass was dropped on purpose: it never improved a build in the benchmarks.
+- Every build shown is re-scored with the exact formula (`evaluate.ts`); the model's own
+  objective is only an approximation (linearized multipliers, crit around the build).
+
+## UI text
+
+Every visible string is in `src/lib/i18n/`: `fr.ts` defines the keys, and `en.ts`, `es.ts`,
+`pt.ts` must have the same ones (the type check enforces it). French is the default language.
