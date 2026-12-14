@@ -8,10 +8,10 @@
  *     in parallel. Exact single swaps then catch what the linearised objective missed, and a
  *     "kernel" model (all slots free, promising items only) finds multi-slot moves such as
  *     switching sets.
- *  3. The full model (with set bonuses), warm-started from that build, gets a short slot per crit
- *     level; if it improves, step 2 runs again. The search ends once nothing improves.
- *  4. Every build is scored with the exact formula; the best wins. Alternatives come from
- *     no-good cuts.
+ *  3. The search ends once nothing improves. (A last pass of the full model, warm-started from
+ *     the best build, was dropped: it never found a better build in the benchmarks.)
+ *  4. Every build is scored with the exact formula; the best wins. Alternatives are the best
+ *     other builds met on the way.
  */
 import { CHARACTERISTICS, type Characteristic, type StatKey } from './stats';
 import { COST_TIERS } from './character';
@@ -367,7 +367,7 @@ export async function solveQuery(
 			// With a valid start, a few seconds: the local search improves it much faster.
 			r = await run(m, fastSeed ? startFor(fastSeed, m, prepFast) : undefined, reached ? Math.min(3, budget / 6) : budget / 3, listenFast(m));
 		}
-		if (ok(r)) {
+		if (r && ok(r)) {
 			seed = evaluate(extract(r, m, prepFast));
 			offer(seed);
 		} else {
@@ -400,13 +400,12 @@ export async function solveQuery(
 		}
 	}
 
-	// Phase 2: local search, then the full model.
+	// Phase 2: local search.
 	//
 	// Measured on large queries (2 000 candidates with Dracorunes and all set bonuses), the full
 	// model rarely improves on the first build within its time, while the local search (small
-	// models, a few slot kinds free and the rest fixed) finds every gain in seconds. So the local
-	// search runs first; the full models then start from its result and only get the time the
-	// local search did not need. The search ends early once neither finds anything better.
+	// models, a few slot kinds free and the rest fixed) finds every gain in seconds. It is not
+	// solved here at all any more; the search ends once the local search finds nothing better.
 	type Best = { build: Evaluated; opts: ModelOptions; model?: BuiltModel };
 	let best: Best | undefined;
 	const taylorOf = (b: Evaluated): TaylorPoint => {
@@ -664,45 +663,6 @@ export async function solveQuery(
 	await settle();
 	await kernelRounds([2, 3]);
 
-	// Full models per crit level, warm-started from the best build. Exact when small enough
-	// (all set bonuses at once); otherwise first without set bonuses, then with the bonuses of
-	// the sets that build and the incumbent use. In the benchmarks (scripts/bench.ts) they never
-	// improved on a settled local search, so they only get a sixth of the time spent so far (at
-	// least 3 s; small models are often proven optimal in that time), not the whole budget: the
-	// search ends early instead. If one does improve, the local search runs again from it.
-	const fullEnd = Date.now() + 1000 * Math.max(3, (Date.now() - t0) / 6000);
-	const fullLeft = () => Math.min(left(), (fullEnd - Date.now()) / 1000);
-	for (let pass = 0; pass < 3 && best && fullLeft() > 1; pass++) {
-		let improved = false;
-		let allProven = true;
-		const levels = prep.levels;
-		for (const [li, level] of levels.entries()) {
-			if (fullLeft() <= 1) {
-				allProven = false;
-				break;
-			}
-			onProgress(levels.length > 1 ? { key: 'optimizeCrit', args: [level.critMin, li + 1, levels.length] } : { key: 'optimize' });
-			const share = Math.max(0.5, fullLeft()) / (levels.length - li);
-			const steps: Array<ReadonlySet<number> | undefined> = exactSets ? [undefined] : [new Set<number>(), undefined];
-			let picked: Evaluated | undefined;
-			for (const [si, step] of steps.entries()) {
-				const inc = (best as Best).build;
-				const setIds = exactSets ? undefined : (step ?? setsOf(picked, inc));
-				const o: ModelOptions = { levels: [level], taylor: taylorOf(inc), mode, penaltyCap, setIds };
-				const m = buildModel(prep, query, o);
-				const cap = steps.length === 1 ? share : share * (si === 0 ? 0.6 : 0.4);
-				const r = await run(m, startFor(inc, m, prep), cap, listen(m));
-				if (r.status !== 'optimal' || !exactSets) allProven = false;
-				if (!ok(r)) continue;
-				const b = evaluate(extract(r, m, prep));
-				offer(b);
-				if (take(b, o, m)) improved = true;
-				if (!picked || b.score > picked.score + 1e-9) picked = b;
-			}
-		}
-		if (!improved || allProven) break;
-		await settle();
-	}
 	// A build streamed by a solve that was not taken (a full model's or the first step's
 	// incumbent) can still be the best one met.
 	if (bestSoFar && best && better(bestSoFar, best.build)) {

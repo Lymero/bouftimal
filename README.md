@@ -146,9 +146,9 @@ improves any more. The search runs in steps:
    and for each target, the best build's items and the other items of their sets. It finds
    moves the local search can't, such as swapping two whole sets at once (Gein for Strigide +
    Cycloïde: 6 slots); then steps 2 and 3 again;
-5. the full model, warm-started from the best build, once per crit level, for a sixth of the
-   time spent so far (at least 3 s). In the benchmarks it never beat the steps above, so it no
-   longer gets the whole budget; if it does improve, steps 2 and 3 run again;
+5. that's it: the search ends there. A last pass of the full model (every item, all set
+   bonuses), warm-started from the best build, used to follow; it never found a better build in
+   the benchmarks, so it was dropped;
 6. alternatives, if asked for: the best other builds the search met along the way (each with a
    different set of items), so they cost no extra time. Only when there are not enough of them
    does the full model with "not this build again" cuts fill in.
