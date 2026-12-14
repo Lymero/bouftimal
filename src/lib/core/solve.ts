@@ -62,6 +62,11 @@ export interface SolveMsg {
 export interface SolveOptions {
 	/** How many local-search models may be solved at the same time (one worker each). */
 	parallel?: number;
+	/**
+	 * Stops the search: no new solve starts and every phase ends, so the best build so far comes
+	 * back at once (the runner ends the solves already running).
+	 */
+	signal?: AbortSignal;
 }
 
 export type ProgressFn = (msg: SolveMsg) => void;
@@ -230,13 +235,15 @@ export async function solveQuery(
 
 	/** Total time budget (s). Each solve gets at most what is left. */
 	const budget = query.timeLimit ?? DEFAULT_TIME_LIMIT;
-	const remaining = () => Math.max(1, budget - (Date.now() - t0) / 1000);
+	const aborted = () => !!opts.signal?.aborted;
+	const remaining = () => (aborted() ? 0 : Math.max(1, budget - (Date.now() - t0) / 1000));
 	const run = async (
 		model: BuiltModel,
 		start?: Map<string, number>,
 		cap = Infinity,
 		onIncumbent?: (values: Map<string, number>) => void
 	): Promise<LpRun> => {
+		if (aborted()) return { status: 'none', objective: NaN, values: new Map(), timeLimited: true };
 		solves++;
 		const r = await runner(model.lp, { timeLimit: Math.min(cap, remaining()), start, onIncumbent });
 		if (r.timeLimited) timeLimited = true;
@@ -543,7 +550,7 @@ export async function solveQuery(
 		if (!best) return false;
 		let improved = false;
 		const polishEnd = Date.now() + 3000; // cheap (a few ms per round), but bounded
-		for (let round = 0; round < 30 && Date.now() < polishEnd; round++) {
+		for (let round = 0; round < 30 && Date.now() < polishEnd && !aborted(); round++) {
 			const cur = (best as Best).build;
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;

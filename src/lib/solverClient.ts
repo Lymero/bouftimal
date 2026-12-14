@@ -28,8 +28,8 @@ export function cancelSolve() {
 
 /**
  * Runs a solve in the Web Worker. HiGHS can occasionally spend a long time in one blocking
- * step, so the time budget is enforced here: when it runs out, the worker is killed and the
- * best build it streamed so far is returned.
+ * step, so the time budget is enforced here too: when it runs out, the search is told to stop
+ * (and killed if it does not answer), and the best build so far is returned.
  */
 export function runSolve(
 	query: SolveQuery,
@@ -41,19 +41,33 @@ export function runSolve(
 	return new Promise((resolve, reject) => {
 		let snapshot: SolveResult | undefined;
 		let done = false;
+		let stopping = false;
+		let killTimer: ReturnType<typeof setTimeout> | undefined;
 		const finish = (r: SolveResult | Error) => {
 			if (done) return;
 			done = true;
 			clearTimeout(timer);
+			clearTimeout(killTimer);
 			w.removeEventListener('message', onMessage);
 			w.removeEventListener('error', onError);
 			stopCurrent = undefined;
 			if (r instanceof Error) reject(r);
 			else resolve(r);
 		};
-		const stop = () => {
+		/** Kills the worker (it did not answer): the best build it streamed is the result. */
+		const kill = () => {
 			killWorker();
 			finish(snapshot ?? new Error(t.stoppedNone));
+		};
+		/**
+		 * Asks the search to end: it answers with the best build so far, and the worker stays
+		 * alive with the data and HiGHS loaded for the next search. Killed if it does not answer.
+		 */
+		const stop = () => {
+			if (stopping || done) return;
+			stopping = true;
+			w.postMessage({ type: 'stop', id } satisfies WorkerRequest);
+			killTimer = setTimeout(kill, 2500);
 		};
 		stopCurrent = stop;
 		const budgetMs = ((query.timeLimit ?? DEFAULT_TIME_LIMIT) + 3) * 1000;
@@ -66,7 +80,7 @@ export function runSolve(
 				snapshot = m.result;
 				onSnapshot(m.result);
 			}
-			else if (m.type === 'done') finish(m.result);
+			else if (m.type === 'done') finish(stopping && !m.result.builds.length ? (snapshot ?? new Error(t.stoppedNone)) : m.result);
 			else finish(new Error(m.message));
 		};
 		w.addEventListener('message', onMessage);

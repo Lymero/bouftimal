@@ -9,11 +9,21 @@ import type { LpRequest, LpResponse } from './lp.worker.ts';
  * Up to `poolSize` solves run at the same time, each in its own worker (the local search sends
  * several small models at once); further calls wait for a free worker.
  */
-export function lpWorkerRunner(makeWorker: () => Worker, graceMs = 1000, poolSize = 1): LpRunner {
+export type AbortableRunner = LpRunner & {
+	/**
+	 * Ends every running solve now (its worker is killed; the solve returns the last solution it
+	 * streamed). Idle workers, with HiGHS already loaded, are kept for the next search.
+	 */
+	abort: () => void;
+};
+
+export function lpWorkerRunner(makeWorker: () => Worker, graceMs = 1000, poolSize = 1): AbortableRunner {
 	const idle: Worker[] = [];
 	let busy = 0;
 	const waiting: Array<() => void> = [];
 	let nextId = 1;
+	/** Ends a running solve with what it has so far. */
+	const running = new Set<() => void>();
 	const acquire = async (): Promise<Worker> => {
 		while (busy >= poolSize) await new Promise<void>((r) => waiting.push(r));
 		busy++;
@@ -24,8 +34,15 @@ export function lpWorkerRunner(makeWorker: () => Worker, graceMs = 1000, poolSiz
 		busy--;
 		waiting.shift()?.();
 	};
-	return async (lp, opts) => {
+	/** Bumped by abort(): solves that were still waiting for a worker then don't start. */
+	let epoch = 0;
+	const run: LpRunner = async (lp, opts) => {
+		const e = epoch;
 		const w = await acquire();
+		if (e !== epoch) {
+			release(w);
+			return { status: 'none', objective: NaN, values: new Map(), timeLimited: true };
+		}
 		return new Promise<LpRun>((resolve) => {
 			const id = nextId++;
 			let last: { values: Map<string, number>; objective: number } | undefined;
@@ -34,9 +51,12 @@ export function lpWorkerRunner(makeWorker: () => Worker, graceMs = 1000, poolSiz
 				last
 					? { status: 'feasible', objective: last.objective, values: last.values, timeLimited: true }
 					: { status: 'none', objective: NaN, values: new Map(), timeLimited: true };
+			const kill = () => settle(fromLast(), false);
+			running.add(kill);
 			const settle = (r: LpRun, alive: boolean) => {
 				if (settled) return;
 				settled = true;
+				running.delete(kill);
 				clearTimeout(timer);
 				w.removeEventListener('message', onMessage);
 				w.removeEventListener('error', onError);
@@ -61,4 +81,9 @@ export function lpWorkerRunner(makeWorker: () => Worker, graceMs = 1000, poolSiz
 			w.postMessage(req);
 		});
 	};
+	const abort = () => {
+		epoch++;
+		for (const kill of [...running]) kill();
+	};
+	return Object.assign(run, { abort });
 }
