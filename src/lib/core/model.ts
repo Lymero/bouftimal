@@ -15,7 +15,7 @@
  */
 import { COST_TIERS, DERIVED_STATS, nakedStats, statPoints, valueForPoints } from './character';
 import { exoEligible, normalizeExos, type ExoOffer } from './exo';
-import { comboLinear, type LinearExpr } from './damage';
+import { comboLinear, resFactors, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
 import type { SolveQuery } from './query';
@@ -453,9 +453,12 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			const B0 = 1 + m2 / 100;
 			const rangeStat: StatKey = query.range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct';
 			// f(level) = dw * [A0 B0 E_level(x) + E0 B0 (m1 - m1_0)/100 + E0 A0 (m2 - m2_0)/100]
+			const res = resFactors(query.targetRes, query.range);
+			// The target's fixed resistances (post) come off after the multipliers: a constant at
+			// one crit level, but they make the levels' damages differ.
 			const objectiveFor = (level: CritLevel): LinearExpr => {
-				const e = comboLinear(combo, level);
-				const out: LinearExpr = { constant: dw * A0 * B0 * e.constant, coef: {} };
+				const e = comboLinear(combo, level, res);
+				const out: LinearExpr = { constant: dw * (A0 * B0 * e.constant + (e.post ?? 0)), coef: {} };
 				for (const [st, v] of Object.entries(e.coef)) out.coef[st as StatKey] = dw * A0 * B0 * (v ?? 0);
 				if (E0 > 0) {
 					out.coef.spellDmgPct = (out.coef.spellDmgPct ?? 0) + (dw * E0 * B0) / 100;
@@ -465,7 +468,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 				return out;
 			};
 			const levels: CritLevel[] = opts.levels.length ? opts.levels : [{ critMin: 0 }];
-			damageExpr = comboLinear(combo, levels[0]);
+			damageExpr = comboLinear(combo, levels[0], res);
 			if (levels.length === 1) {
 				const f = objectiveFor(levels[0]);
 				const cm = levels[0].critMin ?? 0;

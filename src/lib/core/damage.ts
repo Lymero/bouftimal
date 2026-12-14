@@ -15,6 +15,12 @@
  * Crit chance = base crit of the spell + Critique, capped to [0, 100] %. Spells with 0 base crit
  * cannot crit.
  *
+ * Target resistances (default none), applied to each hit after the caster's multipliers:
+ *   hit = floor( hit * (100 - %Rés. distance | %Rés. mêlée) / 100 )
+ *   hit = max(0, floor( (hit - Rés. fixe_e [- Rés. critiques]) * (100 - %Rés_e) / 100 ))
+ * Fixed resistances come before % resistances; Rés. critiques only on critical hits (it offsets
+ * Dommages critiques). Poison ticks and life-based lines take the element's resistances only.
+ *
  * Everything before the % multipliers is linear in item stats, which is what lets the solver
  * maximize damage exactly (see model.ts for how crit chance and % multipliers are handled).
  */
@@ -23,8 +29,77 @@ import type { Spell, SpellDamageLine } from './types';
 
 export type RangeKind = 'ranged' | 'melee';
 
+/**
+ * Resistances of the target the damage is scored against. Missing values are 0: the default,
+ * a target without resistances.
+ */
+export interface TargetRes {
+	/** % resistance per element (negative: a weakness). */
+	pct?: Partial<Record<Element, number>>;
+	/** Fixed resistance per element. */
+	fixed?: Partial<Record<Element, number>>;
+	/** Résistances critiques, taken off critical hits. */
+	crit?: number;
+	/** % Résistance distance, for ranged hits. */
+	ranged?: number;
+	/** % Résistance mêlée, for melee hits. */
+	melee?: number;
+}
+
+/** A target's resistances as the formulas use them, for one range. */
+export interface ResFactors {
+	/** (100 - %Rés_e) / 100 per element. */
+	factor: Record<Element, number>;
+	fixed: Record<Element, number>;
+	crit: number;
+	/** (100 - %Rés. distance | mêlée) / 100. */
+	range: number;
+}
+
+const NO_RES: ResFactors = {
+	factor: { neutral: 1, earth: 1, fire: 1, water: 1, air: 1 },
+	fixed: { neutral: 0, earth: 0, fire: 0, water: 0, air: 0 },
+	crit: 0,
+	range: 1
+};
+
+const pctFactor = (pct: number | undefined) => Math.max(0, 100 - Math.min(100, pct ?? 0)) / 100;
+
+let memo: { res: TargetRes; range: RangeKind; f: ResFactors } | undefined;
+
+export function resFactors(res: TargetRes | undefined, range: RangeKind): ResFactors {
+	if (!res) return NO_RES;
+	if (memo && memo.res === res && memo.range === range) return memo.f;
+	const f = computeFactors(res, range);
+	memo = { res, range, f };
+	return f;
+}
+
+function computeFactors(res: TargetRes, range: RangeKind): ResFactors {
+	const factor = { ...NO_RES.factor };
+	const fixed = { ...NO_RES.fixed };
+	for (const el of Object.keys(factor) as Element[]) {
+		factor[el] = pctFactor(res.pct?.[el]);
+		fixed[el] = res.fixed?.[el] ?? 0;
+	}
+	return { factor, fixed, crit: res.crit ?? 0, range: pctFactor(range === 'melee' ? res.melee : res.ranged) };
+}
+
+/** Whether a target has any resistance (or weakness) at all. */
+export function hasRes(res: TargetRes | undefined): boolean {
+	if (!res) return false;
+	const any = (v: Partial<Record<Element, number>> | undefined) => Object.values(v ?? {}).some((x) => !!x);
+	return any(res.pct) || any(res.fixed) || !!res.crit || !!res.ranged || !!res.melee;
+}
+
+/** A hit after the target's resistances of its element (fixed first, then %). */
+const resist = (hit: number, f: ResFactors, el: Element, crit: boolean) =>
+	Math.max(0, Math.floor((hit - f.fixed[el] - (crit ? f.crit : 0)) * f.factor[el] + 1e-9));
+
 export interface DamageOptions {
 	range: RangeKind;
+	/** Resistances of the target (default: none). */
+	res?: TargetRes;
 	/** Character level, for spells based on the caster's life (default 200). */
 	level?: number;
 	/**
@@ -83,11 +158,18 @@ export function lineHit(
 		for (const el of line.alts) sum += lineHit({ ...line, element: el, pick: undefined }, base, stats, crit, opts, weapon);
 		return sum / line.alts.length;
 	}
-	if (line.kind === 'hp') return Math.floor((base * (baseLife(opts.level) + g(stats, 'vitality'))) / 100 + 1e-9);
+	const res = opts.res ? resFactors(opts.res, opts.range) : undefined;
+	if (line.kind === 'hp') {
+		const hit = Math.floor((base * (baseLife(opts.level) + g(stats, 'vitality'))) / 100 + 1e-9);
+		return res ? resist(hit, res, line.element, false) : hit;
+	}
 	const element = elementOf(line, stats);
 	const carac = g(stats, ELEMENT_STAT[element]);
 	const scale = Math.max(0, 100 + carac + g(stats, 'power') + (weapon ? g(stats, 'weaponPower') : 0));
-	if (line.kind === 'poison') return Math.floor((base * scale) / 100 + 1e-9) * (line.turns ?? 1);
+	if (line.kind === 'poison') {
+		const tick = Math.floor((base * scale) / 100 + 1e-9);
+		return (res ? resist(tick, res, element, false) : tick) * (line.turns ?? 1);
+	}
 	const flat =
 		g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]) + (crit ? g(stats, 'critDamage') : 0);
 	let hit = Math.floor((base * scale) / 100 + flat + 1e-9);
@@ -95,6 +177,10 @@ export function lineHit(
 	hit = Math.floor((hit * Math.max(0, 100 + g(stats, weapon ? 'weaponDmgPct' : 'spellDmgPct'))) / 100 + 1e-9);
 	const rangePct = opts.range === 'melee' ? g(stats, 'meleeDmgPct') : g(stats, 'rangedDmgPct');
 	hit = Math.floor((hit * Math.max(0, 100 + rangePct)) / 100 + 1e-9);
+	if (res) {
+		hit = Math.floor(hit * res.range + 1e-9);
+		hit = resist(hit, res, element, crit);
+	}
 	return hit;
 }
 
@@ -130,48 +216,67 @@ export function spellDamage(spell: Spell, stats: StatVec, opts: DamageOptions): 
 	return { normal, critical, critChance: c, expected: (1 - c) * normal.avg + c * critical.avg };
 }
 
-/** Linear expression: constant + sum(coef[stat] * stat). */
+/**
+ * Linear expression: constant + sum(coef[stat] * stat), before the % multipliers. `post` is added
+ * after them: what the target's fixed resistances take off (negative or 0).
+ */
 export interface LinearExpr {
 	constant: number;
 	coef: StatVec;
+	post?: number;
 }
 
 function addCoef(e: LinearExpr, k: StatKey, v: number) {
 	e.coef[k] = (e.coef[k] ?? 0) + v;
 }
 
-function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e: LinearExpr, weapon = false) {
+function linesLinear(
+	lines: SpellDamageLine[],
+	crit: boolean,
+	weight: number,
+	e: LinearExpr,
+	weapon = false,
+	res: ResFactors = NO_RES
+) {
 	for (const l of lines) {
 		if (l.share !== undefined && l.share !== 1) {
-			linesLinear([{ ...l, share: undefined }], crit, weight * l.share, e, weapon);
+			linesLinear([{ ...l, share: undefined }], crit, weight * l.share, e, weapon, res);
 			continue;
 		}
 		if (l.pick === 'random' && l.alts?.length) {
 			const share = weight / l.alts.length;
-			linesLinear(l.alts.map((el) => ({ ...l, element: el, pick: undefined })), crit, share, e, weapon);
+			linesLinear(l.alts.map((el) => ({ ...l, element: el, pick: undefined })), crit, share, e, weapon, res);
 			continue;
 		}
 		const avg = (l.min + l.max) / 2;
+		// the target's % resistances scale the line, its fixed ones come off after the multipliers
+		const kept = res.factor[l.element];
 		if (l.kind === 'hp') {
-			e.constant += (weight * avg * baseLife()) / 100;
-			addCoef(e, 'vitality', (weight * avg) / 100);
+			const w = weight * kept;
+			e.constant += (w * avg * baseLife()) / 100;
+			addCoef(e, 'vitality', (w * avg) / 100);
+			e.post = (e.post ?? 0) - w * res.fixed[l.element];
 			continue;
 		}
 		if (l.kind === 'poison') {
 			// Over its whole duration, scaled by characteristic and Puissance only.
-			const w = weight * (l.turns ?? 1);
+			const w = weight * (l.turns ?? 1) * kept;
 			e.constant += w * avg;
 			addCoef(e, ELEMENT_STAT[l.element], (w * avg) / 100);
 			addCoef(e, 'power', (w * avg) / 100);
+			e.post = (e.post ?? 0) - w * res.fixed[l.element];
 			continue;
 		}
-		e.constant += weight * avg;
-		addCoef(e, ELEMENT_STAT[l.element], (weight * avg) / 100);
-		addCoef(e, 'power', (weight * avg) / 100);
-		if (weapon) addCoef(e, 'weaponPower', (weight * avg) / 100);
-		addCoef(e, 'damage', weight);
-		addCoef(e, ELEMENT_DAMAGE[l.element], weight);
-		if (crit) addCoef(e, 'critDamage', weight);
+		const w = weight * kept * res.range;
+		e.constant += w * avg;
+		addCoef(e, ELEMENT_STAT[l.element], (w * avg) / 100);
+		addCoef(e, 'power', (w * avg) / 100);
+		if (weapon) addCoef(e, 'weaponPower', (w * avg) / 100);
+		addCoef(e, 'damage', w);
+		addCoef(e, ELEMENT_DAMAGE[l.element], w);
+		if (crit) addCoef(e, 'critDamage', w);
+		const fixed = res.fixed[l.element] + (crit ? res.crit : 0);
+		if (fixed) e.post = (e.post ?? 0) - weight * kept * fixed;
 	}
 }
 
@@ -180,11 +285,11 @@ function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e:
  *   (1 - c) * normal + c * critical
  * This is linear in the stats.
  */
-export function expectedDamageLinear(spell: Spell, c: number): LinearExpr {
+export function expectedDamageLinear(spell: Spell, c: number, res?: ResFactors): LinearExpr {
 	const e: LinearExpr = { constant: 0, coef: {} };
 	const crit = spell.critical.length ? c : 0;
-	linesLinear(spell.normal, false, 1 - crit, e, spell.weapon);
-	if (crit > 0) linesLinear(spell.critical, true, crit, e, spell.weapon);
+	linesLinear(spell.normal, false, 1 - crit, e, spell.weapon, res);
+	if (crit > 0) linesLinear(spell.critical, true, crit, e, spell.weapon, res);
 	return e;
 }
 
@@ -236,6 +341,8 @@ export interface ComboDamage {
 	expected: number;
 	/** The fixed crit chance used, if any (crit modes "no crit" / "always crit"). */
 	fixedCrit?: number;
+	/** The target's resistances, if any. */
+	res?: TargetRes;
 }
 
 export const canCrit = (spell: Spell) => spell.critChance > 0 && spell.critical.length > 0;
@@ -266,24 +373,29 @@ export function comboDamage(combo: Combo, stats: StatVec, opts: DamageOptions): 
 	const spells = combo.map(({ spell, casts }) => ({ spell, casts, result: spellDamage(spell, stats, opts) }));
 	const out: ComboDamage = { spells, expected: spells.reduce((s, x) => s + x.casts * x.result.expected, 0) };
 	if (opts.fixedCrit !== undefined) out.fixedCrit = opts.fixedCrit;
+	if (hasRes(opts.res)) out.res = opts.res;
 	return out;
 }
 
-/** Linear expected combo damage (before % multipliers) at a crit level. */
-export function comboLinear(combo: Combo, level: CritLevel): LinearExpr {
+/** Linear expected combo damage (before % multipliers) at a crit level, against a target. */
+export function comboLinear(combo: Combo, level: CritLevel, res?: ResFactors): LinearExpr {
 	const out: LinearExpr = { constant: 0, coef: {} };
 	for (const { spell, casts } of combo) {
-		const e = expectedDamageLinear(spell, critAt(spell, level));
+		const e = expectedDamageLinear(spell, critAt(spell, level), res);
 		out.constant += casts * e.constant;
+		if (e.post) out.post = (out.post ?? 0) + casts * e.post;
 		for (const [k, v] of Object.entries(e.coef)) addCoef(out, k as StatKey, casts * (v ?? 0));
 	}
 	return out;
 }
 
-/** Expected combo damage before % multipliers, with the build's actual crit chances. */
-export function comboPreMultiplier(combo: Combo, stats: StatVec): number {
+/**
+ * Expected combo damage before % multipliers, with the build's actual crit chances (what the
+ * target's % resistances leave of it; its fixed resistances are not in it).
+ */
+export function comboPreMultiplier(combo: Combo, stats: StatVec, res?: ResFactors): number {
 	let v = 0;
-	for (const { spell, casts } of combo) v += casts * evalLinear(expectedDamageLinear(spell, critChance(spell, stats)), stats);
+	for (const { spell, casts } of combo) v += casts * evalLinear(expectedDamageLinear(spell, critChance(spell, stats), res), stats);
 	return v;
 }
 

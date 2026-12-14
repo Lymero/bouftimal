@@ -30,11 +30,11 @@ export function statImpacts(ev: BuildEvaluation, range: RangeKind): Map<StatKey,
 	const out = new Map<StatKey, StatImpact>();
 	const combo = comboOf(ev);
 	if (!combo.length) return out;
-	const base = comboDamage(combo, ev.total, { range, fixedCrit: ev.damage?.fixedCrit }).expected;
+	const base = comboDamage(combo, ev.total, { range, fixedCrit: ev.damage?.fixedCrit, res: ev.damage?.res }).expected;
 	for (const k of comboDamageStats(combo, range, ev.damage?.fixedCrit, ev.total)) {
 		const step = STEP[k] ?? 1;
 		const stats: StatVec = { ...ev.total, [k]: (ev.total[k] ?? 0) + step };
-		const gain = comboDamage(combo, stats, { range, fixedCrit: ev.damage?.fixedCrit }).expected - base;
+		const gain = comboDamage(combo, stats, { range, fixedCrit: ev.damage?.fixedCrit, res: ev.damage?.res }).expected - base;
 		out.set(k, { step, gain, share: base > 0 ? gain / base : 0 });
 	}
 	return out;

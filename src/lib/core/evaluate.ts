@@ -8,7 +8,7 @@ import {
 	type CharacterBase
 } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
-import { comboDamage, type Combo, type ComboDamage, type RangeKind } from './damage';
+import { comboDamage, type Combo, type ComboDamage, type RangeKind, type TargetRes } from './damage';
 import { setBonus } from './items';
 import { expandTargets, fixedCritOf, type CritMode, type Target } from './query';
 export { fixedCritOf };
@@ -44,7 +44,9 @@ export function evaluateBuild(
 	combo: Combo | undefined,
 	range: RangeKind,
 	/** "normal" / "critical": damage as if no spell / every spell crits (as the solver models it). */
-	critMode: CritMode = 'expected'
+	critMode: CritMode = 'expected',
+	/** Resistances of the target (default: none). */
+	res?: TargetRes
 ): BuildEvaluation {
 	const total: StatVec = {};
 	const baseChars: StatVec = {};
@@ -99,6 +101,6 @@ export function evaluateBuild(
 		pointsAvailable: statPoints(character.level),
 		unmetConditions: unmet,
 		targets: reports,
-		damage: combo ? comboDamage(combo, total, { range, level: character.level, fixedCrit: fixedCritOf(critMode) }) : undefined
+		damage: combo ? comboDamage(combo, total, { range, level: character.level, fixedCrit: fixedCritOf(critMode), res }) : undefined
 	};
 }

@@ -120,6 +120,18 @@ export const fr = {
 	resFixedAll: 'Rés. fixes (tous éléments)',
 	res30: 'Rés. ≥ 30 %',
 	res30Help: 'Au moins 30 % de résistance dans chaque élément',
+	targetRes: 'Résistances de la cible',
+	targetResHint:
+		'Les dommages sont comptés contre ces résistances : les fixes d’abord, puis les %, les rés. critiques sur les coups critiques. Tout à 0 : une cible sans résistance.',
+	resPresetNone: 'Aucune',
+	resPresetPvp: (pct: number) => `PvP ${pct} %`,
+	resPresetHelp: (pct: number, fixed: number, crit: number, range: number) =>
+		`Profil PvP indicatif : ${pct} % et ${fixed} fixes dans chaque élément, ${crit} rés. critiques${range ? `, ${range} % distance et mêlée` : ''}. Modifiable ensuite.`,
+	resFixed: 'Fixe',
+	resFixedN: (n: number) => `${n} fixe${Math.abs(n) > 1 ? 's' : ''}`,
+	critResN: (n: number) => `${n} rés. crit.`,
+	rangeResN: (n: number, range: 'ranged' | 'melee') => `${n} % ${range === 'melee' ? 'mêlée' : 'distance'}`,
+	vsTarget: 'Contre',
 	remove: 'Supprimer',
 	operator: 'Opérateur',
 	operatorHelp: '≥, ≤ ou =',

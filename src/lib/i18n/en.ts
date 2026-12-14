@@ -25,6 +25,18 @@ const t: Messages = {
 	resFixedAll: 'Fixed res. (all elements)',
 	res30: 'Res. ≥ 30%',
 	res30Help: 'At least 30% resistance in every element',
+	targetRes: 'Target resistances',
+	targetResHint:
+		'Damage is counted against these resistances: fixed ones first, then %, critical resistance on critical hits. All 0: a target without resistances.',
+	resPresetNone: 'None',
+	resPresetPvp: (pct) => `PvP ${pct}%`,
+	resPresetHelp: (pct, fixed, crit, range) =>
+		`Rough PvP profile: ${pct}% and ${fixed} fixed in every element, ${crit} critical resistance${range ? `, ${range}% ranged and melee` : ''}. Editable afterwards.`,
+	resFixed: 'Fixed',
+	resFixedN: (n) => `${n} fixed`,
+	critResN: (n) => `${n} crit. res.`,
+	rangeResN: (n, range) => `${n}% ${range === 'melee' ? 'melee' : 'ranged'}`,
+	vsTarget: 'Against',
 	remove: 'Remove',
 	operator: 'Operator',
 	operatorHelp: '≥, ≤ or =',

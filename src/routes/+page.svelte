@@ -11,8 +11,9 @@
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { spellAtLevel, spellsForBreed } from '#lib/core/spells.ts';
-	import { canCrit } from '#lib/core/damage.ts';
-	import { CHARACTERISTICS, STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
+	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
+	import { CHARACTERISTICS, ELEMENTS, STAT_KEYS, type Element, type StatKey } from '#lib/core/stats.ts';
+	import { RES_PRESETS, resSummary, sameRes, type ResPreset } from '#lib/targetRes.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
 	import { LANGS, elementLabels, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
@@ -120,6 +121,7 @@
 		const m = /[#&]q=([^&]+)/.exec(location.hash);
 		const fromUrl = m ? decodeQuery(m[1]) : null;
 		if (fromUrl) query = fromUrl; // already sanitized (old links included)
+		resOpen = hasRes(query.targetRes);
 		// Old links with a damage weight: same objective with damage at 1 and the weights scaled.
 		const dw = query.damageWeight ?? 1;
 		if (dw !== 1 && dw > 0) {
@@ -190,6 +192,31 @@
 		weightRows = [...weightRows, { stat: stat as StatKey, value: EMPTY }];
 		focusLast('weights');
 	}
+
+	// --- target resistances: none by default; the fields write into query.targetRes.
+	type ResNum = number | undefined;
+	function setRes(kind: 'pct' | 'fixed', el: Element, v: ResNum): void;
+	function setRes(kind: 'crit' | 'ranged' | 'melee', el: null, v: ResNum): void;
+	function setRes(kind: keyof TargetRes, el: Element | null, v: ResNum) {
+		const r: TargetRes = query.targetRes ?? {};
+		if (el && (kind === 'pct' || kind === 'fixed')) r[kind] = { ...(r[kind] ?? {}), [el]: v };
+		else if (kind === 'crit' || kind === 'ranged' || kind === 'melee') r[kind] = v;
+		query.targetRes = r;
+	}
+	/** Open when a link brings resistances; then it stays as the player leaves it ("Aucune" does not close it). */
+	let resOpen = $state(false);
+	const resRangeKey = $derived(query.range === 'melee' ? 'melee' : 'ranged');
+	const resWords = $derived({
+		elementLabels,
+		pct: t.pct,
+		resFixedN: t.resFixedN,
+		critResN: t.critResN,
+		rangeResN: t.rangeResN,
+		sep: t.sep
+	});
+	const targetResText = $derived(resSummary(query.targetRes, query.range, resWords));
+	const presetLabel = (p: ResPreset) => (p.res ? t.resPresetPvp(p.pct) : t.resPresetNone);
+	const applyRes = (p: ResPreset) => (query.targetRes = p.res ? structuredClone(p.res) : undefined);
 
 	function addExo(ex: ExoOffer) {
 		const list = query.exos ?? [];
@@ -685,6 +712,67 @@
 							<option value="critical">{t.critCritical}</option>
 						</select>
 					</div>
+				{/if}
+				{#if hasCombo}
+					<!-- Resistances of the target the damage is counted against (none by default). -->
+					<details class="adv tres" bind:open={resOpen}>
+						<summary>{t.targetRes}{#if targetResText}<span class="tres-sum">{targetResText}</span>{/if}</summary>
+						<p class="adv-hint">{t.targetResHint}</p>
+						<div class="add-line tres-presets">
+							{#each RES_PRESETS as p (p.id)}
+								<button
+									type="button"
+									class="chip"
+									class:on={sameRes(query.targetRes, p.res)}
+									aria-pressed={sameRes(query.targetRes, p.res)}
+									title={p.res ? t.resPresetHelp(p.pct, p.fixed, p.crit, p.range) : undefined}
+									onclick={() => applyRes(p)}>{presetLabel(p)}</button
+								>
+							{/each}
+						</div>
+						<div class="tres-grid" role="group" aria-label={t.targetRes}>
+							<span></span>
+							{#each ELEMENTS as el (el)}<span class="tres-el">{elementLabels[el]}</span>{/each}
+							<span class="tres-kind">%</span>
+							{#each ELEMENTS as el (el)}
+								<input
+									type="number"
+									min="-100"
+									max="100"
+									placeholder="0"
+									aria-label={statLabels[`${el}ResPct`]}
+									title={statLabels[`${el}ResPct`]}
+									bind:value={() => query.targetRes?.pct?.[el], (v) => setRes('pct', el, v)}
+								/>
+							{/each}
+							<span class="tres-kind">{t.resFixed}</span>
+							{#each ELEMENTS as el (el)}
+								<input
+									type="number"
+									placeholder="0"
+									aria-label={statLabels[`${el}Res`]}
+									title={statLabels[`${el}Res`]}
+									bind:value={() => query.targetRes?.fixed?.[el], (v) => setRes('fixed', el, v)}
+								/>
+							{/each}
+						</div>
+						<div class="tres-extra">
+							<label>
+								<span>{statLabels.critRes}</span>
+								<input type="number" placeholder="0" bind:value={() => query.targetRes?.crit, (v) => setRes('crit', null, v)} />
+							</label>
+							<label>
+								<span>{statLabels[resRangeKey === 'melee' ? 'meleeResPct' : 'rangedResPct']}</span>
+								<input
+									type="number"
+									min="-100"
+									max="100"
+									placeholder="0"
+									bind:value={() => query.targetRes?.[resRangeKey], (v) => setRes(resRangeKey, null, v)}
+								/>
+							</label>
+						</div>
+					</details>
 				{/if}
 				<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
 				<details class="adv" open={weightRows.length > 0}>
@@ -1622,6 +1710,68 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 		pointer-events: none;
+	}
+	/* Target resistances: a 5-element grid, % and fixed rows */
+	.adv.tres summary {
+		width: auto;
+	}
+	.tres-sum {
+		margin-left: 8px;
+		font-size: 0.78rem;
+		font-weight: 700;
+		color: var(--text);
+	}
+	.tres-presets {
+		margin-bottom: 8px;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.chip.on {
+		color: var(--text);
+		border-color: var(--accent);
+		background: color-mix(in srgb, var(--accent) 14%, transparent);
+	}
+	.tres-grid {
+		display: grid;
+		grid-template-columns: auto repeat(5, minmax(0, 1fr));
+		gap: 4px 6px;
+		align-items: center;
+	}
+	.tres-grid input {
+		width: 100%;
+		min-width: 0;
+		box-sizing: border-box;
+		text-align: center;
+		padding-left: 4px;
+		padding-right: 4px;
+	}
+	.tres-el {
+		font-size: 0.72rem;
+		font-weight: 700;
+		text-align: center;
+		color: var(--muted);
+	}
+	.tres-kind {
+		font-size: 0.75rem;
+		color: var(--muted);
+		padding-right: 2px;
+	}
+	.tres-extra {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 6px;
+		margin-top: 8px;
+	}
+	.tres-extra label {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	.tres-extra input {
+		width: 100%;
+		box-sizing: border-box;
 	}
 	.adv summary {
 		cursor: pointer;

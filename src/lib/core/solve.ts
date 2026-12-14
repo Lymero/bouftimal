@@ -16,7 +16,7 @@
 import { CHARACTERISTICS, type Characteristic, type StatKey } from './stats';
 import { COST_TIERS } from './character';
 import { checkDnf } from './conditions';
-import { canCrit, comboLinear, comboPreMultiplier, evalLinear, expectedDamageLinear } from './damage';
+import { canCrit, comboLinear, comboPreMultiplier, evalLinear, expectedDamageLinear, resFactors } from './damage';
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
@@ -253,7 +253,8 @@ export async function solveQuery(
 			query.targets,
 			prep.combo,
 			query.range,
-			query.critMode
+			query.critMode,
+			query.targetRes
 		);
 		return { ...p, evaluation, score: exactScore(query, evaluation) };
 	};
@@ -320,6 +321,7 @@ export async function solveQuery(
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prep)));
 
 	const combo = prep.combo;
+	const res = resFactors(query.targetRes, query.range);
 	const zeroTaylor: TaylorPoint = { E0: 0, m1: 0, m2: 0 };
 	const hasMultipliers =
 		!!combo &&
@@ -412,7 +414,7 @@ export async function solveQuery(
 		if (!combo || !hasMultipliers) return zeroTaylor;
 		const tot = b.evaluation.total;
 		return {
-			E0: comboPreMultiplier(combo, tot),
+			E0: comboPreMultiplier(combo, tot, res),
 			m1: tot.spellDmgPct ?? 0,
 			m2: (query.range === 'melee' ? tot.meleeDmgPct : tot.rangedDmgPct) ?? 0
 		};
@@ -425,11 +427,19 @@ export async function solveQuery(
 		if (!combo) return undefined;
 		const tot = b.evaluation.total;
 		const c0 = tot.crit ?? 0;
+		// The model scales the gain by the % multipliers; the target's fixed resistances (post)
+		// come off after them, so they are divided back here.
+		const { m1, m2 } = taylorOf(b);
+		const mult = (1 + m1 / 100) * (1 + m2 / 100) || 1;
+		const at = (spell: (typeof combo)[number]['spell'], c: number) => {
+			const e = expectedDamageLinear(spell, c, res);
+			return evalLinear(e, tot) + (e.post ?? 0) / mult;
+		};
 		const spells = combo
 			.filter(({ spell }) => canCrit(spell))
 			.map(({ spell, casts }) => ({
 				cap: 100 - spell.critChance,
-				gain: (casts * (evalLinear(expectedDamageLinear(spell, 1), tot) - evalLinear(expectedDamageLinear(spell, 0), tot))) / 100
+				gain: (casts * (at(spell, 1) - at(spell, 0))) / 100
 			}));
 		return { c0, spells };
 	};
@@ -602,9 +612,9 @@ export async function solveQuery(
 		const add = (k: StatKey, v: number) => (value[k] = (value[k] ?? 0) + v);
 		for (const [k, w] of Object.entries(query.weights)) add(k as StatKey, w ?? 0);
 		if (combo && dw) {
-			for (const [k, v] of Object.entries(comboLinear(combo, level).coef)) add(k as StatKey, dw * (v ?? 0));
+			for (const [k, v] of Object.entries(comboLinear(combo, level, res).coef)) add(k as StatKey, dw * (v ?? 0));
 			if (tangent) add('crit', dw * tangent.spells.reduce((a, x) => a + (tangent.c0 < x.cap ? x.gain : 0), 0));
-			const E0 = comboPreMultiplier(combo, cur.evaluation.total);
+			const E0 = comboPreMultiplier(combo, cur.evaluation.total, res);
 			add('spellDmgPct', (dw * E0) / 100);
 			add(query.range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct', (dw * E0) / 100);
 		}

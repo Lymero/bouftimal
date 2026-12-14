@@ -28,6 +28,7 @@
 	import SpellImg from './SpellImg.svelte';
 	import { canCrit, type RangeKind } from '#lib/core/damage.ts';
 	import { relevantStats, statImpacts } from '#lib/statImpact.ts';
+	import { resSummary } from '#lib/targetRes.ts';
 
 	let {
 		build,
@@ -169,6 +170,17 @@
 	const tiles = $derived(tileKeys.map((k) => [k, ev.total[k] ?? 0] as const));
 	/** Crit chance fixed by the search's crit mode (0: crits ignored, 1: every hit crits). */
 	const fixedCrit = $derived(ev.damage?.fixedCrit);
+	/** The target resistances the damage was counted against ("" for none). */
+	const resText = $derived(
+		resSummary(ev.damage?.res, range, {
+			elementLabels,
+			pct: t.pct,
+			resFixedN: t.resFixedN,
+			critResN: t.critResN,
+			rangeResN: t.rangeResN,
+			sep: t.sep
+		})
+	);
 	/** Items the player imposed for this search. */
 	const imposed = $derived(new Set(tools?.query.lockedItems ?? []));
 	const groups = $derived.by(() => {
@@ -276,6 +288,7 @@
 					<div class="hero">
 						<span class="label">{single ? `${t.expected}${dmg.spells[0].casts > 1 ? ` × ${dmg.spells[0].casts}` : ''}` : t.comboTotal}</span>
 						<strong class="big">{fmt(dmg.expected)}</strong>
+						{#if resText}<span class="vs-res" title={t.targetRes}>{t.vsTarget} {resText}</span>{/if}
 						<div class="spells">
 							{#each many && !showAllSpells ? sorted.slice(0, SPELLS_TOP) : sorted as d, i (i)}
 								{@const r = fixedCrit === 1 && canCrit(d.spell) ? d.result.critical : d.result.normal}
@@ -732,6 +745,11 @@
 		font-weight: 600;
 		color: var(--text);
 		margin: 6px 0 10px;
+	}
+	.vs-res {
+		font-size: 0.75rem;
+		color: var(--muted);
+		margin: -4px 0 10px;
 	}
 	.spells {
 		width: 100%;

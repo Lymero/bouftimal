@@ -4,7 +4,7 @@
  */
 import { DERIVED_STATS } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
-import { comboDamageStats, comboLinear, critLevels, type Combo, type CritLevel } from './damage';
+import { comboDamageStats, comboLinear, critLevels, resFactors, type Combo, type CritLevel } from './damage';
 import { dracoruneVariants, type VariantFilter } from './dracorune';
 import { maxCopies, resolveItemStats } from './items';
 import { spellAtLevel } from './spells';
@@ -115,7 +115,7 @@ export function dominanceSpec(
 	if (combo && dw) {
 		for (const l of levels) {
 			const coef: StatVec = {};
-			for (const [k, v] of Object.entries(comboLinear(combo, l).coef))
+			for (const [k, v] of Object.entries(comboLinear(combo, l, resFactors(query.targetRes, query.range)).coef))
 				coef[k as StatKey] = (coef[k as StatKey] ?? 0) + dw * (v ?? 0);
 			for (const [k, w] of weights) coef[k as StatKey] = (coef[k as StatKey] ?? 0) + (w ?? 0);
 			objectives.push(coef);

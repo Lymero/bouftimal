@@ -1,6 +1,6 @@
 import type { CharacterBase } from './character';
-import type { RangeKind } from './damage';
-import { ELEMENT_RES_PCT, ELEMENT_RES_FIXED, ELEMENTS, type StatKey, type StatVec } from './stats';
+import type { RangeKind, TargetRes } from './damage';
+import { ELEMENT_RES_PCT, ELEMENT_RES_FIXED, ELEMENTS, type Element, type StatKey, type StatVec } from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
 
@@ -38,6 +38,8 @@ export interface SolveQuery {
 	/** Weight of one point of expected spell damage in the objective (default 1). */
 	damageWeight?: number;
 	range: RangeKind;
+	/** Resistances of the target the damage is scored against (unset: none, 0 %). */
+	targetRes?: TargetRes;
 	critMode: CritMode;
 	rollMode: RollMode;
 	allowDracorunes: boolean;
@@ -87,6 +89,31 @@ const num = (v: unknown, def: number, min: number, max: number) =>
 const int = (v: unknown, def: number, min: number, max: number) => Math.round(num(v, def, min, max));
 const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
 
+/** Clamped target resistances without zeros; undefined when none is left (the default). */
+export function sanitizeRes(raw: unknown): TargetRes | undefined {
+	if (!raw || typeof raw !== 'object') return undefined;
+	const r = raw as TargetRes;
+	const out: TargetRes = {};
+	const perElement = (v: unknown, min: number, max: number) => {
+		if (!v || typeof v !== 'object') return undefined;
+		const o: Partial<Record<Element, number>> = {};
+		for (const el of ELEMENTS) {
+			const x = (v as Record<string, unknown>)[el];
+			if (isNum(x) && Number(x) !== 0) o[el] = int(x, 0, min, max);
+		}
+		return Object.keys(o).length ? o : undefined;
+	};
+	const pct = perElement(r.pct, -100, 100);
+	const fixed = perElement(r.fixed, -5000, 5000);
+	if (pct) out.pct = pct;
+	if (fixed) out.fixed = fixed;
+	for (const [k, min, max] of [['crit', -5000, 5000], ['ranged', -100, 100], ['melee', -100, 100]] as const) {
+		const x = r[k];
+		if (isNum(x) && Number(x) !== 0) out[k] = int(x, 0, min, max);
+	}
+	return Object.keys(out).length ? out : undefined;
+}
+
 /**
  * Makes any query safe to solve: fills missing fields (old or hand-edited links), clamps
  * numbers (an emptied number field is null) and drops incomplete rows.
@@ -115,6 +142,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		spellId: undefined,
 		combo,
 		damageWeight: num(q.damageWeight, 1, -1000, 1000),
+		targetRes: sanitizeRes(q.targetRes),
 		lockedItems: list<number>(q.lockedItems).filter(isNum),
 		excludedItems: list<number>(q.excludedItems).filter(isNum),
 		exos: list<ExoOffer>(q.exos)

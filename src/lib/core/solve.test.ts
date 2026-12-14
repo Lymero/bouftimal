@@ -92,7 +92,7 @@ function bruteForce(query: SolveQuery) {
 	};
 	const leaf = (cur: ItemVariant[]) => {
 		{
-			const ev = evaluateBuild(cur, sets, query.character, query.character.allocation, query.targets, spell, query.range);
+			const ev = evaluateBuild(cur, sets, query.character, query.character.allocation, query.targets, spell, query.range, query.critMode, query.targetRes);
 			if (ev.unmetConditions.length) return;
 			bestAp = Math.max(bestAp, ev.total.ap ?? 0);
 			if (!ev.targets.every((t) => t.met)) return;
@@ -187,6 +187,34 @@ describe('solver vs brute force', () => {
 		expect(res.status).toBe('optimal');
 		// 4 damage lines, each floored once: at most 4 points of difference
 		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best - 4);
+		expect(res.builds[0].score).toBeLessThanOrEqual(bf.best + 1e-9);
+	});
+
+	it('scores damage against the target resistances (within flooring error)', async () => {
+		const q = baseQuery({
+			spellId: 901,
+			targets: [{ stat: 'ap', op: '>=', value: 8 }],
+			targetRes: { pct: { fire: 100, water: -50, air: 30 }, fixed: { earth: 20, air: 5 }, ranged: 10 }
+		});
+		const res = await solveQuery(fixtureData, q, getHighs);
+		const bf = bruteForce(q);
+		const plain = bruteForce({ ...q, targetRes: undefined });
+		expect(res.status).toBe('optimal');
+		expect(bf.best).not.toBeCloseTo(plain.best, 0);
+		// 4 lines, each floored three times (multipliers, distance, resistances)
+		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best - 8);
+		expect(res.builds[0].score).toBeLessThanOrEqual(bf.best + 1e-9);
+		// the fire line does nothing against 100 % Feu
+		const fire = res.builds[0].evaluation.damage!.spells[0].result;
+		expect(res.builds[0].evaluation.damage!.res).toEqual(q.targetRes);
+		expect(fire.expected).toBeGreaterThan(0);
+	});
+
+	it('values crits against Rés. critiques', async () => {
+		const q = baseQuery({ spellId: 900, critMode: 'expected', targetRes: { crit: 40, pct: { air: 20 } } });
+		const res = await solveQuery(fixtureData, q, getHighs);
+		const bf = bruteForce(q);
+		expect(res.builds[0].score).toBeGreaterThanOrEqual(bf.best * 0.97);
 		expect(res.builds[0].score).toBeLessThanOrEqual(bf.best + 1e-9);
 	});
 

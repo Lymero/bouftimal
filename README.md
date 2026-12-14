@@ -114,6 +114,16 @@ rounds down, and it counts Neutral damage as elemental damage.
 sum of casts × expected damage. Each spell keeps its own base crit chance: a crit level of the
 solver is "Critique ≥ N", and each spell then crits with min(100 %, its base crit + N).
 
+### Target resistances
+
+"Résistances de la cible" (under the spell options) scores damage against a target instead of a
+dummy with 0 % everywhere, which stays the default. Each hit, after the caster's multipliers, takes
+the target's % Distance / Mêlée resistance, then its fixed resistance of the element (plus
+Résistances critiques on a critical hit), then its % resistance of the element, floored at 0.
+Poison ticks and life-based lines take the element's resistances only. In the model the %
+resistances scale each element's coefficients and the fixed ones are a constant after the
+multipliers, so the solver stays linear. Presets give rough level-200 PvP profiles to start from.
+
 ### Exos and overs
 
 In "Exos et overs disponibles" you list the exos/overs you can make (`+1 PA ×2`, `+1 PO`,

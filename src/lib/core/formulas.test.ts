@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { allocationCost, derivedStats, nakedStats, statPoints, valueForPoints } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
-import { comboDamageStats, critAt, elementOf, critLevels, evalLinear, expectedDamageLinear, lineHit, spellDamage } from './damage';
+import { comboDamageStats, critAt, elementOf, critLevels, evalLinear, expectedDamageLinear, hasRes, lineHit, resFactors, spellDamage } from './damage';
 import { evaluateBuild } from './evaluate';
 import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
@@ -15,6 +15,57 @@ describe('best / worst element', () => {
 		expect(elementOf({ ...line, pick: 'worst' }, stats)).toBe('water');
 		// fire: floor(10 * (100 + 300) / 100 + 7) = 47
 		expect(lineHit(line, 10, stats, false, { range: 'ranged' })).toBe(47);
+	});
+});
+
+describe('target resistances', () => {
+	const line = { element: 'fire' as const, min: 30, max: 30, kind: 'damage' as const };
+	const stats: StatVec = { intelligence: 400, damage: 50, critDamage: 40, spellDmgPct: 10, rangedDmgPct: 20 };
+	// before resistances: floor(30 * 5 + 50) = 200, * 1.1 = 220, * 1.2 = 264 (crit: 240 -> 264 -> 316)
+	it('takes fixed resistances off first, then the % ones', () => {
+		expect(lineHit(line, 30, stats, false, { range: 'ranged' })).toBe(264);
+		const res = { pct: { fire: 25 }, fixed: { fire: 24 } };
+		// (264 - 24) * 0.75 = 180
+		expect(lineHit(line, 30, stats, false, { range: 'ranged', res })).toBe(180);
+		// another element's resistances do nothing
+		expect(lineHit(line, 30, stats, false, { range: 'ranged', res: { pct: { air: 50 } } })).toBe(264);
+		// a weakness adds damage, 100 % leaves none, more fixed resistance than damage leaves 0
+		expect(lineHit(line, 30, stats, false, { range: 'ranged', res: { pct: { fire: -50 } } })).toBe(396);
+		expect(lineHit(line, 30, stats, false, { range: 'ranged', res: { pct: { fire: 100 } } })).toBe(0);
+		expect(lineHit(line, 30, stats, false, { range: 'ranged', res: { fixed: { fire: 999 } } })).toBe(0);
+	});
+	it('applies Rés. critiques on crits only, and the resistance of the range', () => {
+		const res = { crit: 16, melee: 50, ranged: 25 };
+		// 264 * 0.75 = 198
+		expect(lineHit(line, 30, stats, false, { range: 'ranged', res })).toBe(198);
+		// crit: 316 * 0.75 = 237 - 16 = 221
+		expect(lineHit(line, 30, stats, true, { range: 'ranged', res })).toBe(221);
+		// melee: floor(200 * 1.1) = 220, no % mêlée, * 0.5 = 110
+		expect(lineHit(line, 30, stats, false, { range: 'melee', res })).toBe(110);
+	});
+	it('reduces poisons and life-based lines by the element only', () => {
+		const poison = { element: 'fire' as const, min: 20, max: 20, kind: 'poison' as const, turns: 2 };
+		// tick floor(20 * 5) = 100, (100 - 10) * 0.5 = 45, twice
+		const res = { pct: { fire: 50 }, fixed: { fire: 10 }, ranged: 50 };
+		expect(lineHit(poison, 20, stats, false, { range: 'ranged', res })).toBe(90);
+		const hp = { element: 'fire' as const, min: 10, max: 10, kind: 'hp' as const };
+		// 10 % of 1050 = 105, (105 - 10) * 0.5 = 47
+		expect(lineHit(hp, 10, {}, false, { range: 'ranged', res })).toBe(47);
+	});
+	it('stay linear for the solver: % as a factor, fixed ones after the multipliers', () => {
+		const sp = { ...airSpell, normal: [{ ...line, element: 'air' as const }], critical: [{ ...line, element: 'air' as const, min: 36, max: 36 }] };
+		const st: StatVec = { agility: 400, damage: 50, critDamage: 40 };
+		const res = { pct: { air: 20 }, fixed: { air: 10 }, crit: 5, ranged: 10 };
+		const f = resFactors(res, 'ranged');
+		const c = 0.4;
+		const e = expectedDamageLinear(sp, c, f);
+		const exact = spellDamage(sp, st, { range: 'ranged', res, fixedCrit: c }).expected;
+		// one floor per step at most
+		expect(Math.abs(evalLinear(e, st) + (e.post ?? 0) - exact)).toBeLessThan(3);
+		expect(e.post).toBeCloseTo(-(0.8 * 10 + 0.4 * 0.8 * 5));
+		expect(hasRes(res)).toBe(true);
+		expect(hasRes({ pct: { air: 0 } })).toBe(false);
+		expect(resFactors(undefined, 'melee').factor.fire).toBe(1);
 	});
 });
 

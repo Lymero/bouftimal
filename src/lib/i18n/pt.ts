@@ -25,6 +25,18 @@ const t: Messages = {
 	resFixedAll: 'Res. fixas (todos os elementos)',
 	res30: 'Res. ≥ 30%',
 	res30Help: 'Pelo menos 30% de resistência em cada elemento',
+	targetRes: 'Resistências do alvo',
+	targetResHint:
+		'O dano é contado contra estas resistências: primeiro as fixas, depois as %, e as res. críticas nos golpes críticos. Tudo a 0: um alvo sem resistências.',
+	resPresetNone: 'Nenhuma',
+	resPresetPvp: (pct) => `JxJ ${pct}%`,
+	resPresetHelp: (pct, fixed, crit, range) =>
+		`Perfil JxJ indicativo: ${pct}% e ${fixed} fixas em cada elemento, ${crit} res. críticas${range ? `, ${range}% à distância e corpo a corpo` : ''}. Editável depois.`,
+	resFixed: 'Fixa',
+	resFixedN: (n) => `${n} fixa${Math.abs(n) > 1 ? 's' : ''}`,
+	critResN: (n) => `${n} res. crít.`,
+	rangeResN: (n, range) => `${n}% ${range === 'melee' ? 'corpo a corpo' : 'distância'}`,
+	vsTarget: 'Contra',
 	remove: 'Remover',
 	operator: 'Operador',
 	operatorHelp: '≥, ≤ ou =',

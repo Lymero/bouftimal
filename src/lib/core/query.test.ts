@@ -3,6 +3,15 @@ import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery } from './query';
 import { decodeQuery, encodeQuery } from '../share';
 
 describe('sanitizeQuery', () => {
+	it('keeps target resistances clamped and without zeros, and none by default', () => {
+		expect(defaultQuery().targetRes).toBeUndefined();
+		expect(sanitizeQuery({}).targetRes).toBeUndefined();
+		expect(sanitizeQuery({ targetRes: { pct: { fire: 0 }, crit: 0 } }).targetRes).toBeUndefined();
+		const q = sanitizeQuery({ targetRes: { pct: { fire: 150, air: -20, water: null as never }, fixed: { earth: 30 }, melee: 12 } });
+		expect(q.targetRes).toEqual({ pct: { fire: 100, air: -20 }, fixed: { earth: 30 }, melee: 12 });
+		expect(decodeQuery(encodeQuery(q))?.targetRes).toEqual(q.targetRes);
+	});
+
 	it('fills missing fields and turns an old single-spell link into a combo', () => {
 		const q = sanitizeQuery({ spellId: 14342, targets: [{ stat: 'ap', op: '>=', value: 12 }] } as never);
 		expect(q.combo).toEqual([{ spellId: 14342, casts: 1 }]);
