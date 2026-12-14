@@ -52,6 +52,7 @@
 			const it = matches[Math.min(highlighted, matches.length - 1)];
 			if (it) (e.shiftKey ? exclude : lock)(it.id);
 		} else if (e.key === 'Escape') {
+			if (open) e.preventDefault(); // Esc closes the list, it does not stop a search
 			open = false;
 		}
 	}

@@ -33,3 +33,15 @@ test('the page does not scroll sideways', async ({ page }) => {
 	const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 	expect(overflow).toBe(0);
 });
+
+test('Ctrl + Enter starts a search, Esc stops it; the footer dates the data', async ({ page, isMobile }) => {
+	test.skip(isMobile, 'keyboard shortcuts are for desktop');
+	await page.goto(link({ combo: [{ spellId: spell.id, casts: 1 }], timeLimit: 30, alternatives: 0 }));
+	await expect(page.getByRole('button', { name: 'Optimiser' })).toBeEnabled({ timeout: 15_000 });
+	await expect(page.locator('footer')).toContainText('DofusDB, données du');
+	await page.keyboard.press('Control+Enter');
+	await expect(page.getByRole('button', { name: 'Arrêter' })).toBeVisible();
+	await page.waitForTimeout(3000);
+	await page.keyboard.press('Escape');
+	await expect(page.getByRole('button', { name: 'Optimiser' })).toBeVisible({ timeout: 5000 });
+});

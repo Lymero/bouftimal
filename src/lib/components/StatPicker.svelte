@@ -64,6 +64,7 @@
 			const o = shown[Math.min(hl, shown.length - 1)];
 			if (o) choose(o.value);
 		} else if (e.key === 'Escape') {
+			e.preventDefault(); // Esc closes the menu, it does not stop a search
 			e.stopPropagation();
 			open = false;
 			root?.querySelector<HTMLButtonElement>('.trigger')?.focus();

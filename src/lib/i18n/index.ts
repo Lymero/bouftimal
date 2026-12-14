@@ -90,6 +90,10 @@ export function tr(text: I18nText | undefined): string {
 }
 
 /** A number written the way the current language does (1 234 / 1,234 / 1.234). */
+export function fmtDate(iso: string): string {
+	return new Date(iso).toLocaleDateString(NUMBER_LOCALE[getLang()], { day: 'numeric', month: 'long', year: 'numeric' });
+}
+
 export function fmtNum(n: number, opts?: Intl.NumberFormatOptions): string {
 	return n.toLocaleString(NUMBER_LOCALE[getLang()], opts);
 }

@@ -21,6 +21,7 @@
 	}
 	function onKey(e: KeyboardEvent) {
 		if (open && e.key === 'Escape') {
+			e.preventDefault(); // Esc closes the menu, it does not stop a search
 			open = false;
 			root?.querySelector<HTMLButtonElement>('.trigger')?.focus();
 		}

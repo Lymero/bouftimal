@@ -203,7 +203,12 @@ const t: Messages = {
 	searchDone: (ms) => `Search finished in ${(ms / 1000).toFixed(1)} s, before the max time: it had nothing left to improve.`,
 	lock: 'Impose',
 	exclude: 'Exclude',
-	ebeneShort: 'elements → Power / Damage'
+	ebeneShort: 'elements → Power / Damage',
+	solveShortcut: 'Ctrl + Enter',
+	stopShortcut: 'Esc',
+	footerData: (date: string) => `Items, sets and spells: DofusDB, data of ${date}.`,
+	footerFan: 'Fan project, not affiliated with Ankama. Dofus, its data and its pictures belong to Ankama Games.',
+	footerSource: 'Source code'
 };
 
 export const enDict: Dict = {

@@ -26,7 +26,7 @@
 	import { RES_PRESETS, resSummary, sameRes, type ResPreset } from '#lib/targetRes.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { LANGS, elementLabels, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { LANGS, elementLabels, fmtDate, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import type { SolveMsg } from '#lib/core/solve.ts';
 	import type { Lang } from '#lib/core/types.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
@@ -424,7 +424,18 @@
 <svelte:window
 	onscroll={() => (spellTip = null)}
 	onclick={() => (langOpen = false)}
-	onkeydown={(e) => e.key === 'Escape' && (langOpen = false)}
+	onkeydown={(e) => {
+		// Ctrl (⌘) + Enter optimizes from anywhere in the page; Esc stops a search (or closes the
+		// language menu first). A picker that handles Esc itself prevents the default.
+		if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && !solving && data) {
+			e.preventDefault();
+			solve();
+		} else if (e.key === 'Escape') {
+			if (langOpen) langOpen = false;
+			// after the other handlers of this key (menus, tooltips), which may have used it
+			else setTimeout(() => !e.defaultPrevented && solving && stop());
+		}
+	}}
 />
 
 <svelte:head>
@@ -935,14 +946,14 @@
 					<span class="lbl">{copied ? t.copied : t.share}</span>
 				</button>
 				{#if solving}
-					<button type="button" class="go stop" onclick={stop}>
+					<button type="button" class="go stop" onclick={stop} title={t.stopShortcut}>
 						<svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">
 							<rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" />
 						</svg>
 						{t.cancel}
 					</button>
 				{:else}
-					<button type="submit" class="btn-primary go">{t.solve}</button>
+					<button type="submit" class="btn-primary go" title={t.solveShortcut}>{t.solve}</button>
 				{/if}
 			</div>
 		</form>
@@ -980,6 +991,11 @@
 				: undefined}
 		/>
 	</main>
+	<footer>
+		{#if data?.fetchedAt}<span>{t.footerData(fmtDate(data.fetchedAt))}</span>{/if}
+		<span>{t.footerFan}</span>
+		<a href="https://github.com/Lymero/dracorune-solver" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
+	</footer>
 {/if}
 
 <style>
@@ -1079,6 +1095,24 @@
 		margin: 1px 0 0;
 		color: var(--muted);
 		font-size: 0.8rem;
+	}
+	footer {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 4px 16px;
+		max-width: 1400px;
+		margin: 0 auto;
+		padding: 0 24px 28px;
+		color: var(--muted);
+		font-size: 0.78rem;
+		text-align: center;
+	}
+	footer a {
+		color: inherit;
+	}
+	footer a:hover {
+		color: var(--text);
 	}
 	main {
 		display: flex;

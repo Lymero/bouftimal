@@ -298,7 +298,12 @@ export const fr = {
 	searchDone: (ms: number) => `Recherche terminée en ${(ms / 1000).toFixed(1)} s, avant le temps max : elle n’avait plus rien à améliorer.`,
 	lock: 'Imposer',
 	exclude: 'Exclure',
-	ebeneShort: 'éléments → Puissance / Dommages'
+	ebeneShort: 'éléments → Puissance / Dommages',
+	solveShortcut: 'Ctrl + Entrée',
+	stopShortcut: 'Échap',
+	footerData: (date: string) => `Objets, panoplies et sorts : DofusDB, données du ${date}.`,
+	footerFan: 'Projet de fans, non affilié à Ankama. Dofus, ses données et ses images appartiennent à Ankama Games.',
+	footerSource: 'Code source'
 };
 
 export type Messages = typeof fr;

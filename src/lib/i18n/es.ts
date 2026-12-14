@@ -204,7 +204,12 @@ const t: Messages = {
 		`Búsqueda terminada en ${(ms / 1000).toFixed(1).replace('.', ',')} s, antes del tiempo máx.: no le quedaba nada por mejorar.`,
 	lock: 'Imponer',
 	exclude: 'Excluir',
-	ebeneShort: 'elementos → Potencia / Daños'
+	ebeneShort: 'elementos → Potencia / Daños',
+	solveShortcut: 'Ctrl + Intro',
+	stopShortcut: 'Esc',
+	footerData: (date: string) => `Objetos, sets y hechizos: DofusDB, datos del ${date}.`,
+	footerFan: 'Proyecto de fans, no afiliado a Ankama. Dofus, sus datos y sus imágenes pertenecen a Ankama Games.',
+	footerSource: 'Código fuente'
 };
 
 export const esDict: Dict = {

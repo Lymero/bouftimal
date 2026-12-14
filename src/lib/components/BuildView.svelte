@@ -437,7 +437,12 @@
 	onclick={closeOnOutside}
 	onscroll={() => (tip = null)}
 	onresize={() => (tip = null)}
-	onkeydown={(e) => e.key === 'Escape' && (tip = null)}
+	onkeydown={(e) => {
+		if (e.key === 'Escape' && tip) {
+			e.preventDefault(); // Esc closes the tooltip, it does not stop the search
+			tip = null;
+		}
+	}}
 />
 
 {#if tip}
