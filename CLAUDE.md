@@ -19,7 +19,7 @@ steps. In short: `src/lib/core/` is the solver (plain TypeScript, no UI), `solve
 
 ## Checking a change
 
-- `npm run check` (type check) and `npm test` (149 tests, about 30 s). CI runs both on every push.
+- `npm run check` (type check) and `npm test` (150 tests, about 30 s). CI runs both on every push.
 - `src/lib/core/realdata.test.ts` and `benchmarks.test.ts` pin damage values and solver scores
   on the real data. If a change is meant to move one (formula fix, data refresh), check the new
   value, then update the pin in `src/lib/core/test-realdata.ts`; never loosen a tolerance to

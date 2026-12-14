@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Read-only token: these jobs only check out and run checks.
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest

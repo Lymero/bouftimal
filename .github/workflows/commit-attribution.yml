@@ -4,6 +4,10 @@ on:
   push:
   pull_request:
 
+# Read-only token: these jobs only check out and run checks.
+permissions:
+  contents: read
+
 jobs:
   no-claude-attribution:
     runs-on: ubuntu-latest

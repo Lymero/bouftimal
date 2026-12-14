@@ -1,6 +1,6 @@
 import type { CharacterBase } from './character';
 import type { RangeKind, TargetRes } from './damage';
-import { ELEMENT_RES_PCT, ELEMENT_RES_FIXED, ELEMENTS, type Element, type StatKey, type StatVec } from './stats';
+import { CHARACTERISTICS, ELEMENT_RES_PCT, ELEMENT_RES_FIXED, ELEMENTS, STAT_KEYS, type Element, type StatKey, type StatVec } from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
 
@@ -87,7 +87,19 @@ const isNum = (v: unknown) => v !== null && v !== '' && v !== undefined && Numbe
 const num = (v: unknown, def: number, min: number, max: number) =>
 	isNum(v) ? Math.min(max, Math.max(min, Number(v))) : def;
 const int = (v: unknown, def: number, min: number, max: number) => Math.round(num(v, def, min, max));
-const list = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+/** An array from a link, cut to `max` entries (a crafted link could hold thousands). */
+const list = <T>(v: unknown, max = 200): T[] => (Array.isArray(v) ? (v as T[]).slice(0, max) : []);
+const oneOf = <T extends string>(v: unknown, allowed: readonly T[], def: T): T => (allowed.includes(v as T) ? (v as T) : def);
+const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
+
+/**
+ * Stat names end up as variable names in the LP text sent to HiGHS: only known keys may pass,
+ * or a crafted link could add hidden constraints to the model.
+ */
+const STAT_SET = new Set<string>(STAT_KEYS);
+const isStat = (k: unknown): k is StatKey => typeof k === 'string' && STAT_SET.has(k);
+const isTargetStat = (k: unknown): k is TargetStat => isStat(k) || k === 'resPctAll' || k === 'resFixedAll';
+const TARGET_OPS: readonly TargetOp[] = ['>=', '<=', '='];
 
 /** Clamped target resistances without zeros; undefined when none is left (the default). */
 export function sanitizeRes(raw: unknown): TargetRes | undefined {
@@ -124,8 +136,11 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 	const ch = { ...d.character, ...(raw?.character ?? {}) };
 	ch.level = int(ch.level, 200, 1, 200);
 	ch.breedId = int(ch.breedId, d.character.breedId, 1, 1000);
-	ch.allocation = ch.allocation && typeof ch.allocation === 'object' ? ch.allocation : {};
-	for (const [k, v] of Object.entries(ch.allocation)) (ch.allocation as Record<string, number>)[k] = int(v, 0, 0, 2000);
+	const alloc: Record<string, unknown> = ch.allocation && typeof ch.allocation === 'object' ? ch.allocation : {};
+	ch.allocation = {};
+	for (const c of CHARACTERISTICS) if (alloc[c] !== undefined) ch.allocation[c] = int(alloc[c], 0, 0, 2000);
+	ch.scrolls = bool(ch.scrolls, d.character.scrolls);
+	ch.autoAllocate = bool(ch.autoAllocate, d.character.autoAllocate);
 	const combo = list<{ spellId: number; casts: number }>(raw?.combo)
 		.filter((e) => e && isNum(e.spellId))
 		.map((e) => ({ spellId: Number(e.spellId), casts: int(e.casts, 1, 1, 50) }));
@@ -134,19 +149,26 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		...q,
 		character: ch,
 		targets: list<Target>(raw?.targets ?? d.targets)
-			.filter((t) => t && t.stat && isNum(t.value))
-			.map((t) => ({ ...t, value: Number(t.value), weight: t.weight === undefined || t.weight === null ? undefined : num(t.weight, 1, 0, 100) })),
+			.filter((t) => t && isTargetStat(t.stat) && isNum(t.value))
+			.map((t) => ({ stat: t.stat, op: oneOf(t.op, TARGET_OPS, '>='), value: Number(t.value), weight: t.weight === undefined || t.weight === null ? undefined : num(t.weight, 1, 0, 100) })),
 		weights: Object.fromEntries(
-			Object.entries(q.weights ?? {}).filter(([, w]) => isNum(w) && Number(w) !== 0).map(([k, w]) => [k, Number(w)])
+			Object.entries(q.weights && typeof q.weights === 'object' ? q.weights : {})
+				.filter(([k, w]) => isStat(k) && isNum(w) && Number(w) !== 0)
+				.map(([k, w]) => [k, Number(w)])
 		),
 		spellId: undefined,
 		combo,
 		damageWeight: num(q.damageWeight, 1, -1000, 1000),
 		targetRes: sanitizeRes(q.targetRes),
-		lockedItems: list<number>(q.lockedItems).filter(isNum),
-		excludedItems: list<number>(q.excludedItems).filter(isNum),
+		range: oneOf(q.range, ['ranged', 'melee'] as const, d.range),
+		critMode: oneOf(q.critMode, ['expected', 'normal', 'critical'] as const, d.critMode),
+		rollMode: oneOf(q.rollMode, ['max', 'avg', 'min'] as const, d.rollMode),
+		allowDracorunes: bool(q.allowDracorunes, d.allowDracorunes),
+		minSetItemLevel: isNum(q.minSetItemLevel) ? int(q.minSetItemLevel, 0, 0, 200) : undefined,
+		lockedItems: list<number>(q.lockedItems, 2000).filter(isNum).map(Number),
+		excludedItems: list<number>(q.excludedItems, 2000).filter(isNum).map(Number),
 		exos: list<ExoOffer>(q.exos)
-			.filter((e) => e && e.stat && isNum(e.value) && Number(e.value) !== 0)
+			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
 			.map((e) => ({ stat: e.stat, value: Number(e.value), count: int(e.count, 1, 1, 15) })),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,

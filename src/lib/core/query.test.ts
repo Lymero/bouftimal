@@ -38,6 +38,31 @@ describe('sanitizeQuery', () => {
 		expect(q.alternatives).toBe(5);
 	});
 
+	it('keeps only known stats and options from a link (stat names become LP variable names)', () => {
+		const q = sanitizeQuery({
+			weights: { vitality: 1, 'agility\nsubject to\n bad: s_ap <= 1': 5 },
+			targets: [{ stat: 'nope', op: '>=', value: 1 }, { stat: 'ap', op: 'x', value: 12 }, { stat: 'resPctAll', op: '>=', value: 30 }],
+			exos: [{ stat: 'ap\nend', value: 1, count: 1 }],
+			character: { level: 200, breedId: 17, scrolls: 'yes', autoAllocate: true, allocation: { vitality: 100, 'ap\n': 5 } },
+			range: 'far',
+			critMode: 'always',
+			rollMode: 'lucky',
+			allowDracorunes: 'no',
+			minSetItemLevel: 999,
+			lockedItems: ['12', 'x'],
+			combo: Array.from({ length: 5000 }, (_, i) => ({ spellId: i, casts: 1 }))
+		} as never);
+		expect(q.weights).toEqual({ vitality: 1 });
+		expect(q.targets.map((t) => [t.stat, t.op])).toEqual([['ap', '>='], ['resPctAll', '>=']]);
+		expect(q.exos).toEqual([]);
+		expect(q.character.allocation).toEqual({ vitality: 100 });
+		expect(q.character.scrolls).toBe(defaultQuery().character.scrolls);
+		expect([q.range, q.critMode, q.rollMode, q.allowDracorunes]).toEqual(['ranged', 'expected', 'max', true]);
+		expect(q.minSetItemLevel).toBe(200);
+		expect(q.lockedItems).toEqual([12]);
+		expect(q.combo!.length).toBe(200);
+	});
+
 	it('survives a round trip through a share link, and rejects garbage', () => {
 		const q = sanitizeQuery({ ...defaultQuery(), combo: [{ spellId: 5, casts: 2 }] });
 		expect(decodeQuery(encodeQuery(q))).toEqual(q);
