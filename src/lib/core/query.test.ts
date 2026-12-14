@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery } from './query';
+import { DEFAULT_TIME_LIMIT, MAX_CASTS, defaultQuery, sanitizeQuery } from './query';
 import { decodeQuery, encodeQuery } from '../share';
 
 describe('sanitizeQuery', () => {
@@ -18,6 +18,18 @@ describe('sanitizeQuery', () => {
 		expect(q.spellId).toBeUndefined();
 		expect(q.exos).toEqual([]);
 		expect(q.character).toEqual(defaultQuery().character);
+	});
+
+	it('turns an old link with a damage weight into the same objective with damage at 1', () => {
+		const q = sanitizeQuery({ ...defaultQuery(), damageWeight: 4, weights: { vitality: 2, agility: 8 } });
+		expect(q.damageWeight).toBe(1);
+		expect(q.weights).toEqual({ vitality: 0.5, agility: 2 });
+		// a negative weight (minimize damage) is left as it is
+		expect(sanitizeQuery({ damageWeight: -1, weights: { vitality: 2 } }).weights).toEqual({ vitality: 2 });
+	});
+
+	it('caps the casts of a spell as the page does', () => {
+		expect(sanitizeQuery({ combo: [{ spellId: 1, casts: 99 }] }).combo).toEqual([{ spellId: 1, casts: MAX_CASTS }]);
 	});
 
 	it('clamps numbers and drops incomplete rows (emptied fields are null)', () => {

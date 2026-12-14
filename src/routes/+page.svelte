@@ -8,7 +8,7 @@
 	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
-	import { DEFAULT_TIME_LIMIT, defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
+	import { DEFAULT_TIME_LIMIT, MAX_CASTS, defaultQuery, sanitizeQuery, type SolveQuery, type Target, type TargetStat } from '#lib/core/query.ts';
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { buildToText } from '#lib/exportText.ts';
@@ -102,7 +102,7 @@
 	function addCast(id: number) {
 		const list = query.combo ?? [];
 		const e = list.find((x) => x.spellId === id);
-		if (e) e.casts = Math.min(20, (Number(e.casts) || 0) + 1);
+		if (e) e.casts = Math.min(MAX_CASTS, (Number(e.casts) || 0) + 1);
 		else query.combo = [...list, { spellId: id, casts: 1 }];
 	}
 	function removeCast(id: number) {
@@ -115,7 +115,7 @@
 	function setCasts(i: number, n: number) {
 		const list = query.combo ?? [];
 		if (n <= 0) query.combo = list.filter((_, j) => j !== i);
-		else list[i].casts = Math.min(20, n);
+		else list[i].casts = Math.min(MAX_CASTS, n);
 	}
 	const pointsLeft = $derived(statPoints(query.character.level) - allocationTotalCost(query.character.allocation));
 
@@ -124,12 +124,6 @@
 		const fromUrl = m ? decodeQuery(m[1]) : null;
 		if (fromUrl) query = fromUrl; // already sanitized (old links included)
 		resOpen = hasRes(query.targetRes);
-		// Old links with a damage weight: same objective with damage at 1 and the weights scaled.
-		const dw = query.damageWeight ?? 1;
-		if (dw !== 1 && dw > 0) {
-			for (const k of Object.keys(query.weights) as StatKey[]) query.weights[k] = (query.weights[k] ?? 0) / dw;
-			query.damageWeight = 1;
-		}
 		weightRows = Object.entries(query.weights).map(([stat, value]) => ({ stat: stat as StatKey, value: value ?? 0 }));
 		loadGameData()
 			.then((d) => (data = d))

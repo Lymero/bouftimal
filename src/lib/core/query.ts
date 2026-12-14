@@ -26,6 +26,9 @@ export const fixedCritOf = (mode: CritMode | undefined) => (mode === 'normal' ? 
  */
 export const DEFAULT_TIME_LIMIT = 60;
 
+/** Most casts of one spell in a combo (the page's + button and links alike). */
+export const MAX_CASTS = 20;
+
 export interface SolveQuery {
 	character: CharacterBase;
 	targets: Target[];
@@ -143,8 +146,17 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 	ch.autoAllocate = bool(ch.autoAllocate, d.character.autoAllocate);
 	const combo = list<{ spellId: number; casts: number }>(raw?.combo)
 		.filter((e) => e && isNum(e.spellId))
-		.map((e) => ({ spellId: Number(e.spellId), casts: int(e.casts, 1, 1, 50) }));
+		.map((e) => ({ spellId: Number(e.spellId), casts: int(e.casts, 1, 1, MAX_CASTS) }));
 	if (!combo.length && raw?.spellId !== undefined && raw.spellId !== null) combo.push({ spellId: Number(raw.spellId), casts: 1 });
+	// Old links with a damage weight other than 1: the same objective with damage at 1 and the
+	// stat weights divided by it (the page has no damage weight field any more).
+	let weightsIn = q.weights && typeof q.weights === 'object' ? q.weights : {};
+	let damageWeight = num(q.damageWeight, 1, -1000, 1000);
+	if (damageWeight > 0 && damageWeight !== 1) {
+		const dw = damageWeight;
+		weightsIn = Object.fromEntries(Object.entries(weightsIn).map(([k, w]) => [k, isNum(w) ? Number(w) / dw : w]));
+		damageWeight = 1;
+	}
 	return {
 		...q,
 		character: ch,
@@ -152,13 +164,13 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 			.filter((t) => t && isTargetStat(t.stat) && isNum(t.value))
 			.map((t) => ({ stat: t.stat, op: oneOf(t.op, TARGET_OPS, '>='), value: Number(t.value), weight: t.weight === undefined || t.weight === null ? undefined : num(t.weight, 1, 0, 100) })),
 		weights: Object.fromEntries(
-			Object.entries(q.weights && typeof q.weights === 'object' ? q.weights : {})
+			Object.entries(weightsIn)
 				.filter(([k, w]) => isStat(k) && isNum(w) && Number(w) !== 0)
 				.map(([k, w]) => [k, Number(w)])
 		),
 		spellId: undefined,
 		combo,
-		damageWeight: num(q.damageWeight, 1, -1000, 1000),
+		damageWeight,
 		targetRes: sanitizeRes(q.targetRes),
 		range: oneOf(q.range, ['ranged', 'melee'] as const, d.range),
 		critMode: oneOf(q.critMode, ['expected', 'normal', 'critical'] as const, d.critMode),
