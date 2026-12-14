@@ -104,12 +104,6 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked {
 	return { variants: exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants, allocation, counts };
 }
 
-const signature = (p: Picked) =>
-	[...p.counts]
-		.sort((a, b) => a[0] - b[0])
-		.map(([c, v]) => `${c}*${v}`)
-		.join(',');
-
 /** Above this many candidates, modelling every set bonus at once makes HiGHS stall for minutes. */
 const EXACT_SETS_MAX_CANDIDATES = 2500;
 

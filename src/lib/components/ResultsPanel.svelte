@@ -75,6 +75,7 @@
 
 	/** For each build after the first: the slots where it differs from Stuff 1 ("Bottes, Anneau"). */
 	const slotsOf = (b: SolvedBuild) => {
+		// eslint-disable-next-line svelte/prefer-svelte-reactivity -- built and read once, not state
 		const m = new Map<SlotKind, string[]>();
 		for (const v of b.variants) m.set(v.item.slot, [...(m.get(v.item.slot) ?? []), v.key]);
 		return m;

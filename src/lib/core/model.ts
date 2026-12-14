@@ -408,7 +408,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const sv = statVar(t.stat);
 		const scale = (100 * t.weight) / Math.max(1, Math.abs(t.value));
 		const soft = opts.mode !== 'hard';
-		const addSoft = (dir: 1 | -1) => {
+		const addSoft = () => {
 			const p = `p${penaltyVars.length}`;
 			lp.addVar(p, 'continuous', 0, Infinity);
 			penaltyVars.push({ name: p, target: ti });
@@ -416,11 +416,11 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			return p;
 		};
 		if (t.op === '>=' || t.op === '=') {
-			if (soft) lp.addConstraint([[1, sv], [1, addSoft(1)]], '>=', t.value, 'tgt');
+			if (soft) lp.addConstraint([[1, sv], [1, addSoft()]], '>=', t.value, 'tgt');
 			else lp.addConstraint([[1, sv]], '>=', t.value, 'tgt');
 		}
 		if (t.op === '<=' || t.op === '=') {
-			if (soft) lp.addConstraint([[1, sv], [-1, addSoft(-1)]], '<=', t.value, 'tgt');
+			if (soft) lp.addConstraint([[1, sv], [-1, addSoft()]], '<=', t.value, 'tgt');
 			else lp.addConstraint([[1, sv]], '<=', t.value, 'tgt');
 		}
 	});

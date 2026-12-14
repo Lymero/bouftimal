@@ -42,7 +42,6 @@
 		...STAT_KEYS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
 	]);
 	const statOptions = $derived(STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] })));
-	const targetLabel = (s: TargetStat) => targetStats.find((x) => x.value === s)?.label ?? s;
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
 	/** Main element of a spell, for grouping the grid: Terre, Feu, Eau, Air, Neutre, then several. */
