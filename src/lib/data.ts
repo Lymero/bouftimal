@@ -4,7 +4,7 @@ import type { GameData } from '#lib/core/types.ts';
 let cache: Promise<GameData> | undefined;
 
 export function dataUrl(): string {
-	return (asset as (file: string) => string)('/data/game.json');
+	return (asset as (file: string) => string)('data/game.json');
 }
 
 export function loadGameData(): Promise<GameData> {

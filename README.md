@@ -40,12 +40,17 @@ anything else. To refresh it after a patch, see below.
 | `npm run dev` | Development server with hot reload on <http://localhost:5173> |
 | `npm test` | Unit and regression tests (formulas, Dracorune rules, set bonuses, data parsing, solver vs brute force, real-data damage and solver benchmarks with pinned scores; run by CI on every push) |
 | `npm run fetch-data` | Downloads items, sets, spells and classes from [DofusDB](https://dofusdb.fr) into `static/data/game.json` (a few seconds) |
+| `npm run fetch-icons` | Downloads the item, spell and class pictures `game.json` uses into `static/icons/` as small WebP files (only new ones; `--force` redoes all, `--prune` deletes unused ones). Run it after `fetch-data` |
 | `npm run build` | Production build into `build/` (plain static files, host them anywhere) |
 | `npm run preview` | Serves the production build on <http://localhost:4173> |
 | `npm run check` | Type-checks the Svelte and TypeScript code |
 
 `npm run fetch-data -- --out other.json` writes the data somewhere else, and the
-`DOFUSDB_API` environment variable points the script at another DofusDB mirror.
+`DOFUSDB_API` environment variable points either script at another DofusDB mirror.
+
+The site loads nothing from other sites: data, pictures, fonts and the solver are all served
+with the page, and a Content-Security-Policy (in `vite.config.ts`) only allows the page's own
+origin.
 
 ### Regression tests
 
@@ -73,6 +78,7 @@ HiGHS → `evaluate` (exact score) → results.
 ```
 scripts/
   fetch-data.ts         DofusDB API ──► static/data/game.json   (run once per patch)
+  fetch-icons.ts        DofusDB pictures ──► static/icons/*.webp (run after fetch-data)
   normalize.ts          raw DofusDB documents ──► compact items / sets / spells (unit-tested)
   apply-spell-details.ts  rebuilds spell lines from a full DofusDB spell dump
   audit-spells.ts       lists the spell effects the damage model ignores
@@ -115,7 +121,7 @@ src/lib/                result helpers used by the UI
   exportText.ts         text export (full detail)
   share.ts              share links (query in the URL hash, sanitized on load)
   data.ts               loads game.json; search text normalization
-  icons.ts, statStyle.ts  item / spell / class pictures (DofusDB), bold key stats
+  icons.ts, statStyle.ts  item / spell / class pictures (static/icons/), bold key stats
   i18n/                 fr (reference, defines the keys), en, es, pt
 
 src/routes/+page.svelte the form (Personnage, Objets, Contraintes, Exos, Sorts) and the page
