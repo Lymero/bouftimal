@@ -514,6 +514,21 @@
 	<StatPicker {options} add={label} {label} onpick={onPick} />
 {/snippet}
 
+{#snippet resetIcon(size: number)}
+	<svg
+		viewBox="0 0 16 16"
+		width={size}
+		height={size}
+		aria-hidden="true"
+		fill="none"
+		stroke="currentColor"
+		stroke-width="1.6"
+		stroke-linecap="round"
+		stroke-linejoin="round"
+	>
+		<path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" />
+	</svg>
+{/snippet}
 {#snippet chev()}
 	<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
 		<path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
@@ -976,7 +991,9 @@
 					{#if hasCombo}
 						<div class="combo-sum">
 							<span>{t.spellsPicked((query.combo ?? []).length)}</span>
-							<button type="button" class="link" onclick={() => (query.combo = [])}>{t.clearCombo}</button>
+							<button type="button" class="reset-mini" onclick={() => (query.combo = [])} aria-label={t.clearCombo} title={t.clearCombo}>
+								{@render resetIcon(13)}
+							</button>
 						</div>
 					{/if}
 					<div class="opts">
@@ -1156,19 +1173,7 @@
 					{/if}
 				</div>
 				<button type="button" class="bar-btn" onclick={reset} disabled={solving} aria-label={t.reset} title={t.reset}>
-					<svg
-						viewBox="0 0 16 16"
-						width="15"
-						height="15"
-						aria-hidden="true"
-						fill="none"
-						stroke="currentColor"
-						stroke-width="1.6"
-						stroke-linecap="round"
-						stroke-linejoin="round"
-					>
-						<path d="M2.5 8a5.5 5.5 0 1 0 1.7-4M2.5 2.5v3h3" />
-					</svg>
+					{@render resetIcon(15)}
 					<span class="lbl">{t.reset}</span>
 				</button>
 				<button type="button" class="bar-btn" onclick={share} aria-label={t.share} title={t.share}>
@@ -1801,10 +1806,23 @@
 		text-overflow: ellipsis;
 		pointer-events: none;
 	}
+	.reset-mini {
+		display: inline-grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border-radius: 999px;
+		border-color: var(--line);
+		color: var(--muted);
+	}
+	.reset-mini:hover {
+		color: var(--text);
+	}
 	.combo-sum {
 		display: flex;
 		justify-content: space-between;
-		align-items: baseline;
+		align-items: center;
 		font-size: 0.82rem;
 		color: var(--muted);
 		padding: 2px 0;
@@ -2033,7 +2051,7 @@
 	}
 	.seg.mini label {
 		flex: none;
-		padding: 4px 14px;
+		padding: 5px 14px 3px; /* the font sits high: this centres the text in the thumb */
 		border-radius: 999px;
 		font-size: 0.8rem;
 		font-weight: 600;
