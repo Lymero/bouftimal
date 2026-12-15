@@ -29,7 +29,7 @@ anything else. To refresh it after a patch, run `npm run fetch-data`, then `npm 
 | `npm test` | Unit and regression tests (formulas, Dracorune rules, set bonuses, data parsing, solver vs brute force, real-data damage and solver benchmarks with pinned scores; run by CI on every push) |
 | `npm run fetch-data` | Downloads items, sets, spells and classes from [DofusDB](https://dofusdb.fr) into `static/data/game.json` (a few seconds) |
 | `npm run fetch-icons` | Downloads the item, spell and class pictures `game.json` uses into `static/icons/` as small WebP files (only new ones; `--force` redoes all, `--prune` deletes unused ones). Run it after `fetch-data` |
-| `npm run build` | Production build into `build/` (plain static files, host them anywhere) |
+| `npm run build` | Production build into `build/` (plain static files, see [Deploy](#deploy)) |
 | `npm run preview` | Serves the production build on <http://localhost:4173> |
 | `npm run check` | Type-checks the Svelte and TypeScript code |
 | `npm run e2e` | End-to-end tests in a real browser with Playwright (`e2e/`) |
@@ -41,6 +41,27 @@ anything else. To refresh it after a patch, run `npm run fetch-data`, then `npm 
 The site loads nothing from other sites: data, pictures, fonts and the solver are all served
 with the page, and a Content-Security-Policy (in `vite.config.ts`) only allows the page's own
 origin.
+
+## Deploy
+
+The site is plain static files in `build/`, hosted on Cloudflare and served from the domain's
+root (`/`). Connect the GitHub repository in the Cloudflare dashboard, and every push to `main`
+deploys.
+
+| Setting | Workers (recommended) | Pages |
+| --- | --- | --- |
+| Build command | `npm run build` | `npm run build` |
+| Deploy command | `npx wrangler deploy` (reads `wrangler.jsonc`) | none |
+| Output directory | `build` (set in `wrangler.jsonc`) | `build` |
+| Node.js | 22, from `.nvmrc` | 22, from `.nvmrc` |
+
+`static/_headers` ends up in `build/` and sets the caching: hashed scripts and styles a year,
+pictures a month, and `game.json` checked again on every visit. The data's URL also carries a
+hash of its content (`data/game.json?v=…`, worked out in `vite.config.ts`), so a refreshed
+`game.json` is never served from an old cache.
+
+To serve the site from a sub-folder instead (GitHub Pages: `/dosolver/`), build with
+`BASE_PATH=/dosolver npm run build`.
 
 ## Regression tests
 

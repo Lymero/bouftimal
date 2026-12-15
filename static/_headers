@@ -1,0 +1,17 @@
+# Response headers for Cloudflare (Workers static assets or Pages), copied into build/.
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+# Scripts, styles, fonts and workers: their file names change with their content.
+/_app/immutable/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Pictures: named by game id, they almost never change. A month, then checked again.
+/icons/*
+  Cache-Control: public, max-age=2592000
+
+# Game data: always checked again (a 304 when unchanged); its URL also carries a content hash.
+/data/*
+  Cache-Control: no-cache

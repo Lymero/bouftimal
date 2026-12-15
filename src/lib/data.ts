@@ -3,8 +3,9 @@ import type { GameData } from '#lib/core/types.ts';
 
 let cache: Promise<GameData> | undefined;
 
+/** The game data's URL, with its content hash so a data refresh is never served from a cache. */
 export function dataUrl(): string {
-	return (asset as (file: string) => string)('data/game.json');
+	return `${(asset as (file: string) => string)('data/game.json')}?v=${__GAME_DATA_VERSION__}`;
 }
 
 export function loadGameData(): Promise<GameData> {

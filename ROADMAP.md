@@ -71,6 +71,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - README cut down to an overview, a screenshot, a quick start and links; the details moved to
   `docs/` (development, architecture, forgemagie, features, search, known limits).
 - 35 · MIT license for the code; the game data and pictures stay Ankama's.
+- 32 · `game.json` is loaded with a hash of its content in its URL, and `static/_headers` makes
+  browsers check it again on every visit, so a data refresh is never served from an old cache.
 
 ## To do (known gaps)
 
@@ -89,8 +91,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   new item and keep the characteristic points fixed.
 - Trans runes: Neutral damage/resistance runes use the other elements' caps (the wiki has no
   Neutral line); check in game.
-- 32 · `game.json` has a fixed URL: browsers or a CDN can keep the old file after a refresh. Add a
-  content hash or version to its URL.
+- 42 · Hosting on Cloudflare: the repository is ready (`wrangler.jsonc`, `static/_headers`, build
+  settings in `docs/development.md#deploy`); connect it in the Cloudflare dashboard.
 
 ## Could do
 
@@ -119,4 +121,4 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 36 · A short player guide in French, separate from the developer README.
 - 37 · Split `solveQuery`, `+page.svelte` and `BuildView` into smaller pieces.
 - 38 · Accuracy check against in-game damage.
-- 41 · Automatic data refresh. 42 · Hosting.
+- 41 · Automatic data refresh.

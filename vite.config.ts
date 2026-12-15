@@ -1,6 +1,20 @@
 import adapter from '@sveltejs/adapter-static';
 import { sveltekit } from '@sveltejs/kit/vite';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { defineConfig } from 'vitest/config';
+
+/**
+ * Short hash of the game data, added to its URL (`data/game.json?v=…`): a data refresh gets a new
+ * URL, so no browser or CDN keeps serving the old file.
+ */
+function gameDataVersion(): string {
+	try {
+		return createHash('sha256').update(readFileSync('static/data/game.json')).digest('hex').slice(0, 12);
+	} catch {
+		return 'missing'; // no data yet: the page says so when it loads
+	}
+}
 
 export default defineConfig({
 	plugins: [
@@ -27,6 +41,7 @@ export default defineConfig({
 			}
 		})
 	],
+	define: { __GAME_DATA_VERSION__: JSON.stringify(gameDataVersion()) },
 	worker: { format: 'es' },
 	test: {
 		include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'],
