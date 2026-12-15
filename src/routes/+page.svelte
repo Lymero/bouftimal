@@ -663,7 +663,7 @@
 						{/if}
 						<details class="adv">
 							<summary>{t.advanced}</summary>
-							<div class="row">
+							<div class="adv-grid">
 								<label>
 									{t.rolls}
 									<select bind:value={query.rollMode}>
@@ -681,11 +681,11 @@
 										{/each}
 									</select>
 								</label>
-								<label class="small">
+								<label>
 									{t.alternatives}
 									<input type="number" min="0" max="5" bind:value={query.alternatives} />
 								</label>
-								<label class="small">
+								<label>
 									{t.timeLimit}
 									<input type="number" min="3" max="600" bind:value={query.timeLimit} />
 								</label>
@@ -2167,6 +2167,16 @@
 		color: var(--muted);
 	}
 	.tres-extra input {
+		width: 100%;
+		box-sizing: border-box;
+	}
+	/* Avancé (Personnage): two columns, each field as wide as its column. */
+	.adv-grid {
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 10px 12px;
+	}
+	.adv-grid :is(input, select) {
 		width: 100%;
 		box-sizing: border-box;
 	}
