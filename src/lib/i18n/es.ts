@@ -23,8 +23,6 @@ const t: Messages = {
 	rangeShort: 'Alcance',
 	resPctAll: 'Res. % (todos los elementos)',
 	resFixedAll: 'Res. fijas (todos los elementos)',
-	res30: 'Res. ≥ 30 %',
-	res30Help: 'Al menos 30 % de resistencia en cada elemento',
 	targetRes: 'Resistencias del objetivo',
 	resPresetNone: 'Ninguna',
 	resPresetPvp: (pct) => `JcJ ${pct} %`,

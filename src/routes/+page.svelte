@@ -6,7 +6,6 @@
 	import Select from '#lib/components/Select.svelte';
 	import StatPicker from '#lib/components/StatPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
-	import Hint from '#lib/components/Hint.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
 	import ItemImg from '#lib/components/ItemImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
@@ -234,7 +233,7 @@
 	}
 
 	/** Quick-add chips: only the ones whose stats have no row yet. */
-	const TARGET_PRESETS: Array<{ label: string; help?: string; targets: Target[] }> = $derived([
+	const TARGET_PRESETS: Array<{ label: string; targets: Target[] }> = $derived([
 		{
 			label: `12 ${statLabels.ap} 6 ${statLabels.mp}`,
 			targets: [
@@ -242,7 +241,6 @@
 				{ stat: 'mp', op: '>=', value: 6 }
 			]
 		},
-		{ label: t.res30, help: t.res30Help, targets: [{ stat: 'resPctAll', op: '>=', value: 30 }] },
 		{ label: `6 ${t.rangeShort}`, targets: [{ stat: 'range', op: '>=', value: 6 }] }
 	]);
 	const EXO_PRESETS: Array<{ label: string; exo: ExoOffer }> = $derived([
@@ -536,8 +534,7 @@
 {/snippet}
 {#snippet title(label: string, hint?: string)}
 	<legend>
-		<span class="window-title">{label}</span>
-		{#if hint}<Hint text={hint} />{/if}
+		<span class="window-title" title={hint}>{label}</span>
 	</legend>
 {/snippet}
 
@@ -742,7 +739,7 @@
 						{#if query.targets.length}
 							<div class="target head">
 								<span class="grow"></span>
-								<span class="num small-num head-prio">{t.importance}<Hint text={t.importanceHelp} align="end" /></span>
+								<span class="num small-num head-prio" title={t.importanceHelp}>{t.importance}</span>
 								<span class="icon-space"></span>
 							</div>
 						{/if}
@@ -797,7 +794,7 @@
 								pickTarget
 							)}
 							{#each targetPresets as p (p.label)}
-								<button type="button" class="chip plus" title={p.help} onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
+								<button type="button" class="chip plus" onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
 							{/each}
 						</div>
 					</fieldset>

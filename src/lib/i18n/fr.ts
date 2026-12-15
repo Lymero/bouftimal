@@ -118,8 +118,6 @@ export const fr = {
 	rangeShort: 'PO',
 	resPctAll: 'Rés. % (tous éléments)',
 	resFixedAll: 'Rés. fixes (tous éléments)',
-	res30: 'Rés. ≥ 30 %',
-	res30Help: 'Au moins 30 % de résistance dans chaque élément',
 	targetRes: 'Résistances de la cible',
 	resPresetNone: 'Aucune',
 	resPresetPvp: (pct: number) => `PvP ${pct} %`,

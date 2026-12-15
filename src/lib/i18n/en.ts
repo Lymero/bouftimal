@@ -23,8 +23,6 @@ const t: Messages = {
 	rangeShort: 'Range',
 	resPctAll: 'Res. % (all elements)',
 	resFixedAll: 'Fixed res. (all elements)',
-	res30: 'Res. ≥ 30%',
-	res30Help: 'At least 30% resistance in every element',
 	targetRes: 'Target resistances',
 	resPresetNone: 'None',
 	resPresetPvp: (pct) => `PvP ${pct}%`,
