@@ -181,7 +181,12 @@
 	 */
 	const ALWAYS_TILE = new Set<StatKey>(['ap', 'mp', 'range', 'vitality']);
 	const tileKeys = $derived(TILE_STATS.filter((k) => ALWAYS_TILE.has(k) || relevant.has(k)));
-	const pillTargets = $derived(ev.targets.filter((tg) => !tileKeys.includes(tg.stat)));
+	/** A stat's targets as one goal: met when all are, written "≥ 25" (or "≥ 20 ≤ 40"). */
+	function goalOf(k: StatKey) {
+		const tgs = ev.targets.filter((tg) => tg.stat === k);
+		if (!tgs.length) return undefined;
+		return { met: tgs.every((tg) => tg.met), text: tgs.map((tg) => `${opSign(tg.op)} ${fmt(tg.value)}`).join(' ') };
+	}
 
 	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
 	const tiles = $derived(tileKeys.map((k) => [k, shownTotal(ev, k)] as const));
@@ -206,7 +211,8 @@
 		return all
 			.map((g) => ({
 				label: groupLabels[g.group],
-				rows: g.keys.filter((k) => shownTotal(ev, k) !== 0).map((k) => [k, shownTotal(ev, k)] as const)
+				// a stat with a target is listed even at 0, so a missed target shows
+				rows: g.keys.filter((k) => shownTotal(ev, k) !== 0 || targetOf(k)).map((k) => [k, shownTotal(ev, k)] as const)
 			}))
 			.filter((g) => g.rows.length);
 	});
@@ -371,18 +377,6 @@
 				{:else}
 					<div class="hero plain"><AppMark size={72} /></div>
 				{/if}
-
-				{#if pillTargets.length}
-					<ul class="targets">
-						{#each pillTargets as tg, i (i)}
-							<li class:ok={tg.met} class:ko={!tg.met}>
-								{@render check(tg.met)}
-								<span class="tname">{statLabels[tg.stat]} {opSign(tg.op)} {fmt(tg.value)}</span>
-								{#if !tg.met}<small>{fmt(tg.actual)}</small>{/if}
-							</li>
-						{/each}
-					</ul>
-				{/if}
 			</div>
 
 			<ul class="side side-right">
@@ -418,9 +412,18 @@
 				<h4>{g.label}</h4>
 				<div class="rows">
 					{#each g.rows as [k, val] (k)}
-						<div class:neg={val < 0} class:hot={relevant.has(k)} class:dim={dimOthers && !relevant.has(k)} data-impact={impactText(k)}>
-							<span>{statLabels[k]}</span><strong>
-								{fmt(val)}{#if STAT_CAP[k] !== undefined && val > STAT_CAP[k]!}<small class="over-cap" title={t.overCapHelp(STAT_CAP[k]!)}>
+						{@const goal = goalOf(k)}
+						<!-- a stat with a target: its value in green when met, red when not, the target after it -->
+						<div
+							class:neg={val < 0}
+							class:hot={relevant.has(k) || goal}
+							class:dim={dimOthers && !relevant.has(k) && !goal}
+							class:met={goal?.met}
+							class:missed={goal && !goal.met}
+							data-impact={impactText(k)}
+						>
+							<span>{statLabels[k]}</span><strong title={goal ? `${statLabels[k]} ${goal.text}` : undefined}>
+								{#if goal}{@render check(goal.met)}{/if}{fmt(val)}{#if goal}<small class="row-goal">{goal.text}</small>{/if}{#if STAT_CAP[k] !== undefined && val > STAT_CAP[k]!}<small class="over-cap" title={t.overCapHelp(STAT_CAP[k]!)}>
 										{t.overCap(STAT_CAP[k]!)}
 									</small>{/if}
 							</strong>
@@ -881,36 +884,8 @@
 	.sdetail .crit {
 		color: var(--text);
 	}
-	.targets {
-		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
-		gap: 6px;
-	}
-	.targets li {
-		display: inline-flex;
-		align-items: center;
-		gap: 7px;
-		padding: 3px 10px;
-		border-radius: 999px;
-		background: var(--panel);
-		border: 1px solid var(--border);
-		font-size: 0.82rem;
-	}
-	.tname {
-		color: var(--text);
-	}
-	.ok .chk {
-		color: var(--ok);
-	}
-	.ko .chk {
-		color: var(--ko);
-	}
 	.chk {
 		flex: none;
-	}
-	.ko small {
-		color: var(--ko);
 	}
 
 	/* Tooltip of the hovered / tapped item, next to its slot */
@@ -1126,6 +1101,34 @@
 	}
 	.rows span {
 		color: var(--muted);
+	}
+	.rows strong {
+		flex: none;
+		align-self: flex-start;
+		display: inline-flex;
+		align-items: baseline;
+		gap: 4px;
+		white-space: nowrap;
+	}
+	.rows strong .chk {
+		align-self: center;
+	}
+	.rows .met strong {
+		color: var(--ok);
+	}
+	.rows .missed strong {
+		color: var(--ko);
+	}
+	.row-goal {
+		font-size: 0.7rem;
+		font-weight: 600;
+		opacity: 0.8;
+	}
+	/* phones: no room for the target beside the value; the colour and the mark say it */
+	@media (max-width: 640px) {
+		.row-goal {
+			display: none;
+		}
 	}
 	details {
 		border-top: 1px solid var(--border);
