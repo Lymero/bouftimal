@@ -1982,18 +1982,57 @@
 		font-size: 0.8rem;
 		font-weight: 700;
 	}
+	/* Two-way pill switch: equal halves, a light thumb that slides under the chosen one. */
 	.seg.mini {
-		padding: 2px;
+		display: inline-grid;
+		grid-auto-flow: column;
+		grid-auto-columns: 1fr;
+		position: relative;
+		isolation: isolate;
+		gap: 0;
+		padding: 3px;
+		border-radius: 999px;
+		border-color: var(--line);
+	}
+	.seg.mini::before {
+		content: '';
+		position: absolute;
+		z-index: -1;
+		top: 3px;
+		bottom: 3px;
+		left: 3px;
+		width: calc((100% - 6px) / 2);
+		border-radius: 999px;
+		background: var(--accent);
+		box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
+		transition: transform 0.2s cubic-bezier(0.3, 0.7, 0.4, 1);
+	}
+	.seg.mini:has(label:nth-of-type(2).on)::before {
+		transform: translateX(100%);
 	}
 	.seg.mini label {
-		padding: 3px 10px;
-		font-size: 0.8rem;
 		flex: none;
+		padding: 4px 14px;
+		border-radius: 999px;
+		font-size: 0.8rem;
+		font-weight: 600;
+		transition: color 0.2s;
+	}
+	.seg.mini label.on {
+		background: none;
+		box-shadow: none;
+		color: var(--accent-ink);
+	}
+	.seg.mini label:not(.on):hover {
+		color: var(--text);
 	}
 	.mini-select {
 		width: auto;
-		padding: 4px 28px 4px 10px;
+		padding: 5px 30px 5px 14px;
 		font-size: 0.8rem;
+		font-weight: 600;
+		border-radius: 999px;
+		border-color: var(--line);
 	}
 	.add-line {
 		display: flex;
