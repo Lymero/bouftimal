@@ -79,7 +79,6 @@ const t: Messages = {
 		'Exos/overs que você pode fazer. O solver escolhe em qual item colocá-los. Com “Runas de transcendência”, ele também pode adicionar uma trans aos itens (uma por item, não num item com exo ou over, abaixo do limite da linha).',
 	hintObjective:
 		'O solver maximiza os danos destes feitiços (× lançamentos), mais os pesos, se houver. Imponha uma arma para adicionar o seu golpe.',
-	hintExport: 'Dracorrunas e exos vão como “Forjamagia global”. “Copiar detalhes” diz quem usa o quê.',
 	addConstraint: 'Adicionar',
 	importance: 'Prioridade',
 	importanceHelp: 'Importância da restrição quando nem todas podem ser atingidas (1 por padrão).',

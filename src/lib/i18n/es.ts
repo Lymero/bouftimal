@@ -79,7 +79,6 @@ const t: Messages = {
 		'Exos/overs que puedes hacer. El solver elige en qué objeto ponerlos. Con «Runas de trascendencia», también puede añadir una trans a los objetos (una por objeto, no en un objeto con exo u over, bajo el umbral de la línea).',
 	hintObjective:
 		'El solver maximiza los daños de estos hechizos (× lanzamientos), más los pesos que haya. Impón un arma para añadir su golpe.',
-	hintExport: 'Las Dracorrunas y los exos se envían como «Forjamagia global». «Copiar detalle» dice quién lleva qué.',
 	addConstraint: 'Añadir',
 	importance: 'Prioridad',
 	importanceHelp: 'Importancia de la restricción cuando no se pueden cumplir todas (1 por defecto).',

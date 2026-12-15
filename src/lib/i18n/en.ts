@@ -78,7 +78,6 @@ const t: Messages = {
 	hintExos:
 		"Exos/overs you can make. The solver picks which item gets each one. With “Transcendence runes”, it may also add a trans to items (one per item, not on an item with an exo or an over, under the line's threshold).",
 	hintObjective: 'The solver maximizes the damage of these spells (× casts), plus any weights. Impose a weapon to add its hit.',
-	hintExport: 'Dracorunes and exos are sent as “global smithmagic”. “Copy details” says who wears what.',
 	addConstraint: 'Add',
 	importance: 'Priority',
 	importanceHelp: 'How much the constraint matters when not all can be met (1 by default).',

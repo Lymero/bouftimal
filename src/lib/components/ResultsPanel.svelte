@@ -301,7 +301,6 @@
 							{t.openDofusbook} ↗
 						</a>
 						<button type="button" onclick={exportBuild}>{exported ? t.exportCopied : t.exportDofusbook}</button>
-						<Hint text={t.hintExport} align="end" />
 					</div>
 				{/if}
 			</div>

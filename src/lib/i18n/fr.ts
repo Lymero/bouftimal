@@ -166,7 +166,6 @@ export const fr = {
 		'Exos/overs que vous pouvez faire. Le solveur choisit sur quel objet les poser. Avec « Runes de transcendance », il peut aussi ajouter une trans aux objets (une par objet, pas sur un objet qui a un exo ou un over, sous le seuil de la ligne).',
 	hintObjective:
 		'Le solveur maximise les dommages de ces sorts (× lancers), plus les poids éventuels. Imposez une arme pour ajouter son coup.',
-	hintExport: 'Dracorunes et exos sont envoyés en « Forgemagie globale ». « Copier le détail » dit qui porte quoi.',
 	addConstraint: 'Ajouter',
 	importance: 'Priorité',
 	importanceHelp: 'Importance de la contrainte quand toutes ne peuvent pas être atteintes (1 par défaut).',
