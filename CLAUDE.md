@@ -13,8 +13,10 @@
 
 ## Where things are
 
-README.md "How it works" has the file map, the model, the Dracorune rules and the search
-steps. In short: `src/lib/core/` is the solver (plain TypeScript, no UI), `solve.ts` drives it,
+README.md is a short overview; the details are in `docs/`: `architecture.md` (file map, the
+model), `forgemagie.md` (Dracorune, exo and trans rules), `search.md` (search steps,
+benchmarks), `features.md`, `development.md` and `limits.md`. Update the matching doc when a
+change makes it wrong. In short: `src/lib/core/` is the solver (plain TypeScript, no UI), `solve.ts` drives it,
 `src/routes/+page.svelte` is the form, `src/lib/components/` the results.
 
 ## Roadmap

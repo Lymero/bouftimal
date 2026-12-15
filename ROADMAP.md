@@ -68,6 +68,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 30 · Prettier and ESLint, checked in CI (`npm run lint`).
 - 31 · Dependabot for npm and GitHub Actions (weekly, grouped).
 - 34 · README: four languages.
+- README cut down to an overview, a screenshot, a quick start and links; the details moved to
+  `docs/` (development, architecture, forgemagie, features, search, known limits).
 - 35 · MIT license for the code; the game data and pictures stay Ankama's.
 
 ## To do (known gaps)

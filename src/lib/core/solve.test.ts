@@ -180,7 +180,7 @@ describe('solver vs brute force', () => {
 				{ spellId: 901, casts: 1 }
 			],
 			targets: [{ stat: 'ap', op: '>=', value: 8 }],
-			// Dofus 30 needs Agilité > 150: a known limit of the pruning (README) would show here
+			// Dofus 30 needs Agilité > 150: a known limit of the pruning (docs/limits.md) would show here
 			excludedItems: [30]
 		});
 		const res = await solveQuery(fixtureData, q, getHighs);
