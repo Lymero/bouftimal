@@ -2,7 +2,7 @@
 
 **Stuffs optimisés, exos et Dracorunes inclus.**
 
-A Dofus build optimizer that runs entirely in your browser. Give it targets ("12 PA, 6 PM,
+A Dofus build optimizer that runs entirely in your browser, at **<https://bouftimal.org>**. Give it targets ("12 PA, 6 PM,
 30 % résistances partout") and/or spells to maximize, and it finds the stuff that does it best,
 including which item to draconize and with which rune.
 

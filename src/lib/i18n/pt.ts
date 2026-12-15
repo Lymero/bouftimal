@@ -57,8 +57,19 @@ const t: Messages = {
 	runeAlone: 'se retirada sozinha',
 	runesSkip: 'Pular',
 	runesNoGain: 'O equipamento sem Dracorrunas rende igual: busque de novo com mais tempo máximo para aproveitar.',
-	appTitle: 'Bouftimal',
 	appSubtitle: 'Equipamentos otimizados, exos e Dracorrunas incluídos',
+	// Search engines and link previews (page title, description, the text shown before the app loads)
+	seoTitle: 'Bouftimal · Otimizador de equipamento Dofus com Dracorrunas e exos',
+	seoDescription:
+		'Otimizador de equipamento Dofus gratuito: PA, PM, resistências e dano dos seus feitiços, com Dracorrunas, exos e runas de transcendência. Tudo roda no seu navegador.',
+	seoIntro:
+		'Informe seus objetivos (12 PA, 6 PM, 30% de resistências em tudo…) e os feitiços a maximizar: o Bouftimal encontra o equipamento de Dofus que melhor os atende, com o item a draconizar e a runa a usar.',
+	seoPoints: [
+		'Solver exato: sets, condições dos itens, armas de duas mãos e pontos de características são levados em conta.',
+		'Forjamagia: Dracorrunas, os exos e overs possíveis e runas de transcendência.',
+		'Combos de feitiços contra as resistências de um alvo, com críticos, à distância ou corpo a corpo.',
+		'Grátis e sem conta: tudo é calculado no seu navegador, e o link compartilha o equipamento encontrado, exportável para o DofusBook.'
+	],
 	loadingData: 'Carregando dados…',
 	dataMissing: 'Não foi possível carregar os itens. Verifique sua conexão e recarregue a página.',
 	character: 'Personagem',

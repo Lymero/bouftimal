@@ -60,6 +60,10 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   fits every build across the screen (pictures over names).
 - Renamed Bouftimal (Bouftou + optimal), with a new mark: a bouftou in a gauge ring that is
   almost full. Favicon and home-screen icon (`apple-touch-icon.png`) to match.
+- 22 · Search engines and link previews: a page per language (`/fr`, `/en`, `/es`, `/pt`; `/`
+  picks one) with its own title, description, canonical URL and hreflang links, Open Graph and
+  Twitter cards with a picture per language, JSON-LD (WebSite, WebApplication), a text for
+  crawlers until the app starts, `robots.txt`, `sitemap.xml` and a web manifest.
 
 ### Code, tests, docs
 
@@ -114,8 +118,7 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 ### UI
 
 - 21 · Keep the form and the last result across reloads (local storage).
-- 22 · Link previews (description, Open Graph image) for Discord and the like.
-- 25 · Offline and installable (PWA).
+- 25 · Offline and installable (PWA): the web manifest is there; a service worker is left.
 
 ### Code, data, docs
 

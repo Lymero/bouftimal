@@ -57,8 +57,19 @@ const t: Messages = {
 	runeAlone: 'if removed alone',
 	runesSkip: 'Skip',
 	runesNoGain: 'The build without Dracorunes does as well: search again with a longer max time to benefit.',
-	appTitle: 'Bouftimal',
 	appSubtitle: 'Optimized builds, exos and Dracorunes included',
+	// Search engines and link previews (page title, description, the text shown before the app loads)
+	seoTitle: 'Bouftimal · Dofus build optimizer with Dracorunes and exos',
+	seoDescription:
+		'Free Dofus build optimizer: AP, MP, resistances and spell damage, with Dracorunes, exos and transcendence runes. Everything runs in your browser.',
+	seoIntro:
+		'Give it your targets (12 AP, 6 MP, 30% resistance everywhere…) and the spells to maximize: Bouftimal finds the Dofus build that does it best, including which item to draconize and with which rune.',
+	seoPoints: [
+		'Exact solver: sets, item conditions, two-handed weapons and characteristic points are all taken into account.',
+		'Forgemagie: Dracorunes, the exos and overs you can make, and transcendence runes.',
+		'Spell combos against a target’s resistances, with crits, at range or in melee.',
+		'Free, no account: everything is computed in your browser, and the link shares the build found, which exports to DofusBook.'
+	],
 	loadingData: 'Loading data…',
 	dataMissing: 'Could not load the items. Check your connection, then reload the page.',
 	character: 'Character',

@@ -15,3 +15,7 @@
 # Game data: always checked again (a 304 when unchanged); its URL also carries a content hash.
 /data/*
   Cache-Control: no-cache
+
+# Link preview cards and app icons: a day, so a new picture shows soon.
+/og/*
+  Cache-Control: public, max-age=86400

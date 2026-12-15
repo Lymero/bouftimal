@@ -20,9 +20,22 @@ const STORAGE_KEY = 'lang';
 
 const isLang = (s: unknown): s is Lang => typeof s === 'string' && (LANGS as string[]).includes(s);
 
-/** Saved choice, then the link's language, then the browser's, then French. */
+/** The language a page's path names (`/en`, `/bouftimal/es`…); none on the root page. */
+function pathLang(): Lang | undefined {
+	const l = /\/([a-z]{2})\/?$/.exec(location.pathname)?.[1];
+	return isLang(l) ? l : undefined;
+}
+
+/** The path of a language's page, from the current one (keeps a sub-folder the site is served from). */
+export function langPath(l: Lang): string {
+	return `${location.pathname.replace(/\/(?:[a-z]{2})?\/?$/, '')}/${l}`;
+}
+
+/** The path's language, then the saved choice, then the link's, then the browser's, then French. */
 function initialLang(): Lang {
 	if (typeof window === 'undefined') return 'fr';
+	const fromPath = pathLang();
+	if (fromPath) return fromPath;
 	try {
 		const saved = localStorage.getItem(STORAGE_KEY);
 		if (isLang(saved)) return saved;

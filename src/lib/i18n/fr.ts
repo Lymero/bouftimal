@@ -144,8 +144,19 @@ export const fr = {
 	stoppedNone: 'Arrêté avant d’avoir trouvé un stuff.',
 	workerError: 'Erreur du worker',
 	solveMsgs,
-	appTitle: 'Bouftimal',
 	appSubtitle: 'Stuffs optimisés, exos et Dracorunes inclus',
+	// Search engines and link previews (page title, description, the text shown before the app loads)
+	seoTitle: 'Bouftimal · Optimiseur de stuff Dofus avec Dracorunes et exos',
+	seoDescription:
+		'Optimiseur de stuff Dofus gratuit : PA, PM, résistances et dégâts de vos sorts, avec Dracorunes, exos et runes de transcendance. Tout tourne dans le navigateur.',
+	seoIntro:
+		'Indiquez vos objectifs (12 PA, 6 PM, 30 % de résistances partout…) et les sorts à maximiser : Bouftimal cherche le stuff Dofus qui y répond le mieux, avec l’objet à draconiser et la rune à y mettre.',
+	seoPoints: [
+		'Solveur exact : panoplies, conditions des objets, armes à deux mains et points de caractéristiques sont pris en compte.',
+		'Forgemagie : Dracorunes, exos et overs possibles, runes de transcendance.',
+		'Combos de sorts contre les résistances d’une cible, coups critiques, à distance ou au corps à corps.',
+		'Gratuit et sans compte : tout est calculé dans votre navigateur, et le lien partage le stuff trouvé, exportable vers DofusBook.'
+	],
 	loadingData: 'Chargement des données…',
 	dataMissing: 'Impossible de charger les objets. Vérifiez votre connexion, puis rechargez la page.',
 	character: 'Personnage',

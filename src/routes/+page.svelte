@@ -27,7 +27,7 @@
 	import { RES_PRESETS, resSummary, sameRes, type ResPreset } from '#lib/targetRes.ts';
 	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
-	import { LANGS, elementLabels, fmtDate, getLang, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
+	import { LANGS, elementLabels, fmtDate, getLang, langPath, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import type { SolveMsg } from '#lib/core/solve.ts';
 	import type { Lang } from '#lib/core/types.ts';
 	import { decodeQuery, encodeQuery } from '#lib/share.ts';
@@ -447,9 +447,11 @@
 	let langOpen = $state(false);
 	function pickLang(l: Lang) {
 		setLang(l);
-		// Keep an existing link in step with the language shown.
-		if (/[#&]q=/.test(location.hash))
-			history.replaceState(null, '', location.hash.replace(/([#&])l=[a-z]{2}/, `$1l=${l}`).replace(/^(?!.*[#&]l=)(.*)$/, `$1&l=${l}`));
+		// Go to the language's page (/en…), and keep an existing link in step with the language shown.
+		const hash = /[#&]q=/.test(location.hash)
+			? location.hash.replace(/([#&])l=[a-z]{2}/, `$1l=${l}`).replace(/^(?!.*[#&]l=)(.*)$/, `$1&l=${l}`)
+			: location.hash;
+		history.replaceState(null, '', langPath(l) + hash);
 	}
 
 	function stop() {
@@ -568,7 +570,7 @@
 />
 
 <svelte:head>
-	<title>{t.appTitle}</title>
+	<title>{t.seoTitle}</title>
 </svelte:head>
 
 <header>

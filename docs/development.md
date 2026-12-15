@@ -94,6 +94,29 @@ The data's URL also carries a hash of its content (`data/game.json?v=…`, worke
 **Sub-folder**: to serve the site from a sub-folder instead (GitHub Pages: `/bouftimal/`), build
 with `BASE_PATH=/bouftimal npm run build`.
 
+## Search engines and link previews
+
+The site is at <https://bouftimal.org>.
+
+| Page | Language |
+| --- | --- |
+| `/` | Saved choice, then the link's, then the browser's, then French (hreflang `x-default`) |
+| `/fr`, `/en`, `/es`, `/pt` | Always that one; picking a language in the menu goes to its page |
+
+- The app renders in the browser only, so `src/hooks.server.ts` writes each page's title,
+  description, canonical URL, hreflang links, Open Graph / Twitter tags and JSON-LD into the
+  prerendered HTML (`src/lib/seo.ts`, texts under `seo*` in `src/lib/i18n/`). It also adds a
+  short text about the site, for crawlers that don't run scripts; the app removes it when it
+  starts, and it only fades in if the start is slow.
+- `static/robots.txt` and `static/sitemap.xml` list the five pages. Add a page there if one is
+  added.
+- `npx tsx scripts/site-images.ts` draws the link preview cards (`static/og/*.png`, 1200×630,
+  one per language, with the subtitle) and the manifest icons. Run it after the mark or the
+  subtitle changes (`CHROMIUM_PATH=…` for a Chromium Playwright didn't install).
+- Once per domain, by hand: add the site to Google Search Console and Bing Webmaster Tools,
+  and submit `https://bouftimal.org/sitemap.xml`; have `www.bouftimal.org` redirect to
+  `bouftimal.org` (a Cloudflare redirect rule) so it isn't indexed twice.
+
 ## Tests
 
 `npm test` runs the unit and regression tests: formulas, Dracorune rules, set bonuses, data

@@ -79,6 +79,7 @@ and [search.md](search.md) (how the search spends its time).
 | --- | --- |
 | `fetch-data.ts` | DofusDB API → `static/data/game.json` (run once per patch) |
 | `fetch-icons.ts` | DofusDB pictures → `static/icons/*.webp` (run after fetch-data) |
+| `site-images.ts` | App icons and link preview cards (`static/icon-*.png`, `static/og/*.png`) from the mark |
 | `normalize.ts` | Raw DofusDB documents → compact items / sets / spells (unit-tested) |
 | `apply-spell-details.ts` | Rebuilds spell lines from a full DofusDB spell dump |
 | `audit-spells.ts` | Lists the spell effects the damage model ignores |
@@ -134,12 +135,14 @@ and [search.md](search.md) (how the search spends its time).
 | `data.ts` | Loads game.json; search text normalization |
 | `icons.ts`, `statStyle.ts` | Item / spell / class pictures (`static/icons/`), bold key stats |
 | `i18n/` | fr (reference, defines the keys), en, es, pt |
+| `seo.ts` | Search engine and link preview tags, and the text shown until the app starts (filled in by `src/hooks.server.ts` when the pages are prerendered) |
 
 ### UI
 
 | File | What it does |
 | --- | --- |
 | `src/routes/+page.svelte` | The form (Personnage, Objets, Contraintes, Exos, Sorts) and the page |
+| `src/routes/[lang]/` | The same page at `/fr`, `/en`, `/es`, `/pt`, in that language |
 | `components/ResultsPanel` | Live progress, result tabs, export buttons |
 | `components/BuildView` | One build: equipment, totals, damage, item tooltips and tools |
 | `components/CompareView` | Two builds side by side |
