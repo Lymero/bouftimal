@@ -837,7 +837,8 @@ export async function solveQuery(
 			for (let draw = 0; draw < 4 && remaining() > 5; draw++) {
 				const free = new Set<SlotKind>();
 				while (free.size < Math.min(3, kinds.length)) free.add(kinds[Math.floor(next() * kinds.length)]);
-				const banned = new Set(home.variants.filter((v) => free.has(v.item.slot)).map((v) => v.item.id));
+				// imposed items stay: a model without them has no lock to put them back
+				const banned = new Set(home.variants.filter((v) => free.has(v.item.slot) && !locked.has(v.item.id)).map((v) => v.item.id));
 				const r = await solveAround(home, free, mode, prep.levels.length > 1, Math.min(3, remaining()), banned);
 				if (r && metAll(r.build) && !r.build.evaluation.unmetConditions.length) return r.build;
 			}

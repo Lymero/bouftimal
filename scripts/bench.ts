@@ -1,7 +1,8 @@
 /**
  * Solver benchmark: runs one realistic query in-process and prints when the best build improved.
  * Usage: npx tsx scripts/bench.ts [seconds] [label]
- *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts); RUNES=0 disables
+ *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts), or LINK=<share link
+ *   or its #q= part> runs a query from the site (its time limit is replaced by [seconds]); RUNES=0 disables
  *   Dracorunes; TRANS=1 allows trans runes; ALT=n sets alternatives; *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
  *   in-process (overrunning solves are not stopped, unlike in the browser).
  */
@@ -10,17 +11,22 @@ import { BENCHMARKS, benchmarkQuery, gameData, type BenchmarkName } from '#lib/c
 import { solveQuery } from '#lib/core/solve.ts';
 import { threadRunner } from './threadRunner.ts';
 import { localRunner, type HighsInstance } from '#lib/core/highsRunner.ts';
+import { decodeQuery } from '#lib/share.ts';
 
 const data = gameData();
 const time = Number(process.argv[2] ?? 60);
 const name = (process.env.QUERY ?? 'hupper') as BenchmarkName;
 if (!(name in BENCHMARKS)) throw new Error(`QUERY must be one of ${Object.keys(BENCHMARKS).join(', ')}`);
-const q = benchmarkQuery(name, {
-	...(process.env.RUNES ? { allowDracorunes: process.env.RUNES !== '0' } : {}),
-	...(process.env.TRANS ? { allowTrans: process.env.TRANS !== '0' } : {}),
-	alternatives: Number(process.env.ALT ?? 0),
-	timeLimit: time
-});
+const shared = process.env.LINK ? decodeQuery(process.env.LINK.replace(/^.*#q=/, '').replace(/&.*$/, '')) : null;
+if (process.env.LINK && !shared) throw new Error('LINK is not a share link or its #q= part');
+const q = shared
+	? { ...shared, alternatives: Number(process.env.ALT ?? shared.alternatives), timeLimit: time }
+	: benchmarkQuery(name, {
+			...(process.env.RUNES ? { allowDracorunes: process.env.RUNES !== '0' } : {}),
+			...(process.env.TRANS ? { allowTrans: process.env.TRANS !== '0' } : {}),
+			alternatives: Number(process.env.ALT ?? 0),
+			timeLimit: time
+		});
 const inner = process.env.INPROC
 	? localRunner(() => highsLoader() as unknown as Promise<HighsInstance>)
 	: threadRunner(1000, Number(process.env.PAR ?? 1));

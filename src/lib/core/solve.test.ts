@@ -324,6 +324,14 @@ describe('solver vs brute force', () => {
 		expect(ids).toContain(20);
 		expect(ids).not.toContain(1);
 	});
+
+	it('keeps a locked item through the restarts, even one that costs score', async () => {
+		// ring 11 adds no Agilité: without it the build would be better, so a restart that shook
+		// the rings out and forgot the lock would keep the build without it
+		const q = baseQuery({ weights: { agility: 1 }, lockedItems: [11] });
+		const res = await solveQuery(fixtureData, q, getHighs, undefined, undefined, { restarts: 6 });
+		expect(res.builds[0].variants.map((v) => v.item.id)).toContain(11);
+	});
 });
 
 describe('trophies with "Bonus de panoplies < 2"', () => {
@@ -444,10 +452,12 @@ describe('runes de transcendance', () => {
 	});
 
 	it('never puts a trans and an exo on the same item (vs brute force)', async () => {
+		// +40 Agilité beats a Rata Do Air (+6 × 5): the best build has both exos and trans runes
+		// (at +30 the two tie, and HiGHS may pick a build with no exo)
 		const query = q({
 			exos: [
 				{ stat: 'ap', value: 1, count: 1 },
-				{ stat: 'agility', value: 30, count: 2 }
+				{ stat: 'agility', value: 40, count: 2 }
 			]
 		});
 		const res = await solveQuery(fixtureData, query, getHighs);

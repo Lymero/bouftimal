@@ -31,6 +31,11 @@ export function runLp(highs: HighsInstance, lp: string, opts: RunOptions): LpRun
 		model.readModel({ format: 'lp', data: lp });
 		model.options.set({
 			output_flag: false,
+			// Presolve off: on queries with many candidates (a "Rés. partout" target with Dracorunes:
+			// 3 600 instead of 900) it sent HiGHS into restarts with slow root work, 3 to 10× slower
+			// on the local-search models, often past their cap. Without it every benchmark keeps its
+			// score and runs 20–30 % faster (see docs/search.md).
+			presolve: 'off',
 			time_limit: opts.timeLimit,
 			mip_rel_gap: opts.gap ?? 1e-4
 		});

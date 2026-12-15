@@ -95,6 +95,18 @@ flowchart TD
 - When it ends sooner, hovering the search time says it finished early (more time would not
   change the result).
 
+## HiGHS settings
+
+- **Presolve is off.** With a "Rés. partout" target and Dracorunes the item list is about 4×
+  bigger (every item's resistances become a dimension of the pruning, and the Ivoire variants
+  survive): about 3 600 candidates instead of 900. There HiGHS' presolve led to restarts with
+  slow root work, and the small local-search models took 3 to 10× longer, often past their 3 s cap.
+  Replayed on 210 such models: 120 s with presolve, 41 s without, never a worse objective.
+- On the Huppermage query of 15 Dec. (PA 12, PM 5, 25 % rés. partout, mêlée, 4 spells,
+  Dracorunes and trans, 3 Dofus imposed, 180 s, 3 cores) the best build went from 3 359 at the end
+  of the 180 s to the same build at 69 s, and 3 542 at 98 s.
+- Same best builds on every benchmark below, found 20–30 % sooner; "tank" goes from 8 155 to 8 195.
+
 ## Benchmark
 
 ```bash
@@ -107,6 +119,7 @@ stopped when it overruns) and prints when the best build improved.
 | Variable | Effect |
 | --- | --- |
 | `QUERY=hupper\|eni\|crit\|tank` | Which query |
+| `LINK=<share link>` | A query from the site instead (its `#q=` part; the time is the script's) |
 | `RUNES=0` | Without Dracorunes |
 | `PAR=4` | Parallel solves |
 | `VERBOSE=1` | Print every solve |
@@ -120,6 +133,6 @@ Results (4 cores unless noted, best build after a 60 s search):
 | Huppermage crit, 6 spells (Volcan, Lances Telluriques, Onde Céleste, Tribut, Tison, Torrent Arcanique), 12 PA / 6 PM / 6 PO, PA/PM/PO/crit exos, 3 Dofus imposed | 5 399 (5 446 on 1–2 cores, after 2–4 min); alternatives 3 772 | 5 630 (also on 1 core) | 5 420 / 5 337 |
 | Eniripsa fire combo, 12 PA / 6 PM / 5 PO, PA and PM exos, Dracorunes | 3 063 | 3 341 | 3 160 / 3 153 |
 | Same, without Dracorunes | 2 763 | 3 147, same on 1 core (3 205 with a 90 s budget) | 3 105 / 3 087 |
-| Huppermage stats only, 12 PA / 6 PM / 30 % rés. partout | no valid build (closest match) | 7 805–8 225 (runs out of time) | ≈ 2–3 % below |
+| Huppermage stats only, 12 PA / 6 PM / 30 % rés. partout | no valid build (closest match) | 8 195 (runs out of time; 7 805–8 225 with presolve) | 8 155 / 8 155 |
 
 [← Back to the README](../README.md)

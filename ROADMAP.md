@@ -28,6 +28,13 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Set items more than 50 levels below the character are left out by default (setting under
   Avancé; imposed items and Gelano always kept). No loss on 16 varied builds, about 2.4× fewer
   candidates, best build found 2 to 3 times sooner.
+- HiGHS runs without its presolve. On a query with a "Rés. partout" target and Dracorunes (3 600
+  candidates instead of 900) presolve made the small models 3 to 10× slower, often past their 3 s
+  cap: a Huppermage 180 s query now reaches in 69 s what took 162 s, and 3 542 in 98 s (3 359
+  before, at 180 s). Same scores on the benchmarks, 20–30 % sooner; "tank" 8 155 → 8 195.
+- Restarts kept the imposed items of the slot kinds they shook out of the model, so with enough
+  time a restart could return a build without them (e.g. without the imposed Dofus). Fixed, with a
+  test.
 
 ### Features
 
@@ -81,6 +88,10 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   browsers check it again on every visit, so a data refresh is never served from an old cache.
 
 ## To do (known gaps)
+
+- Fixture test "never puts a trans and an exo on the same item" with a PA ≥ 11 target: the solver
+  ends at 310 where the brute force finds 320 (with or without presolve). Find which build it
+  misses (likely an exo, a trans and the CP<12 ring condition together).
 
 - Dependabot npm update (PR #6) fails `npm ci`: TypeScript 7.0.2 is outside `@sveltejs/kit`'s peer
   range (`^6.0.0 || ^7.1.0`). Wait for TypeScript 7.1, or pin TypeScript to 6 in the group.
