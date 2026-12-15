@@ -3,6 +3,7 @@
 	import ResultsPanel from '#lib/components/ResultsPanel.svelte';
 	import ItemsBox from '#lib/components/ItemsBox.svelte';
 	import BreedPicker from '#lib/components/BreedPicker.svelte';
+	import Select from '#lib/components/Select.svelte';
 	import StatPicker from '#lib/components/StatPicker.svelte';
 	import RuneMark from '#lib/components/RuneMark.svelte';
 	import Hint from '#lib/components/Hint.svelte';
@@ -676,20 +677,29 @@
 									<div class="adv-grid">
 										<label>
 											{t.rolls}
-											<select bind:value={query.rollMode}>
-												<option value="max">{t.rollMax}</option>
-												<option value="avg">{t.rollAvg}</option>
-												<option value="min">{t.rollMin}</option>
-											</select>
+											<Select
+												label={t.rolls}
+												bind:value={query.rollMode}
+												options={[
+													{ value: 'max', label: t.rollMax },
+													{ value: 'avg', label: t.rollAvg },
+													{ value: 'min', label: t.rollMin }
+												]}
+											/>
 										</label>
 										<label title={t.setLevelGapHelp}>
 											{t.setLevelGap}
-											<select bind:value={() => query.setLevelGap ?? 0, (v) => (query.setLevelGap = v)}>
-												<option value={0}>{t.setLevelAll}</option>
-												{#each [80, 50, 30] as gap (gap)}
-													<option value={gap}>{t.setLevelFrom(Math.max(1, query.character.level - gap), gap)}</option>
-												{/each}
-											</select>
+											<Select
+												label={t.setLevelGap}
+												bind:value={() => query.setLevelGap ?? 0, (v) => (query.setLevelGap = v)}
+												options={[
+													{ value: 0, label: t.setLevelAll },
+													...[80, 50, 30].map((gap) => ({
+														value: gap,
+														label: t.setLevelFrom(Math.max(1, query.character.level - gap), gap)
+													}))
+												]}
+											/>
 										</label>
 										<label>
 											{t.alternatives}
@@ -833,19 +843,17 @@
 									{r === 'melee' ? t.meleeShort : t.rangedShort}
 								</button>
 								{#if fmable(w)}
-									<select
-										class="fm-select"
-										class:on={!!entry?.fm}
-										title={t.fmHelp}
-										aria-label={t.fmHelp}
-										value={entry?.fm ?? ''}
-										onchange={(e) => setFm(w.id, e.currentTarget.value)}
-									>
-										<option value="">{t.fmNone}</option>
-										{#each MAIN_ELEMENTS as el (el)}
-											<option value={el}>{t.fmShort} {elementLabels[el]}</option>
-										{/each}
-									</select>
+									<Select
+										look="chip"
+										align="end"
+										on={!!entry?.fm}
+										label={t.fmHelp}
+										bind:value={() => entry?.fm ?? '', (v) => setFm(w.id, v)}
+										options={[
+											{ value: '', label: t.fmNone },
+											...MAIN_ELEMENTS.map((el) => ({ value: el as string, label: `${t.fmShort} ${elementLabels[el]}` }))
+										]}
+									/>
 								{/if}
 							</div>
 						</div>
@@ -966,14 +974,20 @@
 									</label>
 								</div>
 							</div>
-							<label class="opt">
+							<div class="opt">
 								<span>{t.critMode}</span>
-								<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
-									<option value="expected">{t.critExpectedShort}</option>
-									<option value="normal">{t.critNormal}</option>
-									<option value="critical">{t.critCritical}</option>
-								</select>
-							</label>
+								<Select
+									look="pill"
+									align="end"
+									label={t.critMode}
+									bind:value={query.critMode}
+									options={[
+										{ value: 'expected', label: t.critExpectedShort },
+										{ value: 'normal', label: t.critNormal },
+										{ value: 'critical', label: t.critCritical }
+									]}
+								/>
+							</div>
 							<!-- Resistances of the target the damage is counted against (none by default). -->
 							<details class="opt-adv" bind:open={resOpen}>
 								<summary class="opt">
@@ -1053,11 +1067,7 @@
 									<p class="adv-hint">{t.weightsHint}</p>
 									{#each weightRows as w, i (i)}
 										<div class="target" data-row="weights">
-											<select bind:value={w.stat} aria-label={t.colStat}>
-												{#each STAT_KEYS as k (k)}
-													<option value={k}>{statLabels[k]}</option>
-												{/each}
-											</select>
+											<StatPicker options={statOptions} bind:value={() => w.stat, (v) => (w.stat = v as StatKey)} label={t.colStat} />
 											<!-- the unit sits inside the field: what one point is worth -->
 											<label class="unit-input">
 												{#if hasCombo}
@@ -1530,7 +1540,7 @@
 		flex: 1;
 		min-width: 0;
 	}
-	label > :is(input, select) {
+	label > input {
 		font-size: 0.92rem;
 		color: var(--text);
 	}
@@ -1605,7 +1615,6 @@
 		gap: 6px;
 		align-items: center;
 	}
-	.target > select:first-of-type,
 	.target .grow {
 		flex: 1;
 		min-width: 0;
@@ -1805,21 +1814,6 @@
 		color: var(--text);
 		border-color: var(--muted);
 	}
-	.fm-select {
-		flex: none;
-		max-width: 92px;
-		padding: 2px 4px;
-		border: 1px solid var(--border);
-		border-radius: 7px;
-		background: transparent;
-		color: var(--muted);
-		font-size: 0.72rem;
-		font-weight: 600;
-	}
-	.fm-select.on {
-		color: var(--text);
-		border-color: var(--muted);
-	}
 	.stepper {
 		flex: none;
 		display: inline-flex;
@@ -1948,14 +1942,8 @@
 		gap: 5px;
 	}
 	.wr-actions .range-chip,
-	.wr-actions .fm-select {
-		min-height: 28px;
-	}
 	.wr-actions .range-chip {
 		min-width: 0;
-	}
-	.wr-actions .fm-select {
-		max-width: 84px;
 	}
 	.stepper button:disabled {
 		opacity: 0.35;
@@ -2025,14 +2013,6 @@
 	}
 	.seg.mini label:not(.on):hover {
 		color: var(--text);
-	}
-	.mini-select {
-		width: auto;
-		padding: 5px 30px 5px 14px;
-		font-size: 0.8rem;
-		font-weight: 600;
-		border-radius: 999px;
-		border-color: var(--line);
 	}
 	.add-line {
 		display: flex;
@@ -2206,7 +2186,19 @@
 		background: var(--panel-2);
 		border: 1px solid var(--border);
 		border-radius: 10px;
-		overflow: hidden;
+	}
+	/* No overflow: hidden (drop-down menus must show past the list): round the hover backgrounds. */
+	.opts > :first-child,
+	.opts > :first-child > summary {
+		border-radius: 9px 9px 0 0;
+	}
+	.opts > :last-child:not(details),
+	.opts > details:last-child:not([open]) > summary {
+		border-radius: 0 0 9px 9px;
+	}
+	.opts > :only-child:not(details),
+	.opts > details:only-child:not([open]) > summary {
+		border-radius: 9px;
 	}
 	.opts > * + * {
 		border-top: 1px solid var(--border);
@@ -2242,11 +2234,11 @@
 	.trans-opts {
 		margin-top: 0.6rem;
 	}
-	.opt :is(.mini-select, .seg.mini) {
+	.opt .seg.mini {
 		flex: none;
 	}
-	.opt .mini-select,
-	.opt-body :is(input, select) {
+	.opt-body input,
+	.opt-body :global(:is(.select.field .trigger, .stat-picker .field)) {
 		background: var(--panel);
 	}
 	.opt-adv summary {
@@ -2271,7 +2263,7 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 10px 12px;
 	}
-	.adv-grid :is(input, select) {
+	.adv-grid input {
 		width: 100%;
 		box-sizing: border-box;
 	}

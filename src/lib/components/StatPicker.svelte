@@ -98,7 +98,7 @@
 		</button>
 	{/if}
 	{#if open}
-		<div class="menu">
+		<div class="dd-menu">
 			<input
 				bind:this={input}
 				type="search"
@@ -168,49 +168,13 @@
 		color: var(--text);
 		border-color: var(--muted);
 	}
-	.menu {
-		position: absolute;
-		z-index: 30;
-		left: 0;
-		top: calc(100% + 4px);
+	.dd-menu {
 		width: max(100%, 240px);
-		padding: 5px;
-		background: var(--panel);
-		border: 1px solid var(--line);
-		border-radius: 10px;
-		box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
 	}
-	.menu input {
+	.dd-menu input {
 		width: 100%;
 		margin-bottom: 4px;
 		padding: 5px 8px;
 		font-size: 0.82rem;
-	}
-	ul {
-		list-style: none;
-		margin: 0;
-		padding: 0;
-		max-height: 280px;
-		overflow-y: auto;
-	}
-	ul button {
-		width: 100%;
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		padding: 5px 8px;
-		border: none;
-		border-radius: 6px;
-		background: transparent;
-		color: var(--text);
-		font-size: 0.84rem;
-		text-align: left;
-	}
-	ul button:hover,
-	ul button.hl {
-		background: var(--chip);
-	}
-	ul button.on {
-		font-weight: 700;
 	}
 </style>

@@ -148,3 +148,44 @@ input[type='radio'] {
 .neg {
 	color: var(--ko);
 }
+
+/* Drop-down menu shared by the stat picker and Select. */
+.dd-menu {
+	position: absolute;
+	z-index: 30;
+	left: 0;
+	top: calc(100% + 4px);
+	padding: 5px;
+	background: var(--panel);
+	border: 1px solid var(--line);
+	border-radius: 10px;
+	box-shadow: 0 12px 30px rgb(0 0 0 / 0.45);
+}
+.dd-menu ul {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	max-height: 280px;
+	overflow-y: auto;
+}
+.dd-menu ul button {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 5px 8px;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text);
+	font-size: 0.84rem;
+	font-weight: 500;
+	text-align: left;
+}
+.dd-menu ul button:hover,
+.dd-menu ul button.hl {
+	background: var(--chip);
+}
+.dd-menu ul button.on {
+	font-weight: 700;
+}
