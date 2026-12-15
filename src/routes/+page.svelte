@@ -1254,7 +1254,7 @@
 	<footer>
 		{#if data?.fetchedAt}<span>{t.footerData(fmtDate(data.fetchedAt))}</span>{/if}
 		<span>{t.footerFan}</span>
-		<a href="https://github.com/Lymero/dracorune-solver" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
+		<a href="https://github.com/Lymero/dosolver" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
 	</footer>
 {/if}
 

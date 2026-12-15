@@ -24,8 +24,8 @@ and with which rune.
 ## Run it
 
 ```bash
-git clone https://github.com/Lymero/dracorune-solver.git
-cd dracorune-solver
+git clone https://github.com/Lymero/dosolver.git
+cd dosolver
 npm install
 npm run dev
 ```
