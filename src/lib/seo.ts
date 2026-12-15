@@ -57,6 +57,8 @@ export function seoHead(lang: Lang | undefined, manifest: string): string {
 		`<link rel="alternate" hreflang="x-default" href="${pageUrl()}" />`,
 		`<link rel="manifest" href="${manifest}" />`,
 		`<meta name="theme-color" content="#131312" />`,
+		// Bing Webmaster Tools site verification (keep it: removing it loses the verification)
+		`<meta name="msvalidate.01" content="AFB9C0C6977C1457F6A0B78034E9D4AE" />`,
 		`<meta property="og:type" content="website" />`,
 		`<meta property="og:site_name" content="Bouftimal" />`,
 		`<meta property="og:title" content="${esc(t.seoTitle)}" />`,
