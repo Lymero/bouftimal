@@ -1,4 +1,4 @@
-# Dracorune Solver
+# DoSolver
 
 A Dofus build optimizer that runs entirely in your browser. You give it targets ("12 PA, 6 PM,
 1500 Agilité, 30 % résistances partout") and/or a spell to maximize ("Torrent Arcanique"), and it

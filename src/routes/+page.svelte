@@ -575,7 +575,7 @@
 	<div class="brand">
 		<RuneMark size={40} />
 		<div>
-			<h1>Dracorune <span>Solver</span></h1>
+			<h1>Do<span>Solver</span></h1>
 			<p>{t.appSubtitle}</p>
 		</div>
 	</div>
