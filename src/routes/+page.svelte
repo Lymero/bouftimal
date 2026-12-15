@@ -5,7 +5,7 @@
 	import BreedPicker from '#lib/components/BreedPicker.svelte';
 	import Select from '#lib/components/Select.svelte';
 	import StatPicker from '#lib/components/StatPicker.svelte';
-	import RuneMark from '#lib/components/RuneMark.svelte';
+	import AppMark from '#lib/components/AppMark.svelte';
 	import SpellImg from '#lib/components/SpellImg.svelte';
 	import ItemImg from '#lib/components/ItemImg.svelte';
 	import { allocationTotalCost, statPoints } from '#lib/core/character.ts';
@@ -573,9 +573,9 @@
 
 <header>
 	<div class="brand">
-		<RuneMark size={40} />
+		<AppMark size={40} />
 		<div>
-			<h1>Do<span>Solver</span></h1>
+			<h1>Bouft<span>imal</span></h1>
 			<p>{t.appSubtitle}</p>
 		</div>
 	</div>
@@ -630,7 +630,7 @@
 {#if loadError}
 	<div class="error">{loadError}</div>
 {:else if !data}
-	<p class="muted center loading"><RuneMark size={40} /><br />{t.loadingData}</p>
+	<p class="muted center loading"><AppMark size={40} /><br />{t.loadingData}</p>
 {:else}
 	<main>
 		<form class="setup" onsubmit={(e) => (e.preventDefault(), solve())}>
@@ -1254,7 +1254,7 @@
 	<footer>
 		{#if data?.fetchedAt}<span>{t.footerData(fmtDate(data.fetchedAt))}</span>{/if}
 		<span>{t.footerFan}</span>
-		<a href="https://github.com/Lymero/dosolver" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
+		<a href="https://github.com/Lymero/bouftimal" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
 	</footer>
 {/if}
 

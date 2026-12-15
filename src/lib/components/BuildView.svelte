@@ -34,7 +34,7 @@
 		tr
 	} from '#lib/i18n/index.ts';
 	import { STAT_GROUPS, TILE_STATS, statClass } from '#lib/statStyle.ts';
-	import RuneMark from './RuneMark.svelte';
+	import AppMark from './AppMark.svelte';
 	import ItemImg from './ItemImg.svelte';
 	import SlotIcon from './SlotIcon.svelte';
 	import SpellImg from './SpellImg.svelte';
@@ -366,7 +366,7 @@
 						</div>
 					</div>
 				{:else}
-					<div class="hero plain"><RuneMark size={72} /></div>
+					<div class="hero plain"><AppMark size={72} /></div>
 				{/if}
 
 				{#if pillTargets.length}

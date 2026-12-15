@@ -8,7 +8,7 @@
 	import BuildView, { type ItemTools } from './BuildView.svelte';
 	import CompareView from './CompareView.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
-	import RuneMark from './RuneMark.svelte';
+	import AppMark from './AppMark.svelte';
 	import Hint from './Hint.svelte';
 
 	let {
@@ -189,7 +189,7 @@
 	{:else if !result}
 		{#if !solving}
 			<div class="empty">
-				<RuneMark size={56} />
+				<AppMark size={56} />
 				<p>{t.noResults}</p>
 			</div>
 		{/if}

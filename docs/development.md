@@ -1,6 +1,6 @@
 # Development
 
-How to run, test and build DoSolver, and how to refresh the game data after a patch.
+How to run, test and build Bouftimal, and how to refresh the game data after a patch.
 
 ## Requirements
 
@@ -10,8 +10,8 @@ How to run, test and build DoSolver, and how to refresh the game data after a pa
 ## Run it
 
 ```bash
-git clone https://github.com/Lymero/dosolver.git
-cd dosolver
+git clone https://github.com/Lymero/bouftimal.git
+cd bouftimal
 npm install
 npm run dev
 ```
@@ -91,8 +91,8 @@ the page. A Content-Security-Policy (in `vite.config.ts`) only allows the page's
 The data's URL also carries a hash of its content (`data/game.json?v=…`, worked out in
 `vite.config.ts`), so a refreshed `game.json` is never served from an old cache.
 
-**Sub-folder**: to serve the site from a sub-folder instead (GitHub Pages: `/dosolver/`), build
-with `BASE_PATH=/dosolver npm run build`.
+**Sub-folder**: to serve the site from a sub-folder instead (GitHub Pages: `/bouftimal/`), build
+with `BASE_PATH=/bouftimal npm run build`.
 
 ## Tests
 

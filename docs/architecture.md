@@ -144,6 +144,6 @@ and [search.md](search.md) (how the search spends its time).
 | `components/BuildView` | One build: equipment, totals, damage, item tooltips and tools |
 | `components/CompareView` | Two builds side by side |
 | `components/ItemsBox`, `BreedPicker`, `StatPicker` | Form pickers |
-| `components/ItemImg`, `SpellImg`, `SlotIcon`, `StatIcon`, `RuneMark`, `Hint` | Small display pieces |
+| `components/ItemImg`, `SpellImg`, `SlotIcon`, `StatIcon`, `AppMark`, `Hint` | Small display pieces |
 
 [← Back to the README](../README.md)

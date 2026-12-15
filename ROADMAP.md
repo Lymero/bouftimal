@@ -58,6 +58,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 47 · Results on a phone: the "more time" button wraps instead of widening the page; a tapped
   item opens as a sheet along the bottom (stays while the page scrolls, × to close); Comparer
   fits every build across the screen (pictures over names).
+- Renamed Bouftimal (Bouftou + optimal), with a new mark: a bouftou in a gauge ring that is
+  almost full. Favicon and home-screen icon (`apple-touch-icon.png`) to match.
 
 ### Code, tests, docs
 

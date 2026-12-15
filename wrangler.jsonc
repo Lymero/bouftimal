@@ -1,6 +1,6 @@
 // Cloudflare Workers: serves the static build (no Worker code). See docs/development.md#deploy.
 {
-	"name": "dosolver",
+	"name": "bouftimal",
 	"compatibility_date": "2026-12-01",
 	"assets": {
 		"directory": "./build"

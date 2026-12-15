@@ -1,4 +1,4 @@
-# DoSolver
+# Bouftimal
 
 **Stuffs optimisés, exos et Dracorunes inclus.**
 
@@ -6,7 +6,7 @@ A Dofus build optimizer that runs entirely in your browser. Give it targets ("12
 30 % résistances partout") and/or spells to maximize, and it finds the stuff that does it best,
 including which item to draconize and with which rune.
 
-![DoSolver: the form, and the best Huppermage build found for Onde Céleste + Surcharge Runique](docs/screenshot.webp)
+![Bouftimal: the form, and the best Huppermage build found for Onde Céleste + Surcharge Runique](docs/screenshot.webp)
 
 ## Features
 
@@ -28,8 +28,8 @@ including which item to draconize and with which rune.
 Requires [Node.js](https://nodejs.org) 22.17 or newer.
 
 ```bash
-git clone https://github.com/Lymero/dosolver.git
-cd dosolver
+git clone https://github.com/Lymero/bouftimal.git
+cd bouftimal
 npm install
 npm run dev
 ```
