@@ -39,7 +39,6 @@ const t: Messages = {
 	less: 'Less',
 	more: 'More',
 	close: 'Close',
-	fmShort: 'FM',
 	fmNone: 'Neutral',
 	fmHelp:
 		"The weapon's elemental forgemagie (level 80 potion: Incendie, Tsunami, Séisme, Ouragan): its neutral damage and life steals turn into the chosen element, with no loss.",

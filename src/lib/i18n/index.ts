@@ -103,9 +103,9 @@ export function tr(text: I18nText | undefined): string {
 	return text[getLang()] ?? text.fr;
 }
 
-/** A spell's name; a weapon hit with elemental forgemagie says its element ("FM Feu"). */
+/** A spell's name; a weapon hit with elemental forgemagie says its element ("Masse (Feu)"). */
 export function spellTitle(s: { name: I18nText; fm?: Element }): string {
-	return s.fm ? `${tr(s.name)} (${t.fmShort} ${elementLabels[s.fm]})` : tr(s.name);
+	return s.fm ? `${tr(s.name)} (${elementLabels[s.fm]})` : tr(s.name);
 }
 
 /** Element words as the game's own effect texts write them (DofusDB), per language. */

@@ -872,7 +872,9 @@
 									aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
 									onclick={() => toggleRange(w.id)}
 								>
-									{r === 'melee' ? t.meleeShort : t.rangedShort}
+									<!-- both words in one cell: the chip keeps the wider one's width, so nothing moves -->
+									<span class:off={r === 'melee'}>{t.rangedShort}</span>
+									<span class:off={r !== 'melee'}>{t.meleeShort}</span>
 								</button>
 								{#if fmable(w)}
 									<Select
@@ -883,7 +885,7 @@
 										bind:value={() => entry?.fm ?? '', (v) => setFm(w.id, v)}
 										options={[
 											{ value: '', label: t.fmNone },
-											...MAIN_ELEMENTS.map((el) => ({ value: el as string, label: `${t.fmShort} ${elementLabels[el]}` }))
+											...MAIN_ELEMENTS.map((el) => ({ value: el as string, label: elementLabels[el] }))
 										]}
 									/>
 								{/if}
@@ -1991,9 +1993,25 @@
 		align-items: center;
 		gap: 5px;
 	}
-	.wr-actions .range-chip,
 	.wr-actions .range-chip {
+		display: inline-grid;
+		align-items: center;
+		justify-items: center;
 		min-width: 0;
+		height: 28px;
+		padding: 0 8px;
+	}
+	.wr-actions .range-chip > span {
+		grid-area: 1 / 1;
+	}
+	.wr-actions .range-chip > .off {
+		visibility: hidden;
+	}
+	.wr-actions .stepper {
+		height: 28px;
+	}
+	.wr-actions .stepper button {
+		align-self: stretch;
 	}
 	.stepper button:disabled {
 		opacity: 0.35;

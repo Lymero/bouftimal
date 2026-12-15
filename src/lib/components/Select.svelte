@@ -73,7 +73,14 @@
 		onclick={() => (open ? (open = false) : show())}
 		onkeydown={onKey}
 	>
-		<span class="nm">{current?.label ?? '—'}</span>
+		{#if look === 'chip'}
+			<!-- every label in one cell: the chip is as wide as the longest, so picking one moves nothing -->
+			<span class="nm stack">
+				{#each options as o (o.value)}<span class:off={o.value !== value}>{o.label}</span>{/each}
+			</span>
+		{:else}
+			<span class="nm">{current?.label ?? '—'}</span>
+		{/if}
 		<svg class="chev" width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
 			<path d="M2 3.5 5 6.5 8 3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 		</svg>
@@ -149,6 +156,16 @@
 		color: var(--muted);
 		font-size: 0.72rem;
 		font-weight: 600;
+	}
+	.stack {
+		display: inline-grid;
+		justify-items: center;
+	}
+	.stack > span {
+		grid-area: 1 / 1;
+	}
+	.stack > .off {
+		visibility: hidden;
 	}
 	.chip .trigger.on {
 		color: var(--text);

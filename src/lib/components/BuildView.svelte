@@ -337,9 +337,11 @@
 										{#if d.spell.itemId}<ItemImg iconId={d.spell.iconId} slot="weapon" size={20} />{:else}<SpellImg
 												iconId={d.spell.iconId}
 												size={20}
-											/>{/if}{spellTitle(d.spell)}{#if d.casts > 1}<em>
+											/>{/if}<span class="sn" title={spellTitle(d.spell)}>{tr(d.spell.name)}</span>{#if d.casts > 1}<em>
 												× {d.casts}
-											</em>{/if}{#if mixed}<small class="srange">{d.range === 'melee' ? t.meleeShort : t.rangedShort}</small>{/if}
+											</em>{/if}{#if d.spell.fm}<small class="stag">{elementLabels[d.spell.fm]}</small>{/if}{#if mixed}<small
+												class="stag">{d.range === 'melee' ? t.meleeShort : t.rangedShort}</small
+											>{/if}
 									</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									{#if !many && (!repeat || fixedCrit === undefined)}
@@ -852,6 +854,7 @@
 		color: var(--text);
 	}
 	.sname {
+		min-width: 0;
 		display: flex;
 		align-items: center;
 		gap: 6px;
@@ -1014,9 +1017,20 @@
 		border-radius: 8px;
 		border: 1px solid var(--border);
 	}
-	.srange {
-		margin-left: 6px;
+	/* a long name (a weapon's) is cut, never wrapped: its tags stay on the same line */
+	.sn {
+		min-width: 0;
+		overflow: hidden;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.sname em,
+	.stag {
+		flex: none;
+	}
+	.stag {
 		font-size: 0.68rem;
+		font-weight: 500;
 		color: var(--muted);
 	}
 	.over-cap {
