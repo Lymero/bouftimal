@@ -159,7 +159,7 @@ const t: Messages = {
 	setLevelGapHelp:
 		'Se ignoran los objetos de set de nivel muy inferior al del personaje: casi nunca son mejores y ralentizan mucho la búsqueda. Los objetos impuestos y el Gelano siempre se conservan.',
 	setLevelAll: 'Todos los niveles',
-	setLevelFrom: (level, gap) => `Desde nv. ${level} (−${gap})`,
+	setLevelFrom: (level, gap) => `Nv. ${level}+ (−${gap})`,
 	lockedItems: 'Objetos impuestos',
 	excludedItems: 'Objetos excluidos',
 	exos: 'Exos y overs',

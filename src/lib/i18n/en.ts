@@ -157,7 +157,7 @@ const t: Messages = {
 	setLevelGapHelp:
 		'Set items far below the character’s level are ignored: they almost never do better and slow the search a lot. Imposed items and Gelano are always kept.',
 	setLevelAll: 'All levels',
-	setLevelFrom: (level, gap) => `From lvl ${level} (−${gap})`,
+	setLevelFrom: (level, gap) => `Lvl ${level}+ (−${gap})`,
 	lockedItems: 'Imposed items',
 	excludedItems: 'Excluded items',
 	exos: 'Exos and overs',

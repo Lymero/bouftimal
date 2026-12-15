@@ -627,70 +627,86 @@
 								<input type="number" min="1" max="200" bind:value={query.character.level} />
 							</label>
 						</div>
-						<div class="toggles">
-							<label class="check" title={t.scrolls}>
+						<div class="opts">
+							<label class="opt" title={t.scrolls}>
+								<span>{t.scrollsShort}</span>
 								<input type="checkbox" class="switch" bind:checked={query.character.scrolls} />
-								{t.scrollsShort}
 							</label>
-							<label class="check" title={t.allowDracorunes}>
+							<label class="opt" title={t.allowDracorunes}>
+								<span>{t.dracorunesShort}</span>
 								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
-								{t.dracorunesShort}
 							</label>
-						</div>
-						<div class="alloc-row">
-							<span class="field-label">{t.points}</span>
-							<div class="seg mini" role="radiogroup" aria-label={t.points}>
-								<label class:on={query.character.autoAllocate}>
-									<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
-									{t.autoAllocate}
-								</label>
-								<label class:on={!query.character.autoAllocate}>
-									<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
-									{t.manualAllocate}
-								</label>
-							</div>
-						</div>
-						{#if !query.character.autoAllocate}
-							<div class="alloc">
-								{#each CHARACTERISTICS as c (c)}
-									<label>
-										{statLabels[c]}
-										<input type="number" min="0" bind:value={query.character.allocation[c]} placeholder="0" />
+							<div class="opt">
+								<span>{t.points}</span>
+								<div class="seg mini" role="radiogroup" aria-label={t.points}>
+									<label class:on={query.character.autoAllocate}>
+										<input type="radio" name="alloc" value={true} bind:group={query.character.autoAllocate} />
+										{t.autoAllocate}
 									</label>
-								{/each}
+									<label class:on={!query.character.autoAllocate}>
+										<input type="radio" name="alloc" value={false} bind:group={query.character.autoAllocate} />
+										{t.manualAllocate}
+									</label>
+								</div>
 							</div>
-							<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
-						{/if}
-						<details class="adv">
-							<summary>{t.advanced}</summary>
-							<div class="adv-grid">
-								<label>
-									{t.rolls}
-									<select bind:value={query.rollMode}>
-										<option value="max">{t.rollMax}</option>
-										<option value="avg">{t.rollAvg}</option>
-										<option value="min">{t.rollMin}</option>
-									</select>
-								</label>
-								<label title={t.setLevelGapHelp}>
-									{t.setLevelGap}
-									<select bind:value={() => query.setLevelGap ?? 0, (v) => (query.setLevelGap = v)}>
-										<option value={0}>{t.setLevelAll}</option>
-										{#each [80, 50, 30] as gap (gap)}
-											<option value={gap}>{t.setLevelFrom(Math.max(1, query.character.level - gap), gap)}</option>
+							{#if !query.character.autoAllocate}
+								<div class="opt-body">
+									<div class="alloc">
+										{#each CHARACTERISTICS as c (c)}
+											<label>
+												{statLabels[c]}
+												<input type="number" min="0" bind:value={query.character.allocation[c]} placeholder="0" />
+											</label>
 										{/each}
-									</select>
-								</label>
-								<label>
-									{t.alternatives}
-									<input type="number" min="0" max="5" bind:value={query.alternatives} />
-								</label>
-								<label>
-									{t.timeLimit}
-									<input type="number" min="3" max="600" bind:value={query.timeLimit} />
-								</label>
-							</div>
-						</details>
+									</div>
+									<small class:bad={pointsLeft < 0} class="muted">{pointsLeft} {t.pointsLeft}</small>
+								</div>
+							{/if}
+							<details class="opt-adv">
+								<summary class="opt">
+									<span>{t.advanced}</span>
+									<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+										<path
+											d="M4 2.5 7.5 6 4 9.5"
+											fill="none"
+											stroke="currentColor"
+											stroke-width="1.6"
+											stroke-linecap="round"
+											stroke-linejoin="round"
+										/>
+									</svg>
+								</summary>
+								<div class="opt-body">
+									<div class="adv-grid">
+										<label>
+											{t.rolls}
+											<select bind:value={query.rollMode}>
+												<option value="max">{t.rollMax}</option>
+												<option value="avg">{t.rollAvg}</option>
+												<option value="min">{t.rollMin}</option>
+											</select>
+										</label>
+										<label title={t.setLevelGapHelp}>
+											{t.setLevelGap}
+											<select bind:value={() => query.setLevelGap ?? 0, (v) => (query.setLevelGap = v)}>
+												<option value={0}>{t.setLevelAll}</option>
+												{#each [80, 50, 30] as gap (gap)}
+													<option value={gap}>{t.setLevelFrom(Math.max(1, query.character.level - gap), gap)}</option>
+												{/each}
+											</select>
+										</label>
+										<label>
+											{t.alternatives}
+											<input type="number" min="0" max="5" bind:value={query.alternatives} />
+										</label>
+										<label>
+											{t.timeLimit}
+											<input type="number" min="3" max="600" bind:value={query.timeLimit} />
+										</label>
+									</div>
+								</div>
+							</details>
+						</div>
 					</fieldset>
 					<fieldset class="card a-items">
 						{@render title(t.itemsCard)}
@@ -1535,20 +1551,6 @@
 	label.level input {
 		width: 100%;
 	}
-	.toggles {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 6px 22px;
-	}
-	.alloc-row {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		gap: 6px 10px;
-	}
-	.alloc-row .seg {
-		flex: none;
-	}
 	.row {
 		display: flex;
 		gap: 10px;
@@ -2165,6 +2167,65 @@
 	.tres-extra input {
 		width: 100%;
 		box-sizing: border-box;
+	}
+	/* Personnage options: one recessed list, a name on the left and its control on the right. */
+	.opts {
+		display: flex;
+		flex-direction: column;
+		background: var(--panel-2);
+		border: 1px solid var(--border);
+		border-radius: 10px;
+		overflow: hidden;
+	}
+	.opts > * + * {
+		border-top: 1px solid var(--border);
+	}
+	.opt {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		min-height: 42px;
+		padding: 6px 12px;
+		font-size: 0.9rem;
+		color: var(--text);
+	}
+	label.opt,
+	summary.opt {
+		cursor: pointer;
+	}
+	label.opt:hover,
+	summary.opt:hover {
+		background: color-mix(in srgb, var(--chip) 45%, transparent);
+	}
+	.opt .seg.mini {
+		background: var(--panel);
+	}
+	.opt-body {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		padding: 4px 12px 12px;
+	}
+	.opt-body :is(input, select) {
+		background: var(--panel);
+	}
+	.opt-adv summary {
+		list-style: none;
+		color: var(--muted);
+	}
+	.opt-adv summary::-webkit-details-marker {
+		display: none;
+	}
+	.opt-adv .chev {
+		transition: transform 0.15s;
+	}
+	.opt-adv[open] .chev {
+		transform: rotate(90deg);
+	}
+	.opt-adv[open] summary {
+		color: var(--text);
 	}
 	/* Avancé (Personnage): two columns, each field as wide as its column. */
 	.adv-grid {
