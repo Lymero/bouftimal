@@ -1514,10 +1514,6 @@
 		font-size: 0.9rem;
 		flex: none;
 	}
-	label.small {
-		max-width: 120px;
-		min-width: 70px;
-	}
 	/* Personnage: the class takes the room, the level (nearly always 200) stays narrow. */
 	.field {
 		display: flex;
