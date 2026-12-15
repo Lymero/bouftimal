@@ -24,7 +24,8 @@ test("an imposed weapon's hit has one row above the spells, with its settings", 
 	await expect(row).toContainText('Neutre (vol) ×3');
 	await expect(row.getByRole('button', { name: 'Moins' })).toBeDisabled();
 	// choosing a forgemagie element picks the hit
-	await row.locator('.fm-select').selectOption('fire');
+	await row.locator('.select .trigger').click();
+	await row.getByRole('option', { name: 'FM Feu' }).click();
 	await expect(row).toContainText('Feu (vol) ×3');
 	await expect(row.locator('.stepper span')).toHaveText('1');
 	await row.getByRole('button', { name: 'Plus' }).click();
