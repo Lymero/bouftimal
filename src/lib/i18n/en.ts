@@ -142,7 +142,7 @@ const t: Messages = {
 	damageWeight: 'Damage weight',
 	weights: 'Characteristic weights',
 	addWeight: 'Add a weight',
-	weightsHint: 'To favour a characteristic without a constraint: how many of its points are worth 1 damage.',
+	weightsHint: 'To favour a characteristic without making it a constraint: enter how many points of it are worth 1 damage.',
 	weightUnit: 'per 1 dmg',
 	weightUnitPts: 'pts',
 	options: 'Options',

@@ -143,7 +143,7 @@ const t: Messages = {
 	damageWeight: 'Peso dos danos',
 	weights: 'Peso das características',
 	addWeight: 'Adicionar um peso',
-	weightsHint: 'Para favorecer uma característica sem restrição: quantos de seus pontos valem 1 de dano.',
+	weightsHint: 'Para favorecer uma característica sem torná-la uma restrição: indique quantos pontos dessa característica valem 1 de dano.',
 	weightUnit: 'por 1 dano',
 	weightUnitPts: 'pts',
 	options: 'Opções',

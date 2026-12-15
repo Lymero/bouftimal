@@ -230,7 +230,8 @@ export const fr = {
 	damageWeight: 'Poids des dommages',
 	weights: 'Poids des caractéristiques',
 	addWeight: 'Ajouter un poids',
-	weightsHint: 'Pour favoriser une caractéristique sans contrainte : combien de ses points valent 1 dégât.',
+	weightsHint:
+		'Pour favoriser une caractéristique sans en faire une contrainte : indiquez combien de points de cette caractéristique valent 1 dégât.',
 	weightUnit: 'pour 1 dég.',
 	weightUnitPts: 'pts',
 	options: 'Options',
