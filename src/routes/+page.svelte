@@ -53,6 +53,9 @@
 		...STAT_KEYS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
 	]);
 	const statOptions = $derived(STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] })));
+	/** A stat menu without the stats other rows already use (`keep`: the row's own stat). */
+	const unused = <T extends { value: string }>(options: T[], used: readonly string[], keep?: string) =>
+		options.filter((o) => o.value === keep || !used.includes(o.value));
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
 	/** Main element of a spell, for grouping the grid: Terre, Feu, Eau, Air, Neutre, then several. */
@@ -730,7 +733,15 @@
 						{/if}
 						{#each query.targets as tg, i (i)}
 							<div class="target" data-row="targets">
-								<StatPicker options={targetStats} bind:value={() => tg.stat, (v) => (tg.stat = v as TargetStat)} label={t.colStat} />
+								<StatPicker
+									options={unused(
+										targetStats,
+										query.targets.map((x) => x.stat),
+										tg.stat
+									)}
+									bind:value={() => tg.stat, (v) => (tg.stat = v as TargetStat)}
+									label={t.colStat}
+								/>
 								<button
 									type="button"
 									class="op"
@@ -762,7 +773,14 @@
 							</div>
 						{/each}
 						<div class="add-line">
-							{@render addPicker(t.addConstraint, targetStats, pickTarget)}
+							{@render addPicker(
+								t.addConstraint,
+								unused(
+									targetStats,
+									query.targets.map((x) => x.stat)
+								),
+								pickTarget
+							)}
 							{#each targetPresets as p (p.label)}
 								<button type="button" class="chip plus" title={p.help} onclick={() => p.targets.forEach(addTarget)}>{p.label}</button>
 							{/each}
@@ -1067,7 +1085,15 @@
 									<p class="adv-hint">{t.weightsHint}</p>
 									{#each weightRows as w, i (i)}
 										<div class="target" data-row="weights">
-											<StatPicker options={statOptions} bind:value={() => w.stat, (v) => (w.stat = v as StatKey)} label={t.colStat} />
+											<StatPicker
+												options={unused(
+													statOptions,
+													weightRows.map((x) => x.stat),
+													w.stat
+												)}
+												bind:value={() => w.stat, (v) => (w.stat = v as StatKey)}
+												label={t.colStat}
+											/>
 											<!-- the unit sits inside the field: what one point is worth -->
 											<label class="unit-input">
 												{#if hasCombo}
@@ -1095,7 +1121,14 @@
 											</button>
 										</div>
 									{/each}
-									{@render addPicker(t.addWeight, statOptions, pickWeight)}
+									{@render addPicker(
+										t.addWeight,
+										unused(
+											statOptions,
+											weightRows.map((x) => x.stat)
+										),
+										pickWeight
+									)}
 								</div>
 							</div>
 						</details>
