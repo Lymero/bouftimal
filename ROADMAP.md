@@ -76,9 +76,11 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 
 - Dependabot npm update (PR #6) fails `npm ci`: TypeScript 7.0.2 is outside `@sveltejs/kit`'s peer
   range (`^6.0.0 || ^7.1.0`). Wait for TypeScript 7.1, or pin TypeScript to 6 in the group.
-- Weapon hits: the crit chance is read as a percentage like a spell's and the crit bonus is
-  added to each line; check both against the game. Effect 3001 (on 23 weapons) is unknown and
-  left out, as are the non-damage effects of a hit.
+- Weapon hits: the crit chance (DofusDB `criticalHitProbability`, a percentage since 2.29, plus
+  Critique) and the crit bonus (`criticalHitBonus`) come from the data and are in the model. Still
+  to check in game: the bonus is added to the base of each damage line (so a 3-line weapon gets
+  it 3 times), as calculators show it. Effect 3001 (on 23 weapons) is unknown and left out, as
+  are the non-damage effects of a hit.
 - The shipped `game.json` got its weapon hits from a one-off patch; the next `npm run fetch-data`
   reads them itself (the fields are in the fetch script).
 - Melee / ranged per spell has no control in the UI since the hover card became read-only (only

@@ -33,8 +33,9 @@
   The weaker level 20
   potions are not offered. Its damage and life-steal lines count (a steal hits like damage); its other
   effects (AP or MP removal, heals, pushes) and one unknown effect (3001, on 23 weapons) are left
-  out. A critical hit adds the weapon's crit bonus to each line, and its crit chance is read as a
-  percentage like a spell's; both are worth checking in game.
+  out. Its crit chance is the weapon's own percentage plus Critique, like a spell's. A critical
+  hit adds the weapon's crit bonus to the base of each damage line, before the characteristics
+  scale it; that the bonus counts once per line is worth checking in game.
 - Item conditions are checked against your total stats, including the item itself.
 
 [← Back to the README](../README.md)
