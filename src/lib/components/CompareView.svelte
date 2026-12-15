@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { shownTotal } from '#lib/core/evaluate.ts';
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_KEYS, type StatKey } from '#lib/core/stats.ts';
 	import { SLOT_KINDS, type ItemVariant, type SlotKind } from '#lib/core/types.ts';
@@ -34,7 +35,7 @@
 	const statRows = $derived.by(() => {
 		const rows: Array<{ k: StatKey; vals: number[]; best: number }> = [];
 		for (const k of STAT_KEYS) {
-			const vals = builds.map((b) => b.evaluation.total[k] ?? 0);
+			const vals = builds.map((b) => shownTotal(b.evaluation, k));
 			if (vals.some((v) => v !== vals[0])) rows.push({ k, vals, best: Math.max(...vals) });
 		}
 		return [...rows.filter((r) => relevant.has(r.k)), ...rows.filter((r) => !relevant.has(r.k))];

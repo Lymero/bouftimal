@@ -13,6 +13,13 @@ export interface CharacterBase {
 export const SCROLL_VALUE = 100;
 
 /**
+ * Life of a character without Vitalité (55 at level 1, +5 per level). The game and the results
+ * show Vitalité as this plus the Vitalité characteristic; the solver works on the characteristic
+ * alone (item conditions such as "Vitalité > 1999" check the characteristic).
+ */
+export const baseLife = (level = 200) => 55 + 5 * (level - 1);
+
+/**
  * Stats the characteristics add on top of items (game rules, checked against DofusBook):
  * Tacle/Fuite +1 per 10 Agilité, Esquive and Retrait PA/PM +1 per 10 Sagesse, Prospection +1
  * per 10 Chance (each floored), Pods +5 per Force, Initiative +1 per Force, Intelligence,

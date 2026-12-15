@@ -24,6 +24,7 @@
  * Everything before the % multipliers is linear in item stats, which is what lets the solver
  * maximize damage exactly (see model.ts for how crit chance and % multipliers are handled).
  */
+import { baseLife } from './character';
 import { ELEMENT_DAMAGE, ELEMENT_STAT, MAIN_ELEMENTS, type Element, type StatKey, type StatVec } from './stats';
 import type { Spell, SpellDamageLine } from './types';
 
@@ -110,9 +111,6 @@ export interface DamageOptions {
 	 */
 	fixedCrit?: number;
 }
-
-/** Life of a character without Vitalité. */
-export const baseLife = (level = 200) => 55 + 5 * (level - 1);
 
 export interface HitRange {
 	min: number;

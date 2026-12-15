@@ -15,7 +15,7 @@ import {
 	resFactors,
 	spellDamage
 } from './damage';
-import { evaluateBuild } from './evaluate';
+import { evaluateBuild, shownTotal } from './evaluate';
 import { resolveItemStats, rollLine, setBonus } from './items';
 import { airSpell, fixtureItems, fixtureSets, multiSpell } from './test-fixtures';
 import type { StatVec } from './stats';
@@ -301,6 +301,23 @@ describe('items and sets', () => {
 		expect(ev.total.strength).toBe(100 + 100 + 60 + 60);
 		// Dofus 30 needs CA>150: 100 (scroll) + 40 (boots) = 140 -> unmet
 		expect(ev.unmetConditions).toEqual([30]);
+		expect(ev.targets[0].met).toBe(true);
+	});
+
+	it("shows Vitalité with the character's own life", () => {
+		const character = { level: 150, breedId: 17, scrolls: true, allocation: { vitality: 200 }, autoAllocate: false };
+		const ev = evaluateBuild(
+			[],
+			new Map(),
+			character,
+			character.allocation,
+			[{ stat: 'vitality', op: '>=', value: 1100 }],
+			undefined,
+			'ranged'
+		);
+		expect(ev.total.vitality).toBe(300); // the characteristic: scroll + points
+		expect(shownTotal(ev, 'vitality')).toBe(55 + 5 * 149 + 300);
+		expect(ev.targets[0].actual).toBe(1100);
 		expect(ev.targets[0].met).toBe(true);
 	});
 });

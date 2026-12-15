@@ -2,6 +2,7 @@
  * Plain-text export of a build: the full detail (who wears which Dracorune and exo), to share it
  * in a chat or keep next to DofusBook.
  */
+import { shownTotal } from '#lib/core/evaluate.ts';
 import type { SolvedBuild } from '#lib/core/solve.ts';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey } from '#lib/core/stats.ts';
 import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
@@ -40,7 +41,7 @@ export function buildToText(build: SolvedBuild, opts: { title: string; link?: st
 		.filter(([, n]) => n)
 		.map(([c, n]) => `${fmt(n!)} ${statLabels[c as StatKey]}`);
 	if (points.length) lines.push('', `${t.pointsLine}${t.sep}${points.join(', ')}`);
-	const total = SUMMARY.filter((k) => ev.total[k]).map((k) => `${fmt(ev.total[k]!)} ${statLabels[k]}`);
+	const total = SUMMARY.filter((k) => shownTotal(ev, k)).map((k) => `${fmt(shownTotal(ev, k))} ${statLabels[k]}`);
 	lines.push(`${t.totalLine}${t.sep}${total.join(', ')}`);
 	const res = ELEMENTS.map((e) => ELEMENT_RES_PCT[e]).map((k) => `${fmt(ev.total[k] ?? 0)} ${statLabels[k]}`);
 	lines.push(`${t.resLine}${t.sep}${res.join(', ')}`);

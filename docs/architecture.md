@@ -49,6 +49,7 @@ All of these are constraints of the integer program:
 | Items | Every item, and every legal Dracorune variant of it, is a 0/1 variable (0..2 for rings that are not part of a set, since you can wear two of them) |
 | Set bonuses | One binary per "k items of this set worn" (Dofus set bonuses are per threshold, not cumulative) |
 | Stats | A linear sum of the items, plus the naked character, scrolls and characteristic points (bought in 1/2/3/4-point tiers), plus what characteristics add (below) |
+| Vitalité | The model has the characteristic. The results show it with the character's own life added (55 + 5 per level after 1, 1050 at level 200), as the game does, and a "Vitalité ≥ X" target is on that shown value (`prepare.ts` takes the base life off for the model). Item conditions (`CV>1999`) check the characteristic |
 | Item conditions | Big-M constraints that only apply when the item is worn |
 | "Bonus de panoplies < 2" | Counts n − 1 per set worn with n ≥ 2 items, so a trophy with it allows at most one set of 2 items |
 | Spell damage per hit | `base × (100 + carac + puissance) / 100 + dommages + dommages élément (+ dommages critiques)`, linear in item stats |

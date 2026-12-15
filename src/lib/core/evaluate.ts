@@ -1,5 +1,5 @@
 /** Exact evaluation of a build: totals with set bonuses, conditions, targets and damage. */
-import { allocationStats, allocationTotalCost, derivedStats, nakedStats, statPoints, type CharacterBase } from './character';
+import { allocationStats, allocationTotalCost, baseLife, derivedStats, nakedStats, statPoints, type CharacterBase } from './character';
 import { checkDnf, parseCriteria, setBonusCount, setBonusLimit, toStatDnf } from './conditions';
 import { comboDamage, type Combo, type ComboDamage, type RangeKind, type TargetRes } from './damage';
 import { setBonus } from './items';
@@ -18,7 +18,10 @@ export interface TargetReport {
 }
 
 export interface BuildEvaluation {
+	/** Totals; `vitality` is the characteristic (see `shownTotal` for what the game shows). */
 	total: StatVec;
+	/** Life of the character without Vitalité, added to it wherever Vitalité is shown or targeted. */
+	baseLife: number;
 	setCounts: Array<{ set: ItemSet; count: number; bonus: StatVec }>;
 	allocation: Partial<Record<Characteristic, number>>;
 	pointsUsed: number;
@@ -92,14 +95,16 @@ export function evaluateBuild(
 		if (!ok && !unmet.includes(v.item.id)) unmet.push(v.item.id);
 	}
 
+	const life = baseLife(character.level);
 	const reports: TargetReport[] = expandTargets(targets).map((t) => {
-		const actual = total[t.stat] ?? 0;
+		const actual = (total[t.stat] ?? 0) + (t.stat === 'vitality' ? life : 0);
 		const met = t.op === '>=' ? actual >= t.value : t.op === '<=' ? actual <= t.value : actual === t.value;
 		return { stat: t.stat, op: t.op, value: t.value, actual, met, source: t.source };
 	});
 
 	return {
 		total,
+		baseLife: life,
 		setCounts,
 		allocation,
 		pointsUsed: allocationTotalCost(allocation),
@@ -108,4 +113,10 @@ export function evaluateBuild(
 		targets: reports,
 		damage: combo ? comboDamage(combo, total, { range, level: character.level, fixedCrit: fixedCritOf(critMode), res }) : undefined
 	};
+}
+
+/** A total as the game shows it: Vitalité counts the character's own life too. */
+export function shownTotal(ev: Pick<BuildEvaluation, 'total' | 'baseLife'>, k: StatKey): number {
+	const v = ev.total[k] ?? 0;
+	return k === 'vitality' ? v + ev.baseLife : v;
 }

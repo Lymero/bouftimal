@@ -2,7 +2,7 @@
  * Candidate generation: filters items, resolves rolls, expands Dracorune variants and removes
  * variants that can never be part of an optimal build (safe dominance pruning).
  */
-import { DERIVED_STATS } from './character';
+import { DERIVED_STATS, baseLife } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
 import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
 import { dracoruneVariants, type VariantFilter } from './dracorune';
@@ -52,6 +52,7 @@ export interface Prepared {
 	sets: Map<number, ItemSet>;
 	/** Spells whose damage is maximized (with their casts); undefined when none. */
 	combo?: Combo;
+	/** The targets on the build's totals; a Vitalité target is on the characteristic (life without the character's own). */
 	targets: ExpandedTarget[];
 	/** Stats that matter for the objective/targets/conditions, with their direction. */
 	directions: Map<StatKey, Direction>;
@@ -369,7 +370,8 @@ export function prepare(data: GameData, query: SolveQuery): Prepared {
 	const excluded = new Set(query.excludedItems);
 	const locked = new Set(query.lockedItems);
 	const combo = resolveCombo(data, query);
-	const targets = expandTargets(query.targets);
+	// Vitalité targets are on the life shown (with the character's own): the model has the characteristic.
+	const targets = expandTargets(query.targets).map((t) => (t.stat === 'vitality' ? { ...t, value: t.value - baseLife(ch.level) } : t));
 	const minSet = minSetLevel(query);
 
 	const base: Array<{ item: Item; dnf: StatAtom[][] | null; maxSetBonus?: number }> = [];

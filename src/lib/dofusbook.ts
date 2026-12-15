@@ -17,6 +17,7 @@
  * then fills its Parcho column (when Dracorunes remove a characteristic it may show the same
  * total as smithmagic instead). Mapping checked against dofusbook.net on 2026-12-09.
  */
+import { baseLife } from '#lib/core/character.ts';
 import { resolveItemStats } from '#lib/core/items.ts';
 import type { Characteristic, StatKey, StatVec } from '#lib/core/stats.ts';
 import type { ItemVariant, RollMode, SlotKind } from '#lib/core/types.ts';
@@ -83,7 +84,7 @@ export const CARAC_INDEX: Partial<Record<StatKey, number>> = {
 
 /** The character's own stats, which DofusBook subtracts from caracs. */
 function ownStats(level: number): StatVec {
-	return { vitality: 55 + 5 * (level - 1), ap: level >= 100 ? 7 : 6, mp: 3, summons: 1, prospecting: 100, pods: 1000 };
+	return { vitality: baseLife(level), ap: level >= 100 ? 7 : 6, mp: 3, summons: 1, prospecting: 100, pods: 1000 };
 }
 
 const SCROLL = 100;

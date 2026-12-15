@@ -17,6 +17,7 @@
 
 <script lang="ts">
 	import { slotAlternatives } from '#lib/alternatives.ts';
+	import { shownTotal } from '#lib/core/evaluate.ts';
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
@@ -183,7 +184,7 @@
 	const pillTargets = $derived(ev.targets.filter((tg) => !tileKeys.includes(tg.stat)));
 
 	/** Every total: tiles for the main ones, then groups; anything left goes to "Divers". */
-	const tiles = $derived(tileKeys.map((k) => [k, ev.total[k] ?? 0] as const));
+	const tiles = $derived(tileKeys.map((k) => [k, shownTotal(ev, k)] as const));
 	/** Crit chance fixed by the search's crit mode (0: crits ignored, 1: every hit crits). */
 	const fixedCrit = $derived(ev.damage?.fixedCrit);
 	/** The target resistances the damage was counted against ("" for none). */
@@ -205,7 +206,7 @@
 		return all
 			.map((g) => ({
 				label: groupLabels[g.group],
-				rows: g.keys.filter((k) => (ev.total[k] ?? 0) !== 0).map((k) => [k, ev.total[k]!] as const)
+				rows: g.keys.filter((k) => shownTotal(ev, k) !== 0).map((k) => [k, shownTotal(ev, k)] as const)
 			}))
 			.filter((g) => g.rows.length);
 	});

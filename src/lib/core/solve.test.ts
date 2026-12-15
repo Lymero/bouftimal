@@ -286,6 +286,23 @@ describe('solver vs brute force', () => {
 		expect(ap.actual).toBe(bf.bestAp);
 	});
 
+	it("reads a Vitalité target as the life shown, with the character's own", async () => {
+		// Level 200 with scrolls and no Vitalité item: 1050 own life + 100 scroll = 1150.
+		const reach = await solveQuery(
+			fixtureData,
+			baseQuery({ targets: [{ stat: 'vitality', op: '>=', value: 1150 }], weights: { agility: 1 } }),
+			getHighs
+		);
+		expect(reach.status).toBe('met');
+		expect(reach.builds[0].evaluation.targets[0].actual).toBe(1150);
+		const miss = await solveQuery(
+			fixtureData,
+			baseQuery({ targets: [{ stat: 'vitality', op: '>=', value: 1151 }], weights: { agility: 1 } }),
+			getHighs
+		);
+		expect(miss.status).toBe('closest');
+	});
+
 	it('returns distinct alternatives sorted by score', async () => {
 		const q = baseQuery({ weights: { agility: 1 }, alternatives: 3 });
 		const res = await solveQuery(fixtureData, q, getHighs);
