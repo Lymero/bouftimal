@@ -25,6 +25,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 8 · Item conditions are parsed once per item (single swaps about 1.7× faster).
 - 9 · Status `optimal` renamed `met`: it means "targets met", not "proven best".
 - 15 · Stat caps: % elemental resistances count up to 50 %.
+- Set items more than 50 levels below the character are left out by default (setting under
+  Avancé; imposed items and Gelano always kept). No loss on 16 varied builds, about 2.4× fewer
+  candidates, best build found 2 to 3 times sooner.
 
 ### Features
 

@@ -77,6 +77,12 @@ export interface SolveQuery {
 	 * always considered.
 	 */
 	minSetItemLevel?: number;
+	/**
+	 * Set items more than this many levels below the character are ignored, apart from
+	 * `KEEP_LOW_SET_ITEMS` and locked items (0 or unset: all levels). They almost never beat
+	 * high-level items and slow the search a lot. Default 50.
+	 */
+	setLevelGap?: number;
 	/** Exos/overs the player can make; the solver places them (one per item). */
 	exos?: ExoOffer[];
 	/** Let the solver add a rune de transcendance to items (one per item, not on an exo/over item). */
@@ -215,6 +221,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		rollMode: oneOf(q.rollMode, ['max', 'avg', 'min'] as const, d.rollMode),
 		allowDracorunes: bool(q.allowDracorunes, d.allowDracorunes),
 		minSetItemLevel: isNum(q.minSetItemLevel) ? int(q.minSetItemLevel, 0, 0, 200) : undefined,
+		setLevelGap: int(q.setLevelGap, DEFAULT_SET_LEVEL_GAP, 0, 200),
 		lockedItems: list<number>(q.lockedItems, 2000).filter(isNum).map(Number),
 		excludedItems: list<number>(q.excludedItems, 2000).filter(isNum).map(Number),
 		exos: list<ExoOffer>(q.exos)
@@ -226,6 +233,18 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		timeLimit: int(q.timeLimit, DEFAULT_TIME_LIMIT, 3, 3600)
 	};
 }
+
+/** Default `setLevelGap`: no score loss on 16 varied builds, best build found 2-3x sooner. */
+export const DEFAULT_SET_LEVEL_GAP = 50;
+
+/** Low-level set items kept whatever `setLevelGap` says (rare lines for their slot). */
+export const KEEP_LOW_SET_ITEMS: ReadonlySet<number> = new Set([
+	2469 // Gelano: 1 AP on a level 60 ring
+]);
+
+/** Lowest level of the set items the search considers. */
+export const minSetLevel = (query: SolveQuery) =>
+	Math.max(query.minSetItemLevel ?? 0, query.setLevelGap ? query.character.level - query.setLevelGap : 0);
 
 export function defaultQuery(): SolveQuery {
 	return {
@@ -250,6 +269,7 @@ export function defaultQuery(): SolveQuery {
 		lockedItems: [],
 		excludedItems: [],
 		alternatives: 2,
+		setLevelGap: DEFAULT_SET_LEVEL_GAP,
 		exos: [],
 		combo: [],
 		timeLimit: DEFAULT_TIME_LIMIT

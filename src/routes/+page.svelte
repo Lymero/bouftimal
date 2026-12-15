@@ -672,6 +672,15 @@
 										<option value="min">{t.rollMin}</option>
 									</select>
 								</label>
+								<label title={t.setLevelGapHelp}>
+									{t.setLevelGap}
+									<select bind:value={() => query.setLevelGap ?? 0, (v) => (query.setLevelGap = v)}>
+										<option value={0}>{t.setLevelAll}</option>
+										{#each [80, 50, 30] as gap (gap)}
+											<option value={gap}>{t.setLevelFrom(Math.max(1, query.character.level - gap), gap)}</option>
+										{/each}
+									</select>
+								</label>
 								<label class="small">
 									{t.alternatives}
 									<input type="number" min="0" max="5" bind:value={query.alternatives} />

@@ -155,6 +155,11 @@ const t: Messages = {
 	rollMin: 'Rolagens mínimas',
 	alternatives: 'Equipamentos alternativos',
 	timeLimit: 'Tempo máx. (s)',
+	setLevelGap: 'Itens de conjunto',
+	setLevelGapHelp:
+		'Itens de conjunto de nível muito abaixo do personagem são ignorados: quase nunca são melhores e deixam a busca bem mais lenta. Itens impostos e o Gelano são sempre mantidos.',
+	setLevelAll: 'Todos os níveis',
+	setLevelFrom: (level, gap) => `A partir do nv. ${level} (−${gap})`,
 	lockedItems: 'Itens impostos',
 	excludedItems: 'Itens excluídos',
 	exos: 'Exos e overs',

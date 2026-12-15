@@ -242,6 +242,11 @@ export const fr = {
 	rollMin: 'Jets minimum',
 	alternatives: 'Stuffs alternatifs',
 	timeLimit: 'Temps max (s)',
+	setLevelGap: 'Objets de panoplie',
+	setLevelGapHelp:
+		'Les objets de panoplie bien plus bas niveau que le personnage sont ignorés : ils ne font presque jamais mieux et ralentissent beaucoup la recherche. Les objets imposés et le Gelano sont toujours gardés.',
+	setLevelAll: 'Tous niveaux',
+	setLevelFrom: (level: number, gap: number) => `Dès niv. ${level} (−${gap})`,
 	lockedItems: 'Objets imposés',
 	excludedItems: 'Objets exclus',
 	exos: 'Exos et overs',

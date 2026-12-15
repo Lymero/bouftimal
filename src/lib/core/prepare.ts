@@ -9,7 +9,15 @@ import { dracoruneVariants, type VariantFilter } from './dracorune';
 import { maxCopies, resolveItemStats } from './items';
 import { bestTransRunes } from './trans';
 import { spellAtLevel, weaponHitSpell } from './spells';
-import { expandTargets, fixedCritOf, type ComboEntry, type ExpandedTarget, type SolveQuery } from './query';
+import {
+	KEEP_LOW_SET_ITEMS,
+	expandTargets,
+	fixedCritOf,
+	minSetLevel,
+	type ComboEntry,
+	type ExpandedTarget,
+	type SolveQuery
+} from './query';
 import {
 	ELEMENT_DAMAGE,
 	ELEMENT_RES_FIXED,
@@ -362,12 +370,13 @@ export function prepare(data: GameData, query: SolveQuery): Prepared {
 	const locked = new Set(query.lockedItems);
 	const combo = resolveCombo(data, query);
 	const targets = expandTargets(query.targets);
+	const minSet = minSetLevel(query);
 
 	const base: Array<{ item: Item; dnf: StatAtom[][] | null; maxSetBonus?: number }> = [];
 	for (const item of data.items) {
 		if (excluded.has(item.id) && !locked.has(item.id)) continue;
 		if (item.level > ch.level && !locked.has(item.id)) continue;
-		if (item.setId !== undefined && item.level < (query.minSetItemLevel ?? 0) && !locked.has(item.id)) continue;
+		if (item.setId !== undefined && item.level < minSet && !locked.has(item.id) && !KEEP_LOW_SET_ITEMS.has(item.id)) continue;
 		const tree = parseCriteria(item.criteria);
 		const dnf = toStatDnf(tree, ctx);
 		if (dnf !== null && dnf.length === 0 && !locked.has(item.id)) continue; // wrong class etc.

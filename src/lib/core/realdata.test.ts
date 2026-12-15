@@ -12,7 +12,8 @@ import { critChance, elementOf, evalLinear, expectedDamageLinear, resFactors, sp
 import { dracoruneVariants } from './dracorune';
 import { exoEligible } from './exo';
 import { resolveItemStats } from './items';
-import { resolveCombo } from './prepare';
+import { prepare, resolveCombo } from './prepare';
+import { DEFAULT_SET_LEVEL_GAP, KEEP_LOW_SET_ITEMS, defaultQuery, minSetLevel, sanitizeQuery } from './query';
 import { spellAtLevel } from './spells';
 import { evaluateVariants } from './swaps';
 import { BENCH_POOL, PINNED, RESISTANT_TARGET, benchmarkQuery, gameData, variantFromKey, type PinnedCase } from './test-realdata';
@@ -402,5 +403,30 @@ describe('best known builds of the benchmarks, evaluated exactly', () => {
 			// and the rounding never adds damage
 			expect(linear + 1e-6, c.label).toBeGreaterThanOrEqual(exact);
 		}
+	});
+});
+
+describe('low-level set items', () => {
+	const setLevels = (over: Parameters<typeof benchmarkQuery>[1]) => {
+		const prep = prepare(data, benchmarkQuery('hupper', over));
+		return prep.candidates.filter((c) => c.variant.item.setId !== undefined).map((c) => [c.variant.item.id, c.variant.item.level]);
+	};
+
+	it('ignores set items more than setLevelGap levels below the character, except Gelano and locked ones', () => {
+		const lowSetItem = data.items.find(
+			(i) => i.setId !== undefined && i.level < 100 && !KEEP_LOW_SET_ITEMS.has(i.id) && i.slot === 'ring'
+		)!;
+		const kept = setLevels({ setLevelGap: 50, lockedItems: [lowSetItem.id] });
+		expect(kept.filter(([id, level]) => level < 150 && id !== lowSetItem.id && !KEEP_LOW_SET_ITEMS.has(id))).toEqual([]);
+		expect(kept.some(([id]) => id === 2469)).toBe(true);
+		expect(kept.some(([id]) => id === lowSetItem.id)).toBe(true);
+		expect(setLevels({ setLevelGap: 0 }).some(([, level]) => level < 150)).toBe(true);
+	});
+
+	it('defaults to a gap of 50, also for old links without the field', () => {
+		expect(DEFAULT_SET_LEVEL_GAP).toBe(50);
+		expect(sanitizeQuery({}).setLevelGap).toBe(50);
+		expect(sanitizeQuery({ setLevelGap: 0 }).setLevelGap).toBe(0);
+		expect(minSetLevel({ ...defaultQuery(), character: { ...defaultQuery().character, level: 120 } })).toBe(70);
 	});
 });

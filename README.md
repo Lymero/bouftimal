@@ -252,6 +252,19 @@ cores, counted kinds against item copies: tank 8 475 against 8 425, Eniripsa 3 5
 after a solve: none on Huppermage, 2 in 10 000 on Eniripsa and crit, about 5 % on tank (mostly
 Ivoire items, which take no elemental trans).
 
+### Low-level set items
+
+Set items are never removed by dominance pruning (their set bonus could matter), so every
+low-level set used to stay in the model. By default, set items more than 50 levels below the
+character are now left out ("Objets de panoplie" under Avancé: all levels, −80, −50 or −30).
+Imposed items and the items in `KEEP_LOW_SET_ITEMS` (query.ts: Gelano, 1 PA on a level 60 ring)
+are always kept, and items without a set, pets, mounts and Dofus are never cut. On 16 varied
+builds (each element, multi, summoner, vita/res, heals, PA/PO, retrait, level 160 and 170, the 4
+benchmarks) at 30 s, the cutoff lost nothing, used about 2.4× fewer candidates (about 2 000 →
+820 at level 200) and found the best build 2 to 3 times sooner. The two biggest searches
+(vita/res and tank) went from 3 115 to 6 315 and from 4 845 to 7 815: without the cutoff, 30 s
+was not enough to look through their 5 000 candidates.
+
 ### Time budget
 
 "Temps max" is the most the whole search may take (60 s by default); it ends sooner once nothing
