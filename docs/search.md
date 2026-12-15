@@ -1,54 +1,117 @@
 # The search and its time budget
 
-"Temps max" is the most the whole search may take (60 s by default); it ends sooner once nothing
-improves any more. The search runs in steps:
+**In short**
 
-1. a quick model without set bonuses and without Dracorunes, for a first valid build (or the
-   closest one when the targets can't all be met). A "smallest shortfall" model runs first and
-   gives the hard model its start: with targets like "30 % résistances partout" it finds a valid
-   build in a second where the hard model alone searched for minutes;
-2. a local search that re-optimizes two slot kinds at a time, then three, with everything else
-   fixed to the best build's items: small models that HiGHS solves exactly, set bonuses and
-   Dracorunes included. Up to 4 of them are solved at once, in parallel workers (one CPU core is
-   left for the page). The moves are still taken one after the other, each from the build the
-   ones before it left (a move solved ahead from a build that has since changed is solved
-   again), so the cores only change the speed: the same query gives the same build on any PC,
-   as long as the search finishes within its time. When the best build still misses a target,
-   this first reduces the shortfall, then maximizes under it. In "expected" crit mode, Critique
-   is valued point by point around the best build (its damage gain per point of Critique, up to
-   where each spell always crits), not by crit levels: with levels only (0, 15, 40, 65, 90 %),
-   Critique between two levels was worth nothing to the model and crit builds stalled;
-3. exact single swaps (the "À la place" list), and the local search again if one helps;
-4. a "kernel" model: every slot free, but only among the best items per slot for the objective
-   and for each target, the best build's items and the other items of their sets. It finds
-   moves the local search can't, such as swapping two whole sets at once (Gein for Strigide +
-   Cycloïde: 6 slots); then steps 2 and 3 again;
-5. restarts, with the time left: the best build is shaken (the items of three slot kinds forced
-   out, a bigger move than the local search makes), steps 2 and 3 run again from there, and the
-   better of the two builds is kept; up to 6 times. Draws are fixed, so this too gives the same
-   build on any PC that has the time to finish it. With a 90 s budget it takes the Eniripsa query
-   without Dracorunes from 3 147 to 3 205; on the other benchmarks it finds nothing more, and
-   when it runs out of time the page offers more. Restarts from other good builds the search
-   met were tried first: they mostly led back to the same build;
-6. that's it: the search ends there. A last pass of the full model (every item, all set
-   bonuses), warm-started from the best build, used to follow; it never found a better build in
-   the benchmarks, so it was dropped;
-7. alternatives, if asked for: the best other builds the search met along the way (each with a
-   different set of items), so they cost no extra time. Only when there are not enough of them
-   does the full model with "not this build again" cuts fill in.
+- "Temps max" is the most the whole search may take (**60 s** by default).
+- It ends sooner once nothing improves any more.
+- The best build found so far is always kept, and shown if the budget runs out.
+- The same query gives the same build on any PC, as long as the search finishes within its time.
 
-The best build found so far is always kept, and the page shows it when the budget runs out. HiGHS
-sometimes stays in one step far past its time limit, so each solve runs in its own worker that is
-stopped when its time is up. When the search runs out of time before it is done, the page says
-so and offers to search again with more time; when it ends sooner, hovering the search time says
-it finished early (more time would not change the result).
+## The steps
+
+```mermaid
+flowchart TD
+    A["1. First build<br/>quick model, no set bonuses, no Dracorunes"] --> B
+    B["2. Local search<br/>re-optimize 2, then 3 slot kinds at a time"] --> C
+    C["3. Exact single swaps<br/>(the 'À la place' list)"] -->|a swap helped| B
+    C --> D["4. Kernel model<br/>every slot free, best items only"]
+    D --> B2["Steps 2 and 3 again"]
+    B2 --> E{"Time left?"}
+    E -->|yes, up to 6 times| F["5. Restart<br/>shake the best build, steps 2 and 3,<br/>keep the better build"]
+    F --> E
+    E -->|no| G["6. Stop<br/>(no final full-model pass)"]
+    G --> H["7. Alternatives<br/>other good builds met on the way"]
+```
+
+### 1. First build
+
+- A quick model **without set bonuses and without Dracorunes**, for a first valid build (or the
+  closest one when the targets can't all be met).
+- A "smallest shortfall" model runs first and gives the hard model its start. With targets like
+  "30 % résistances partout" it finds a valid build in a second, where the hard model alone
+  searched for minutes.
+
+### 2. Local search
+
+- Re-optimizes **two slot kinds at a time, then three**, with everything else fixed to the best
+  build's items.
+- These are small models that HiGHS solves exactly, set bonuses and Dracorunes included.
+- **Parallel**: up to 4 of them are solved at once, in parallel workers (one CPU core is left for
+  the page).
+- **Deterministic**: the moves are still taken one after the other, each from the build the ones
+  before it left. A move solved ahead from a build that has since changed is solved again. So the
+  cores only change the speed.
+- **Missed targets**: when the best build still misses a target, this first reduces the
+  shortfall, then maximizes under it.
+- **"Expected" crit mode**: Critique is valued point by point around the best build (its damage
+  gain per point of Critique, up to where each spell always crits), not by crit levels. With
+  levels only (0, 15, 40, 65, 90 %), Critique between two levels was worth nothing to the model
+  and crit builds stalled.
+
+### 3. Exact single swaps
+
+- The "À la place" list: every single-item swap, scored exactly.
+- If one helps, the local search runs again.
+
+### 4. Kernel model
+
+- Every slot is free, but only among:
+  - the best items per slot for the objective and for each target,
+  - the best build's items and the other items of their sets.
+- It finds moves the local search can't, such as swapping two whole sets at once (Gein for
+  Strigide + Cycloïde: 6 slots).
+- Then steps 2 and 3 run again.
+
+### 5. Restarts (with the time left)
+
+- The best build is shaken: the items of three slot kinds are forced out, a bigger move than the
+  local search makes.
+- Steps 2 and 3 run again from there, and the better of the two builds is kept. Up to 6 times.
+- Draws are fixed, so this too gives the same build on any PC that has the time to finish it.
+- With a 90 s budget it takes the Eniripsa query without Dracorunes from 3 147 to 3 205. On the
+  other benchmarks it finds nothing more, and when it runs out of time the page offers more.
+- Tried and dropped: restarts from other good builds the search met. They mostly led back to the
+  same build.
+
+### 6. Stop
+
+- The search ends there.
+- Dropped on purpose: a last pass of the full model (every item, all set bonuses), warm-started
+  from the best build. It never found a better build in the benchmarks.
+
+### 7. Alternatives (if asked for)
+
+- The best other builds the search met along the way, each with a different set of items, so they
+  cost no extra time.
+- Only when there are not enough of them does the full model with "not this build again" cuts
+  fill in.
+
+## Time limits
+
+- HiGHS sometimes stays in one step far past its time limit, so **each solve runs in its own
+  worker** that is stopped when its time is up.
+- When the search runs out of time before it is done, the page says so and offers to search again
+  with more time.
+- When it ends sooner, hovering the search time says it finished early (more time would not
+  change the result).
 
 ## Benchmark
 
-`npx tsx scripts/bench.ts [seconds]` runs a benchmark query in Node the way the browser does
-(each solve in a worker thread that is stopped when it overruns) and prints when the best build
-improved. `QUERY=hupper|eni|crit|tank`, `RUNES=0`, `PAR=4` (parallel solves) and `VERBOSE=1` (every
-solve) change it. Measured with it (4 cores unless noted, best build after a 60 s search):
+```bash
+npx tsx scripts/bench.ts [seconds]
+```
+
+Runs a benchmark query in Node the way the browser does (each solve in a worker thread that is
+stopped when it overruns) and prints when the best build improved.
+
+| Variable | Effect |
+| --- | --- |
+| `QUERY=hupper\|eni\|crit\|tank` | Which query |
+| `RUNES=0` | Without Dracorunes |
+| `PAR=4` | Parallel solves |
+| `VERBOSE=1` | Print every solve |
+
+Results (4 cores unless noted, best build after a 60 s search):
 
 | Query (level 200) | Before (Dec. 13) | Now: Stuff 1 | Stuff 2 / 3 (alternatives) |
 | --- | --- | --- | --- |

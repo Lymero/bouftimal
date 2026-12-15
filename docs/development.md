@@ -18,35 +18,60 @@ npm run dev
 
 Then open <http://localhost:5173>.
 
-The item data (`static/data/game.json`) is committed, so this works without downloading
-anything else. To refresh it after a patch, run `npm run fetch-data`, then `npm run fetch-icons`.
+The item data is committed, so this works without downloading anything else (to refresh it after
+a patch, see [below](#refreshing-the-game-data)).
 
 ## Commands
+
+**Everyday**
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Development server with hot reload on <http://localhost:5173> |
-| `npm test` | Unit and regression tests (formulas, Dracorune rules, set bonuses, data parsing, solver vs brute force, real-data damage and solver benchmarks with pinned scores; run by CI on every push) |
-| `npm run fetch-data` | Downloads items, sets, spells and classes from [DofusDB](https://dofusdb.fr) into `static/data/game.json` (a few seconds) |
-| `npm run fetch-icons` | Downloads the item, spell and class pictures `game.json` uses into `static/icons/` as small WebP files (only new ones; `--force` redoes all, `--prune` deletes unused ones). Run it after `fetch-data` |
-| `npm run build` | Production build into `build/` (plain static files, see [Deploy](#deploy)) |
-| `npm run preview` | Serves the production build on <http://localhost:4173> |
+| `npm test` | Unit and regression tests (run by CI on every push; see [below](#tests)) |
 | `npm run check` | Type-checks the Svelte and TypeScript code |
 | `npm run e2e` | End-to-end tests in a real browser with Playwright (`e2e/`) |
 | `npm run lint` | Prettier and ESLint checks (`npm run format` fixes the formatting) |
 
-`npm run fetch-data -- --out other.json` writes the data somewhere else, and the
-`DOFUSDB_API` environment variable points either script at another DofusDB mirror.
+**Build**
 
-The site loads nothing from other sites: data, pictures, fonts and the solver are all served
-with the page, and a Content-Security-Policy (in `vite.config.ts`) only allows the page's own
-origin.
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Production build into `build/` (plain static files, see [Deploy](#deploy)) |
+| `npm run preview` | Serves the production build on <http://localhost:4173> |
+
+## Refreshing the game data
+
+The item data (`static/data/game.json`) is committed. After a game patch:
+
+```mermaid
+flowchart LR
+    API[(DofusDB)] -->|npm run fetch-data<br/>a few seconds| GJ["static/data/game.json<br/>items, sets, spells, classes"]
+    GJ -->|npm run fetch-icons| IC["static/icons/*.webp<br/>item, spell, class pictures"]
+```
+
+| Command | What it does |
+| --- | --- |
+| `npm run fetch-data` | Downloads items, sets, spells and classes from [DofusDB](https://dofusdb.fr) into `static/data/game.json` (a few seconds) |
+| `npm run fetch-icons` | Downloads the pictures `game.json` uses into `static/icons/` as small WebP files. Run it after `fetch-data` |
+
+Options:
+
+- `npm run fetch-data -- --out other.json` writes the data somewhere else.
+- `npm run fetch-icons` only downloads new pictures; `--force` redoes all, `--prune` deletes
+  unused ones.
+- The `DOFUSDB_API` environment variable points either script at another DofusDB mirror.
+
+## No third-party requests
+
+The site loads nothing from other sites: data, pictures, fonts and the solver are all served with
+the page. A Content-Security-Policy (in `vite.config.ts`) only allows the page's own origin.
 
 ## Deploy
 
-The site is plain static files in `build/`, hosted on Cloudflare and served from the domain's
-root (`/`). Connect the GitHub repository in the Cloudflare dashboard, and every push to `main`
-deploys.
+- The site is plain static files in `build/`, hosted on Cloudflare and served from the domain's
+  root (`/`).
+- Connect the GitHub repository in the Cloudflare dashboard, and every push to `main` deploys.
 
 | Setting | Workers (recommended) | Pages |
 | --- | --- | --- |
@@ -55,29 +80,38 @@ deploys.
 | Output directory | `build` (set in `wrangler.jsonc`) | `build` |
 | Node.js | 22, from `.nvmrc` | 22, from `.nvmrc` |
 
-`static/_headers` ends up in `build/` and sets the caching: hashed scripts and styles a year,
-pictures a month, and `game.json` checked again on every visit. The data's URL also carries a
-hash of its content (`data/game.json?v=…`, worked out in `vite.config.ts`), so a refreshed
-`game.json` is never served from an old cache.
+**Caching**: `static/_headers` ends up in `build/` and sets it.
 
-To serve the site from a sub-folder instead (GitHub Pages: `/dosolver/`), build with
-`BASE_PATH=/dosolver npm run build`.
+| Files | Cached for |
+| --- | --- |
+| Hashed scripts and styles | a year |
+| Pictures | a month |
+| `game.json` | checked again on every visit |
 
-## Regression tests
+The data's URL also carries a hash of its content (`data/game.json?v=…`, worked out in
+`vite.config.ts`), so a refreshed `game.json` is never served from an old cache.
 
-Besides the unit tests on hand-made items, two test files run on the real data, so a change that
-moves results fails the build instead of going unnoticed:
+**Sub-folder**: to serve the site from a sub-folder instead (GitHub Pages: `/dosolver/`), build
+with `BASE_PATH=/dosolver npm run build`.
 
-- `src/lib/core/realdata.test.ts`: damage of real spells worked out by hand (crits, multipliers,
-  target resistances), Dracorunes and exos on real items, and the exact evaluation of the best
-  known build of each benchmark query, pinned.
-- `src/lib/core/benchmarks.test.ts`: the benchmark queries of `scripts/bench.ts` (Huppermage and
-  Eniripsa, with and without Dracorunes, a crit build, a stats-only build, two against a resistant
-  target) solved on a small pool of real items; each must find its pinned score again (±0.2 %).
+## Tests
 
-When a change is meant to move a result (a formula fix, a data refresh after a patch), check the
-new value and update the pin in `src/lib/core/test-realdata.ts`; `npx vitest run -u` updates the
-inline snapshots.
+`npm test` runs the unit and regression tests: formulas, Dracorune rules, set bonuses, data
+parsing, solver vs brute force, and real-data damage and solver benchmarks with pinned scores.
+
+Besides the unit tests on hand-made items, two test files run on the **real data**, so a change
+that moves results fails the build instead of going unnoticed:
+
+| File | What it pins |
+| --- | --- |
+| `src/lib/core/realdata.test.ts` | Damage of real spells worked out by hand (crits, multipliers, target resistances); Dracorunes and exos on real items; the exact evaluation of the best known build of each benchmark query |
+| `src/lib/core/benchmarks.test.ts` | The benchmark queries of `scripts/bench.ts` (Huppermage and Eniripsa, with and without Dracorunes, a crit build, a stats-only build, two against a resistant target), solved on a small pool of real items. Each must find its pinned score again (±0.2 %) |
+
+**When a change is meant to move a result** (a formula fix, a data refresh after a patch):
+
+1. Check the new value.
+2. Update the pin in `src/lib/core/test-realdata.ts`.
+3. `npx vitest run -u` updates the inline snapshots.
 
 ## Solver benchmark
 

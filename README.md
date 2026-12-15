@@ -40,7 +40,7 @@ Then open <http://localhost:5173>. The item data is committed, so nothing else n
 
 | Doc | What's in it |
 | --- | --- |
-| [Development](docs/development.md) | Commands, refreshing the game data, regression tests |
+| [Development](docs/development.md) | Commands, refreshing the game data, tests, deploying to Cloudflare |
 | [Architecture](docs/architecture.md) | File map, data flow, the integer program |
 | [Forgemagie](docs/forgemagie.md) | Dracorune, exo and transcendence rune rules, and how they are modelled |
 | [Features in detail](docs/features.md) | Spell combos, target resistances, low-level set items, DofusBook export |
