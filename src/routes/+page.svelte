@@ -510,6 +510,11 @@
 	<StatPicker {options} add={label} {label} onpick={onPick} />
 {/snippet}
 
+{#snippet chev()}
+	<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+		<path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+	</svg>
+{/snippet}
 {#snippet title(label: string, hint?: string)}
 	<legend>
 		<span class="window-title">{label}</span>
@@ -665,16 +670,7 @@
 							<details class="opt-adv">
 								<summary class="opt">
 									<span>{t.advanced}</span>
-									<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-										<path
-											d="M4 2.5 7.5 6 4 9.5"
-											fill="none"
-											stroke="currentColor"
-											stroke-width="1.6"
-											stroke-linecap="round"
-											stroke-linejoin="round"
-										/>
-									</svg>
+									{@render chev()}
 								</summary>
 								<div class="opt-body">
 									<div class="adv-grid">
@@ -794,10 +790,12 @@
 							{/each}
 						</div>
 						<!-- runes de transcendance: one per item, on items without an exo/over -->
-						<label class="check trans-toggle" title={t.allowTransHelp}>
-							<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
-							{t.allowTrans}
-						</label>
+						<div class="opts trans-opts">
+							<label class="opt" title={t.allowTransHelp}>
+								<span>{t.allowTrans}</span>
+								<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
+							</label>
+						</div>
 					</fieldset>
 				</div>
 
@@ -955,129 +953,143 @@
 							<button type="button" class="link" onclick={() => (query.combo = [])}>{t.clearCombo}</button>
 						</div>
 					{/if}
-					{#if hasCombo}
-						<div class="spell-opts">
-							<div class="seg mini" role="radiogroup" aria-label={t.range}>
-								<label class:on={query.range === 'ranged'}>
-									<input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}
-								</label>
-								<label class:on={query.range === 'melee'}>
-									<input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}
-								</label>
+					<div class="opts">
+						{#if hasCombo}
+							<div class="opt">
+								<span>{t.range}</span>
+								<div class="seg mini" role="radiogroup" aria-label={t.range}>
+									<label class:on={query.range === 'ranged'}>
+										<input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}
+									</label>
+									<label class:on={query.range === 'melee'}>
+										<input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}
+									</label>
+								</div>
 							</div>
-							<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
-								<option value="expected">{t.critExpectedShort}</option>
-								<option value="normal">{t.critNormal}</option>
-								<option value="critical">{t.critCritical}</option>
-							</select>
-						</div>
-					{/if}
-					{#if hasCombo}
-						<!-- Resistances of the target the damage is counted against (none by default). -->
-						<details class="adv tres" bind:open={resOpen}>
-							<summary>
-								{t.targetRes}{#if targetResText}<span class="tres-sum">{targetResText}</span>{/if}
-							</summary>
-							<div class="add-line tres-presets">
-								{#each RES_PRESETS as p (p.id)}
-									<button
-										type="button"
-										class="chip"
-										class:on={sameRes(query.targetRes, p.res)}
-										aria-pressed={sameRes(query.targetRes, p.res)}
-										title={p.res ? t.resPresetHelp(p.pct, p.fixed, p.crit, p.range) : undefined}
-										onclick={() => applyRes(p)}
-									>
-										{presetLabel(p)}
-									</button>
-								{/each}
-							</div>
-							<div class="tres-grid" role="group" aria-label={t.targetRes}>
-								<span></span>
-								{#each ELEMENTS as el (el)}<span class="tres-el">{elementLabels[el]}</span>{/each}
-								<span class="tres-kind">%</span>
-								{#each ELEMENTS as el (el)}
-									<input
-										type="number"
-										min="-100"
-										max="100"
-										placeholder="0"
-										aria-label={statLabels[`${el}ResPct`]}
-										title={statLabels[`${el}ResPct`]}
-										bind:value={() => query.targetRes?.pct?.[el], (v) => setRes('pct', el, v)}
-									/>
-								{/each}
-								<span class="tres-kind">{t.resFixed}</span>
-								{#each ELEMENTS as el (el)}
-									<input
-										type="number"
-										placeholder="0"
-										aria-label={statLabels[`${el}Res`]}
-										title={statLabels[`${el}Res`]}
-										bind:value={() => query.targetRes?.fixed?.[el], (v) => setRes('fixed', el, v)}
-									/>
-								{/each}
-							</div>
-							<div class="tres-extra">
-								<label>
-									<span>{statLabels.critRes}</span>
-									<input type="number" placeholder="0" bind:value={() => query.targetRes?.crit, (v) => setRes('crit', null, v)} />
-								</label>
-								<label>
-									<span>{statLabels[resRangeKey === 'melee' ? 'meleeResPct' : 'rangedResPct']}</span>
-									<input
-										type="number"
-										min="-100"
-										max="100"
-										placeholder="0"
-										bind:value={() => query.targetRes?.[resRangeKey], (v) => setRes(resRangeKey, null, v)}
-									/>
-								</label>
-							</div>
-						</details>
-					{/if}
-					<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
-					<details class="adv" open={weightRows.length > 0}>
-						<summary>{t.advanced}</summary>
-						<div class="weights">
-							<p class="adv-hint">{t.weightsHint}</p>
-							{#each weightRows as w, i (i)}
-								<div class="target" data-row="weights">
-									<select bind:value={w.stat} aria-label={t.colStat}>
-										{#each STAT_KEYS as k (k)}
-											<option value={k}>{statLabels[k]}</option>
+							<label class="opt">
+								<span>{t.critMode}</span>
+								<select class="mini-select" bind:value={query.critMode} aria-label={t.critMode} title={t.critMode}>
+									<option value="expected">{t.critExpectedShort}</option>
+									<option value="normal">{t.critNormal}</option>
+									<option value="critical">{t.critCritical}</option>
+								</select>
+							</label>
+							<!-- Resistances of the target the damage is counted against (none by default). -->
+							<details class="opt-adv" bind:open={resOpen}>
+								<summary class="opt">
+									<span>
+										{t.targetRes}{#if targetResText}<span class="tres-sum">{targetResText}</span>{/if}
+									</span>
+									{@render chev()}
+								</summary>
+								<div class="opt-body">
+									<div class="add-line tres-presets">
+										{#each RES_PRESETS as p (p.id)}
+											<button
+												type="button"
+												class="chip"
+												class:on={sameRes(query.targetRes, p.res)}
+												aria-pressed={sameRes(query.targetRes, p.res)}
+												title={p.res ? t.resPresetHelp(p.pct, p.fixed, p.crit, p.range) : undefined}
+												onclick={() => applyRes(p)}
+											>
+												{presetLabel(p)}
+											</button>
 										{/each}
-									</select>
-									<!-- the unit sits inside the field: what one point is worth -->
-									<label class="unit-input">
-										{#if hasCombo}
-											<!-- typed as "N points for 1 damage", stored as the weight 1 / N -->
+									</div>
+									<div class="tres-grid" role="group" aria-label={t.targetRes}>
+										<span></span>
+										{#each ELEMENTS as el (el)}<span class="tres-el">{elementLabels[el]}</span>{/each}
+										<span class="tres-kind">%</span>
+										{#each ELEMENTS as el (el)}
 											<input
 												type="number"
-												step="1"
-												min="0"
-												bind:value={() => perDamage(w.value), (v) => (w.value = v ? 1 / Number(v) : EMPTY)}
-												aria-label={t.weight}
-												placeholder="—"
+												min="-100"
+												max="100"
+												placeholder="0"
+												aria-label={statLabels[`${el}ResPct`]}
+												title={statLabels[`${el}ResPct`]}
+												bind:value={() => query.targetRes?.pct?.[el], (v) => setRes('pct', el, v)}
 											/>
-										{:else}
-											<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
-										{/if}
-										<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
-									</label>
-									<button
-										type="button"
-										class="icon"
-										aria-label={t.remove}
-										onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}
-									>
-										×
-									</button>
+										{/each}
+										<span class="tres-kind">{t.resFixed}</span>
+										{#each ELEMENTS as el (el)}
+											<input
+												type="number"
+												placeholder="0"
+												aria-label={statLabels[`${el}Res`]}
+												title={statLabels[`${el}Res`]}
+												bind:value={() => query.targetRes?.fixed?.[el], (v) => setRes('fixed', el, v)}
+											/>
+										{/each}
+									</div>
+									<div class="tres-extra">
+										<label>
+											<span>{statLabels.critRes}</span>
+											<input type="number" placeholder="0" bind:value={() => query.targetRes?.crit, (v) => setRes('crit', null, v)} />
+										</label>
+										<label>
+											<span>{statLabels[resRangeKey === 'melee' ? 'meleeResPct' : 'rangedResPct']}</span>
+											<input
+												type="number"
+												min="-100"
+												max="100"
+												placeholder="0"
+												bind:value={() => query.targetRes?.[resRangeKey], (v) => setRes(resRangeKey, null, v)}
+											/>
+										</label>
+									</div>
 								</div>
-							{/each}
-							{@render addPicker(t.addWeight, statOptions, pickWeight)}
-						</div>
-					</details>
+							</details>
+						{/if}
+						<!-- Stat weights: fine-tuning, most needs are covered by constraints. -->
+						<details class="opt-adv" open={weightRows.length > 0}>
+							<summary class="opt">
+								<span>{t.advanced}</span>
+								{@render chev()}
+							</summary>
+							<div class="opt-body">
+								<div class="weights">
+									<p class="adv-hint">{t.weightsHint}</p>
+									{#each weightRows as w, i (i)}
+										<div class="target" data-row="weights">
+											<select bind:value={w.stat} aria-label={t.colStat}>
+												{#each STAT_KEYS as k (k)}
+													<option value={k}>{statLabels[k]}</option>
+												{/each}
+											</select>
+											<!-- the unit sits inside the field: what one point is worth -->
+											<label class="unit-input">
+												{#if hasCombo}
+													<!-- typed as "N points for 1 damage", stored as the weight 1 / N -->
+													<input
+														type="number"
+														step="1"
+														min="0"
+														bind:value={() => perDamage(w.value), (v) => (w.value = v ? 1 / Number(v) : EMPTY)}
+														aria-label={t.weight}
+														placeholder="—"
+													/>
+												{:else}
+													<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
+												{/if}
+												<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
+											</label>
+											<button
+												type="button"
+												class="icon"
+												aria-label={t.remove}
+												onclick={() => (weightRows = weightRows.filter((_, j) => j !== i))}
+											>
+												×
+											</button>
+										</div>
+									{/each}
+									{@render addPicker(t.addWeight, statOptions, pickWeight)}
+								</div>
+							</div>
+						</details>
+					</div>
 				</fieldset>
 			</div>
 
@@ -1521,14 +1533,6 @@
 	label > :is(input, select) {
 		font-size: 0.92rem;
 		color: var(--text);
-	}
-	label.check {
-		flex-direction: row;
-		align-items: center;
-		gap: 8px;
-		color: var(--text);
-		font-size: 0.9rem;
-		flex: none;
 	}
 	/* Personnage: the class takes the room, the level (nearly always 200) stays narrow. */
 	.field {
@@ -1978,12 +1982,6 @@
 		font-size: 0.8rem;
 		font-weight: 700;
 	}
-	.spell-opts {
-		display: flex;
-		gap: 8px;
-		align-items: center;
-		flex-wrap: wrap;
-	}
 	.seg.mini {
 		padding: 2px;
 	}
@@ -2042,9 +2040,6 @@
 		gap: 4px;
 		flex: none;
 		width: 64px;
-	}
-	.trans-toggle {
-		margin-top: 0.6rem;
 	}
 	.exo-rows {
 		display: grid;
@@ -2107,9 +2102,6 @@
 		pointer-events: none;
 	}
 	/* Target resistances: a 5-element grid, % and fixed rows */
-	.adv.tres summary {
-		width: auto;
-	}
 	.tres-sum {
 		margin-left: 8px;
 		font-size: 0.78rem;
@@ -2208,6 +2200,13 @@
 		gap: 6px;
 		padding: 4px 12px 12px;
 	}
+	.trans-opts {
+		margin-top: 0.6rem;
+	}
+	.opt :is(.mini-select, .seg.mini) {
+		flex: none;
+	}
+	.opt .mini-select,
 	.opt-body :is(input, select) {
 		background: var(--panel);
 	}
@@ -2236,18 +2235,6 @@
 	.adv-grid :is(input, select) {
 		width: 100%;
 		box-sizing: border-box;
-	}
-	.adv summary {
-		cursor: pointer;
-		font-size: 0.85rem;
-		color: var(--muted);
-		width: max-content;
-	}
-	.adv summary:hover {
-		color: var(--text);
-	}
-	.adv[open] summary {
-		margin-bottom: 8px;
 	}
 	/* On/off switches instead of checkboxes */
 	input.switch {
