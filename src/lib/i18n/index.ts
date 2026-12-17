@@ -31,11 +31,23 @@ export function langPath(l: Lang): string {
 	return `${location.pathname.replace(/\/(?:[a-z]{2})?\/?$/, '')}/${l}`;
 }
 
-/** The path's language, then the saved choice, then the link's, then the browser's, then French. */
+/**
+ * Search engine and link preview robots (Googlebot, Bingbot…). They run the app with an English
+ * browser, so the root page would be indexed in English: they get French, the main community's
+ * language, like the page's own tags. The other languages have their own pages (`/en`…).
+ */
+const CRAWLER = /bot\b|bot\/|crawl|spider|slurp|google-|bingpreview|facebookexternalhit|embedly|quora link preview/i;
+export const isCrawler = () => typeof navigator !== 'undefined' && CRAWLER.test(navigator.userAgent);
+
+/**
+ * The path's language, then (people only) the saved choice, then the link's, then the browser's,
+ * then French.
+ */
 function initialLang(): Lang {
 	if (typeof window === 'undefined') return 'fr';
 	const fromPath = pathLang();
 	if (fromPath) return fromPath;
+	if (isCrawler()) return 'fr';
 	try {
 		const saved = localStorage.getItem(STORAGE_KEY);
 		if (isLang(saved)) return saved;
@@ -57,7 +69,16 @@ const track = createSubscriber((update) => {
 	notify = update;
 	return () => (notify = () => {});
 });
-if (typeof document !== 'undefined') document.documentElement.lang = current;
+/**
+ * The page's language and description follow the language shown (the title does too, in the
+ * page), so a search engine never reads an English page with a French description: it would then
+ * write its own snippet from the page's labels.
+ */
+function syncDocument(l: Lang): void {
+	document.documentElement.lang = l;
+	document.querySelector('meta[name="description"]')?.setAttribute('content', DICTS[l].t.seoDescription);
+}
+if (typeof document !== 'undefined') syncDocument(current);
 
 export function getLang(): Lang {
 	track();
@@ -72,7 +93,7 @@ export function setLang(l: Lang): void {
 	} catch {
 		/* storage blocked */
 	}
-	document.documentElement.lang = l;
+	syncDocument(l);
 	notify();
 }
 

@@ -100,14 +100,17 @@ The site is at <https://bouftimal.org>.
 
 | Page | Language |
 | --- | --- |
-| `/` | Saved choice, then the link's, then the browser's, then French (hreflang `x-default`) |
+| `/` | Saved choice, then the link's, then the browser's, then French (hreflang `x-default`); always French for search engine robots, which run the app with an English browser |
 | `/fr`, `/en`, `/es`, `/pt` | Always that one; picking a language in the menu goes to its page |
 
 - The app renders in the browser only, so `src/hooks.server.ts` writes each page's title,
   description, canonical URL, hreflang links, Open Graph / Twitter tags and JSON-LD into the
   prerendered HTML (`src/lib/seo.ts`, texts under `seo*` in `src/lib/i18n/`). It also adds a
   short text about the site, for crawlers that don't run scripts; the app removes it when it
-  starts, and it only fades in if the start is slow.
+  starts, and it only fades in if the start is slow. The app keeps the page's `lang` and
+  description in step with the language shown, and its footer shows the description, so a
+  search engine that runs the app finds a readable sentence to put under the title instead of
+  writing its snippet from the form's labels.
 - `static/robots.txt` and `static/sitemap.xml` list the five pages. Add a page there if one is
   added.
 - `npx tsx scripts/site-images.ts` draws the link preview cards (`static/og/*.png`, 1200×630,

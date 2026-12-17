@@ -71,6 +71,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   picks one) with its own title, description, canonical URL and hreflang links, Open Graph and
   Twitter cards with a picture per language, JSON-LD (WebSite, WebApplication), a text for
   crawlers until the app starts, `robots.txt`, `sitemap.xml` and a web manifest.
+  Robots get the root page in French (the main community's language; Googlebot's browser is
+  English), the page's `lang` and description follow the language shown, and the footer
+  shows the description, so Google's snippet isn't made from the form's labels.
 
 ### Code, tests, docs
 

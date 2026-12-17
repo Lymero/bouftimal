@@ -1255,12 +1255,15 @@
 				: undefined}
 		/>
 	</main>
-	<footer>
-		{#if data?.fetchedAt}<span>{t.footerData(fmtDate(data.fetchedAt))}</span>{/if}
-		<span>{t.footerFan}</span>
-		<a href="https://github.com/Lymero/bouftimal" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
-	</footer>
 {/if}
+
+<footer>
+	<!-- What the site does, in a sentence: search engines can show it under the page's title. -->
+	<p class="about">{t.seoDescription}</p>
+	{#if data?.fetchedAt}<span>{t.footerData(fmtDate(data.fetchedAt))}</span>{/if}
+	<span>{t.footerFan}</span>
+	<a href="https://github.com/Lymero/bouftimal" target="_blank" rel="noopener noreferrer">{t.footerSource} ↗</a>
+</footer>
 
 <style>
 	header {
@@ -1371,6 +1374,11 @@
 		color: var(--muted);
 		font-size: 0.78rem;
 		text-align: center;
+	}
+	footer .about {
+		flex-basis: 100%;
+		margin: 0 0 4px;
+		text-wrap: balance;
 	}
 	footer a {
 		color: inherit;
