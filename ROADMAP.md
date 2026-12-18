@@ -39,6 +39,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 ### Features
 
 - 10 · The share link carries the builds found; opening it shows them at once, re-evaluated.
+- Share links about 9× shorter (`#s=`, 1 979 → 225 characters for an Eniripsa search with 3
+  builds), short enough to paste in Discord. The settings and builds are packed as bytes; old
+  `#q=…&b=…` links still open. Deflate was tried on top and saved nothing at this size.
 - 12 · Melee or ranged per spell (the model and links; in the UI only on the weapon row for now).
 - 16 · Weapon hits for an imposed weapon; elemental forgemagie (neutral damage and life steals →
   Feu / Eau / Terre / Air, level 80 potions, 100 %).
@@ -126,6 +129,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   best forgemagie element by itself.
 - 18 · Survivability goal: effective HP against a chosen element mix.
 - 19 · Spell lines that need a state or a combo (Torrent Arcanique bonuses) as switchable options.
+- Real short links (`bouftimal.org/s/x7Kq2`) with the link stored on a small server, if the
+  packed links are ever still too long.
 - 39 · Kamas budget. 40 · Multi-turn rotation. 43 · Saved builds. 44 · Build comparison.
   45 · Owned items. 46 · Image export.
 

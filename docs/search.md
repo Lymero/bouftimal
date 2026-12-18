@@ -119,7 +119,7 @@ stopped when it overruns) and prints when the best build improved.
 | Variable | Effect |
 | --- | --- |
 | `QUERY=hupper\|eni\|crit\|tank` | Which query |
-| `LINK=<share link>` | A query from the site instead (its `#q=` part; the time is the script's) |
+| `LINK=<share link>` | A query from the site instead (the whole link or its `#s=` part, old `#q=` links too; the time is the script's) |
 | `RUNES=0` | Without Dracorunes |
 | `PAR=4` | Parallel solves |
 | `VERBOSE=1` | Print every solve |

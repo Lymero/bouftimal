@@ -1,6 +1,9 @@
 import { sanitizeQuery, type SolveQuery } from '#lib/core/query.ts';
 
 /**
+ * The old share-link format (`#q=`, the query as base64 JSON). New links use linkCodec.ts
+ * (`#s=`); these are still read so that links already shared keep opening.
+ *
  * Link format version. Links without it predate the 60 s default: their time limit of 20 s was
  * the old default, not a choice, so they get the current default.
  */

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decodeBuilds, encodeBuilds } from './buildLink';
+import { buildsFromLink, decodeBuilds, encodeBuilds, linkedBuilds } from './buildLink';
+import { decodeLink, encodeLink } from './linkCodec';
 import { dracoruneVariants } from './core/dracorune';
 import { resolveItemStats } from './core/items';
 import { resolveCombo } from './core/prepare';
@@ -44,6 +45,14 @@ describe('builds in the share link', () => {
 		expect(b.variants[1].exo).toEqual({ stat: 'ap', value: 1 });
 		expect(b.allocation).toEqual(build.allocation);
 		expect(b.score).toBeCloseTo(build.score, 6);
+	});
+
+	it('round-trips through a compact link, scored the same', () => {
+		const link = decodeLink(encodeLink(query, linkedBuilds([build])))!;
+		const r = buildsFromLink(link.builds, data, link.query)!;
+		expect(r.builds[0].variants.map((v) => v.key).sort()).toEqual([hat.key, withExo.key].sort());
+		expect(r.builds[0].allocation).toEqual(build.allocation);
+		expect(r.builds[0].score).toBeCloseTo(build.score, 6);
 	});
 
 	it('round-trips trans runes, also on a Dracorune variant', () => {

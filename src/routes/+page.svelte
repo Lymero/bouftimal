@@ -30,8 +30,9 @@
 	import { LANGS, elementLabels, fmtDate, getLang, langPath, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import type { SolveMsg } from '#lib/core/solve.ts';
 	import type { Lang } from '#lib/core/types.ts';
-	import { decodeQuery, encodeQuery } from '#lib/share.ts';
-	import { decodeBuilds, encodeBuilds } from '#lib/buildLink.ts';
+	import { decodeQuery } from '#lib/share.ts';
+	import { buildsFromLink, decodeBuilds, linkedBuilds } from '#lib/buildLink.ts';
+	import { decodeLink, encodeLink } from '#lib/linkCodec.ts';
 	import { cancelSolve, runSolve } from '#lib/solverClient.ts';
 
 	let data = $state<GameData | null>(null);
@@ -201,16 +202,20 @@
 	const pointsLeft = $derived(statPoints(query.character.level) - allocationTotalCost(query.character.allocation));
 
 	onMount(() => {
-		const m = /[#&]q=([^&]+)/.exec(location.hash);
-		const fromUrl = m ? decodeQuery(m[1]) : null;
+		// a compact link (#s=), else an old one (#q= settings, &b= builds)
+		const compact = /[#&]s=([^&]+)/.exec(location.hash);
+		const fromLink = compact ? decodeLink(compact[1]) : null;
+		const m = fromLink ? null : /[#&]q=([^&]+)/.exec(location.hash);
+		const fromUrl = fromLink?.query ?? (m ? decodeQuery(m[1]) : null);
 		if (fromUrl) query = fromUrl; // already sanitized (old links included)
 		resOpen = hasRes(query.targetRes);
 		weightRows = Object.entries(query.weights).map(([stat, value]) => ({ stat: stat as StatKey, value: value ?? 0 }));
-		const linked = fromUrl ? /[#&]b=([^&]+)/.exec(location.hash)?.[1] : undefined;
+		const oldBuilds = m ? /[#&]b=([^&]+)/.exec(location.hash)?.[1] : undefined;
 		loadGameData()
 			.then((d) => {
 				data = d;
-				if (linked) showLinkedBuilds(d, linked);
+				if (fromLink?.builds.length) showLinkedBuilds(buildsFromLink(fromLink.builds, d, $state.snapshot(query)));
+				else if (oldBuilds) showLinkedBuilds(decodeBuilds(oldBuilds, d, $state.snapshot(query)));
 			})
 			.catch((e) => {
 				// developers: a missing static/data/game.json comes from `npm run fetch-data`
@@ -431,13 +436,12 @@
 	 */
 	const LANG_NAMES: Record<Lang, string> = { fr: 'Français', en: 'English', es: 'Español', pt: 'Português' };
 	const linkHash = () => {
-		const builds = !solving && !changedSinceSearch && result?.builds.length ? `&b=${encodeBuilds($state.snapshot(result.builds))}` : '';
-		return `#q=${encodeQuery($state.snapshot(query))}${builds}&l=${getLang()}`;
+		const builds = !solving && !changedSinceSearch && result?.builds.length ? linkedBuilds($state.snapshot(result.builds)) : [];
+		return `#s=${encodeLink($state.snapshot(query), builds)}&l=${getLang()}`;
 	};
 
 	/** A link with builds: show them at once, evaluated against the link's settings. */
-	function showLinkedBuilds(d: GameData, text: string) {
-		const r = decodeBuilds(text, d, $state.snapshot(query));
+	function showLinkedBuilds(r: SolveResult | null) {
 		if (!r) return;
 		solvedQuery = $state.snapshot(query);
 		searchedKey = settingsKey();
@@ -448,7 +452,7 @@
 	function pickLang(l: Lang) {
 		setLang(l);
 		// Go to the language's page (/en…), and keep an existing link in step with the language shown.
-		const hash = /[#&]q=/.test(location.hash)
+		const hash = /[#&][qs]=/.test(location.hash)
 			? location.hash.replace(/([#&])l=[a-z]{2}/, `$1l=${l}`).replace(/^(?!.*[#&]l=)(.*)$/, `$1&l=${l}`)
 			: location.hash;
 		history.replaceState(null, '', langPath(l) + hash);

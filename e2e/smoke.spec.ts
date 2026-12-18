@@ -10,7 +10,7 @@ const data = JSON.parse(readFileSync(new URL('../static/data/game.json', import.
 };
 const spell = data.spells.find((s) => s.breedId === 17)!; // a Huppermage spell
 
-/** A share link with a short search (same format as src/lib/share.ts). */
+/** An old-format share link (#q=, src/lib/share.ts) with a short search: old links must keep opening. */
 const link = (q: object) => '/#q=' + Buffer.from(JSON.stringify({ ...q, v: 2 })).toString('base64url');
 
 test('a short search shows a build, which the link then carries, with no console error', async ({ page, isMobile }) => {
@@ -27,7 +27,7 @@ test('a short search shows a build, which the link then carries, with no console
 	// the results (and their "more time" button) fit the screen
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(page.viewportSize()!.width);
 	// the address now carries the build: opening it shows the build without a search
-	expect(page.url()).toContain('&b=');
+	expect(page.url()).toContain('#s=');
 	await page.reload();
 	await expect(page.getByText('Ouvert depuis un lien')).toBeVisible({ timeout: 15_000 });
 	await expect(page.getByRole('link', { name: /Ouvrir dans DofusBook/ })).toBeVisible();

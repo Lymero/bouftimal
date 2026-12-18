@@ -131,8 +131,9 @@ and [search.md](search.md) (how the search spends its time).
 | `targetRes.ts` | Target resistance presets |
 | `dofusbook.ts` | "Ouvrir dans DofusBook" import link |
 | `exportText.ts` | Text export (full detail) |
-| `share.ts` | Share links (query in the URL hash, sanitized on load) |
-| `buildLink.ts` | Builds in the share link, evaluated again on load |
+| `linkCodec.ts` | Share links (`#s=`): the query and the builds found, packed as bytes (list positions instead of names, alternatives as changes from the first build), then base64url; about 225 characters for an Eniripsa search with 3 builds |
+| `share.ts` | Old share links (`#q=`, query as base64 JSON), still read |
+| `buildLink.ts` | Builds in the share link, evaluated again on load (and the old `&b=` format, still read) |
 | `data.ts` | Loads game.json; search text normalization |
 | `icons.ts`, `statStyle.ts` | Item / spell / class pictures (`static/icons/`), bold key stats |
 | `i18n/` | fr (reference, defines the keys), en, es, pt |

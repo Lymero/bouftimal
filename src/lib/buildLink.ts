@@ -15,8 +15,8 @@ import type { GameData, ItemSet, ItemVariant } from './core/types';
 import { fromBase64Url, toBase64Url } from './share';
 
 /** One item: its variant key ("id" or "id:rune:from:to", then "+trans:stat:rank"), then its exo if any. */
-type LinkedItem = [string] | [string, StatKey, number];
-interface LinkedBuild {
+export type LinkedItem = [string] | [string, StatKey, number];
+export interface LinkedBuild {
 	i: LinkedItem[];
 	a: Partial<Record<Characteristic, number>>;
 }
@@ -24,15 +24,20 @@ interface LinkedBuild {
 /** At most this many builds go in a link (the search shows up to 3, plus room). */
 const MAX_BUILDS = 5;
 
-export function encodeBuilds(builds: SolvedBuild[]): string {
-	const out: LinkedBuild[] = builds.slice(0, MAX_BUILDS).map((b) => ({
+/** The builds as the link names them (see linkCodec.ts for how they are written). */
+export function linkedBuilds(builds: SolvedBuild[]): LinkedBuild[] {
+	return builds.slice(0, MAX_BUILDS).map((b) => ({
 		i: b.variants.map((v) => {
 			const key = v.key.split('+exo:')[0];
 			return v.exo ? [key, v.exo.stat, v.exo.value] : [key];
 		}),
 		a: Object.fromEntries(Object.entries(b.allocation).filter(([, n]) => n))
 	}));
-	return toBase64Url(JSON.stringify(out));
+}
+
+/** The old link format (`&b=`, base64 JSON): only tests write it now, old links still carry it. */
+export function encodeBuilds(builds: SolvedBuild[]): string {
+	return toBase64Url(JSON.stringify(linkedBuilds(builds)));
 }
 
 /** The item variant a link names, rebuilt from the current data; undefined if it no longer exists. */
@@ -60,8 +65,8 @@ function variantOf(data: GameData, query: SolveQuery, [key, stat, value]: Linked
 }
 
 /**
- * The builds of a link, evaluated exactly against `query`, as a search result. Null when the
- * text can't be read or no build in it matches the current data.
+ * The builds of an old link (`&b=`), evaluated exactly against `query`, as a search result. Null
+ * when the text can't be read or no build in it matches the current data.
  */
 export function decodeBuilds(text: string, data: GameData, query: SolveQuery): SolveResult | null {
 	let raw: unknown;
@@ -70,7 +75,14 @@ export function decodeBuilds(text: string, data: GameData, query: SolveQuery): S
 	} catch {
 		return null;
 	}
-	if (!Array.isArray(raw)) return null;
+	return Array.isArray(raw) ? buildsFromLink(raw, data, query) : null;
+}
+
+/**
+ * Linked builds, rebuilt from the current data and evaluated exactly against `query`, as a
+ * search result. Null when no build matches the current data.
+ */
+export function buildsFromLink(raw: unknown[], data: GameData, query: SolveQuery): SolveResult | null {
 	const ctx: SwapContext = {
 		data,
 		query,

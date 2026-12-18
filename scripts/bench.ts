@@ -2,7 +2,7 @@
  * Solver benchmark: runs one realistic query in-process and prints when the best build improved.
  * Usage: npx tsx scripts/bench.ts [seconds] [label]
  *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts), or LINK=<share link
- *   or its #q= part> runs a query from the site (its time limit is replaced by [seconds]); RUNES=0 disables
+ *   or its #s= part> runs a query from the site (its time limit is replaced by [seconds]); RUNES=0 disables
  *   Dracorunes; TRANS=1 allows trans runes; ALT=n sets alternatives; *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
  *   in-process (overrunning solves are not stopped, unlike in the browser).
  */
@@ -12,13 +12,18 @@ import { solveQuery } from '#lib/core/solve.ts';
 import { threadRunner } from './threadRunner.ts';
 import { localRunner, type HighsInstance } from '#lib/core/highsRunner.ts';
 import { decodeQuery } from '#lib/share.ts';
+import { decodeLink } from '#lib/linkCodec.ts';
 
 const data = gameData();
 const time = Number(process.argv[2] ?? 60);
 const name = (process.env.QUERY ?? 'hupper') as BenchmarkName;
 if (!(name in BENCHMARKS)) throw new Error(`QUERY must be one of ${Object.keys(BENCHMARKS).join(', ')}`);
-const shared = process.env.LINK ? decodeQuery(process.env.LINK.replace(/^.*#q=/, '').replace(/&.*$/, '')) : null;
-if (process.env.LINK && !shared) throw new Error('LINK is not a share link or its #q= part');
+const linkPart = (k: string) => new RegExp(`(?:^|[#&])${k}=([^&]+)`).exec(process.env.LINK ?? '')?.[1];
+const link = process.env.LINK;
+const s = linkPart('s'),
+	oldQ = linkPart('q');
+const shared = !link ? null : s ? decodeLink(s)?.query : oldQ ? decodeQuery(oldQ) : (decodeLink(link)?.query ?? decodeQuery(link));
+if (process.env.LINK && !shared) throw new Error('LINK is not a share link or its #s= (or old #q=) part');
 const q = shared
 	? { ...shared, alternatives: Number(process.env.ALT ?? shared.alternatives), timeLimit: time }
 	: benchmarkQuery(name, {
