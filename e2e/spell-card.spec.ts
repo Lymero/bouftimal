@@ -23,14 +23,15 @@ test("an imposed weapon's hit has one row above the spells, with its settings", 
 	await expect(row).toContainText('Masse de Glourdorak');
 	await expect(row).toContainText('Neutre (vol) ×3');
 	await expect(row.getByRole('button', { name: 'Moins' })).toBeDisabled();
-	// choosing a forgemagie element picks the hit
+	// choosing a forgemagie element picks the hit (the menu lists the elements alone: "Feu")
 	await row.locator('.select .trigger').click();
-	await row.getByRole('option', { name: 'FM Feu' }).click();
+	await row.getByRole('listbox').getByRole('button', { name: 'Feu', exact: true }).click();
 	await expect(row).toContainText('Feu (vol) ×3');
 	await expect(row.locator('.stepper span')).toHaveText('1');
 	await row.getByRole('button', { name: 'Plus' }).click();
 	await expect(row.locator('.stepper span')).toHaveText('2');
 	await row.locator('.range-chip').click();
-	await expect(row.locator('.range-chip')).toHaveText('Mêlée');
+	// the chip holds both words (so its width never changes): its name says which one is on
+	await expect(row.locator('.range-chip')).toHaveAccessibleName(/Mêlée$/);
 	await expect(page.locator('.spell-grid')).not.toContainText('Masse');
 });

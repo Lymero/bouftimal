@@ -345,9 +345,9 @@
 												size={20}
 											/>{/if}<span class="sn" title={spellTitle(d.spell)}>{tr(d.spell.name)}</span>{#if d.casts > 1}<em>
 												× {d.casts}
-											</em>{/if}{#if d.spell.fm}<small class="stag">{elementLabels[d.spell.fm]}</small>{/if}{#if mixed}<small
-												class="stag">{d.range === 'melee' ? t.meleeShort : t.rangedShort}</small
-											>{/if}
+											</em>{/if}{#if d.spell.fm}<small class="stag">{elementLabels[d.spell.fm]}</small>{/if}{#if mixed}<small class="stag">
+												{d.range === 'melee' ? t.meleeShort : t.rangedShort}
+											</small>{/if}
 									</span>
 									<span class="savg">{fmt(d.result.expected * d.casts)}</span>
 									{#if !many && (!repeat || fixedCrit === undefined)}
@@ -423,7 +423,12 @@
 							data-impact={impactText(k)}
 						>
 							<span>{statLabels[k]}</span><strong title={goal ? `${statLabels[k]} ${goal.text}` : undefined}>
-								{#if goal}{@render check(goal.met)}{/if}{fmt(val)}{#if goal}<small class="row-goal">{goal.text}</small>{/if}{#if STAT_CAP[k] !== undefined && val > STAT_CAP[k]!}<small class="over-cap" title={t.overCapHelp(STAT_CAP[k]!)}>
+								{#if goal}{@render check(goal.met)}{/if}{fmt(val)}{#if goal}<small class="row-goal">
+										{goal.text}
+									</small>{/if}{#if STAT_CAP[k] !== undefined && val > STAT_CAP[k]!}<small
+										class="over-cap"
+										title={t.overCapHelp(STAT_CAP[k]!)}
+									>
 										{t.overCap(STAT_CAP[k]!)}
 									</small>{/if}
 							</strong>
