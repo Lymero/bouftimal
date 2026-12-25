@@ -27,15 +27,18 @@ import { SLOT_CAPACITY, type SlotKind } from './types';
 export interface TaylorPoint {
 	/** % Dommages sorts at the point. */
 	m1: number;
+	/** % Dommages d'armes at the point. */
+	mw: number;
 	/**
-	 * Per range (the spells cast at range, those cast in melee): their expected damage before
-	 * multipliers, and % Dommages distance or mêlée, at the point.
+	 * Per range (the spells cast at range, those cast in melee), at the point: their expected
+	 * damage before multipliers (E0: spells, W0: weapon hits; poisons and life-based lines have no
+	 * multiplier and are in neither), and % Dommages distance or mêlée.
 	 */
-	ranged: { E0: number; m: number };
-	melee: { E0: number; m: number };
+	ranged: { E0: number; W0: number; m: number };
+	melee: { E0: number; W0: number; m: number };
 }
 
-export const ZERO_TAYLOR: TaylorPoint = { m1: 0, ranged: { E0: 0, m: 0 }, melee: { E0: 0, m: 0 } };
+export const ZERO_TAYLOR: TaylorPoint = { m1: 0, mw: 0, ranged: { E0: 0, W0: 0, m: 0 }, melee: { E0: 0, W0: 0, m: 0 } };
 
 export interface ModelOptions {
 	/**
@@ -590,8 +593,9 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const dw = query.damageWeight ?? 1;
 		if (prep.combo && dw) {
 			const combo = prep.combo;
-			const { m1 } = opts.taylor;
+			const { m1, mw } = opts.taylor;
 			const A0 = 1 + m1 / 100;
+			const Aw = 1 + mw / 100;
 			// Per range g (spells cast at range, spells cast in melee), with B = 1 + % Dommages g:
 			// f_g(level) = dw * [A0 B0 E_g(x) + E0 B0 (m1 - m1_0)/100 + E0 A0 (m_g - m_g0)/100]
 			// The target's fixed resistances (post) come off after the multipliers: a constant at
@@ -600,11 +604,22 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			const objectiveFor = (level: CritLevel): LinearExpr => {
 				const out: LinearExpr = { constant: 0, coef: {} };
 				const add = (k: StatKey, v: number) => (out.coef[k] = (out.coef[k] ?? 0) + v);
-				for (const { g, sub, E0, m } of groups) {
+				for (const { g, sub, E0, W0, m } of groups) {
 					const B0 = 1 + m / 100;
-					const e = comboLinear(sub, level, query.targetRes, g);
-					out.constant += dw * (A0 * B0 * e.constant + (e.post ?? 0));
-					for (const [st, v] of Object.entries(e.coef)) add(st as StatKey, dw * A0 * B0 * (v ?? 0));
+					for (const [cls, mult] of [
+						['spell', A0 * B0],
+						['weapon', Aw * B0],
+						['flat', 1]
+					] as const) {
+						const e = comboLinear(sub, level, query.targetRes, g, cls);
+						out.constant += dw * (mult * e.constant + (e.post ?? 0));
+						for (const [st, v] of Object.entries(e.coef)) add(st as StatKey, dw * mult * (v ?? 0));
+					}
+					if (W0 > 0) {
+						add('weaponDmgPct', (dw * W0 * B0) / 100);
+						add(rangeStat(g), (dw * W0 * Aw) / 100);
+						out.constant -= (dw * W0 * B0 * mw) / 100 + (dw * W0 * Aw * m) / 100;
+					}
 					if (E0 > 0) {
 						add('spellDmgPct', (dw * E0 * B0) / 100);
 						add(rangeStat(g), (dw * E0 * A0) / 100);

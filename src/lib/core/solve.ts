@@ -35,7 +35,7 @@ import { assignExos } from './exo';
 import { bestTransRunes, placeFinalities, withTrans, withoutTrans } from './trans';
 import { ZERO_TAYLOR, buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
 import { prepare, wantsDamage, type CritLevel, type Prepared } from './prepare';
-import { DEFAULT_TIME_LIMIT, type SolveQuery } from './query';
+import { DEFAULT_TIME_LIMIT, fixedCritOf, type SolveQuery } from './query';
 import { SLOT_KINDS, type GameData, type ItemVariant, type SlotKind } from './types';
 
 export interface SolvedBuild {
@@ -498,10 +498,11 @@ export async function solveQuery(
 		if (!combo || !hasMultipliers) return zeroTaylor;
 		const tot = b.evaluation.total;
 		const at = (g: RangeKind) => ({
-			E0: comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g),
+			E0: comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g, 'spell', fixedCritOf(query.critMode)),
+			W0: comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g, 'weapon', fixedCritOf(query.critMode)),
 			m: tot[rangeStat(g)] ?? 0
 		});
-		return { m1: tot.spellDmgPct ?? 0, ranged: at('ranged'), melee: at('melee') };
+		return { m1: tot.spellDmgPct ?? 0, mw: tot.weaponDmgPct ?? 0, ranged: at('ranged'), melee: at('melee') };
 	};
 	/**
 	 * Critique valued around a build (local search, "expected" crit mode): each critting spell's
@@ -515,13 +516,16 @@ export async function solveQuery(
 		// the target's fixed resistances (post) come off after them, so they are divided back here.
 		const tay = taylorOf(b);
 		const A = 1 + tay.m1 / 100;
+		const Aw = 1 + tay.mw / 100;
 		const spells = combo
 			.filter(({ spell }) => canCrit(spell))
 			.map(({ spell, casts, range = query.range }) => {
 				const B = 1 + tay[range].m / 100;
 				const at = (c: number) => {
-					const e = expectedDamageLinear(spell, c, resFactors(query.targetRes, range));
-					return evalLinear(e, tot) + (e.post ?? 0) / (A * B || 1);
+					const f = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), 'flat');
+					const w = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), spell.weapon ? 'weapon' : 'spell');
+					const mul = spell.weapon ? Aw : A;
+					return (evalLinear(f, tot) + (f.post ?? 0) + (evalLinear(w, tot) * mul * B + (w.post ?? 0))) / (A * B || 1);
 				};
 				return { cap: 100 - spell.critChance, gain: (casts * (at(1) - at(0))) / 100, mult: B };
 			});
@@ -862,6 +866,14 @@ export async function solveQuery(
 	};
 
 	if (seed) take(seed, fullOpts(seed));
+	if (!best && seed) {
+		// The first model leaves set bonuses out: once they are counted, its build can break an item
+		// condition (a third set item gives the 12th PA of a "PA < 12"). Search from it all the same,
+		// or from the best valid build met, else the search would end here.
+		best = { build: seed, opts: fullOpts(seed) };
+		polish();
+		if (bestSoFar && better(bestSoFar, best.build)) best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
+	}
 	// The first build has no trans (the fast model leaves them out): the best ones at once.
 	if (query.allowTrans) polish();
 	await settle([2]);
@@ -878,7 +890,7 @@ export async function solveQuery(
 	}
 	// out of time also when restarts were left untried: more time could still find better
 	outOfTime = remaining() <= 1.5 || restartsCut;
-	if (seed && (!best || seed.score > best.build.score + 1e-9)) {
+	if (seed && (!best || better(seed, best.build))) {
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
 		best = { build: seed, opts: fullOpts(seed) };
 		polish();

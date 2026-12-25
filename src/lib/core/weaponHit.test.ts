@@ -3,6 +3,7 @@ import { spellDamage } from './damage';
 import { resolveCombo } from './prepare';
 import { defaultQuery, sanitizeQuery } from './query';
 import { spellAtLevel, weaponHitId, weaponHitSpell } from './spells';
+import { benchmarkQuery, gameData } from './test-realdata';
 import type { GameData, Item } from './types';
 
 const bow: Item = {
@@ -81,5 +82,18 @@ describe('weapon hits', () => {
 		expect(q.combo!.map((e) => e.fm)).toEqual(['water', undefined, undefined]);
 		const combo = resolveCombo({ ...data, items: [bow, sword] } as GameData, q)!;
 		expect(combo[0].spell.normal[0].element).toBe('water');
+	});
+});
+
+describe('a range per spell', () => {
+	it('is kept when another spell takes the best element', () => {
+		const q = benchmarkQuery('hupper', {
+			range: 'ranged',
+			combo: [
+				{ spellId: 13708, casts: 1, range: 'melee' }, // Onde Céleste
+				{ spellId: 13724, casts: 1 } // Surcharge Runique, best element
+			]
+		});
+		expect(resolveCombo(gameData(), q)!.map((e) => e.range)).toEqual(['melee', 'ranged']);
 	});
 });

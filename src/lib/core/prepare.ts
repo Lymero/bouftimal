@@ -355,10 +355,7 @@ function withElementGuesses(combo: Combo): Combo {
 		}
 		return { ...l, element: l.pick === 'best' ? best : worst };
 	};
-	return combo.map(({ spell, casts }) => ({
-		spell: { ...spell, normal: spell.normal.map(fix), critical: spell.critical.map(fix) },
-		casts
-	}));
+	return combo.map((e) => ({ ...e, spell: { ...e.spell, normal: e.spell.normal.map(fix), critical: e.spell.critical.map(fix) } }));
 }
 
 /** True when the query asks for spell damage. */

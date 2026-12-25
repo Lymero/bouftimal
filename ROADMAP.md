@@ -35,6 +35,16 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Restarts kept the imposed items of the slot kinds they shook out of the model, so with enough
   time a restart could return a build without them (e.g. without the imposed Dofus). Fixed, with a
   test.
+- The search no longer stops after the first build when set bonuses break one of its item
+  conditions (the first model has no set bonuses: a third set item gives the 12th PA of a "PA < 12
+  or PM < 6"), and that build no longer replaces a valid one at the end. With 2 or 3 set items and
+  such an item imposed, 24 searches of 24 stopped after 1–3 s; they now gain 2 % on average, up to
+  8 %. This was also the 310 / 320 gap of the "trans and exo" fixture with a PA ≥ 11 target.
+- The model values % Dommages per kind of line, as the exact formula does: spell % on spells,
+  weapon % on weapon hits, none on poisons and life-based lines (0 to 3.4 % better on seven such
+  searches), and with the crit mode's own crit chance. Same scores on the four benchmarks.
+- A spell's or weapon's own range is kept when the combo has a "best element" spell (it fell back
+  to the general range).
 
 ### Features
 
@@ -94,10 +104,6 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   browsers check it again on every visit, so a data refresh is never served from an old cache.
 
 ## To do (known gaps)
-
-- Fixture test "never puts a trans and an exo on the same item" with a PA ≥ 11 target: the solver
-  ends at 310 where the brute force finds 320 (with or without presolve). Find which build it
-  misses (likely an exo, a trans and the CP<12 ring condition together).
 
 - Dependabot npm update (PR #6) fails `npm ci`: TypeScript 7.0.2 is outside `@sveltejs/kit`'s peer
   range (`^6.0.0 || ^7.1.0`). Wait for TypeScript 7.1, or pin TypeScript to 6 in the group.

@@ -27,6 +27,8 @@ flowchart TD
 
 - A quick model **without set bonuses and without Dracorunes**, for a first valid build (or the
   closest one when the targets can't all be met).
+- Its set bonuses are counted afterwards. If they break an item condition (PA < 12), the search
+  starts from that build all the same, or from the best valid one met.
 - A "smallest shortfall" model runs first and gives the hard model its start. With targets like
   "30 % résistances partout" it finds a valid build in a second, where the hard model alone
   searched for minutes.

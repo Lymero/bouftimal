@@ -214,10 +214,25 @@ function addCoef(e: LinearExpr, k: StatKey, v: number) {
 	e.coef[k] = (e.coef[k] ?? 0) + v;
 }
 
-function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e: LinearExpr, weapon = false, res: ResFactors = NO_RES) {
+/**
+ * Which % multiplier a line gets: spell %, weapon %, or none ('flat': poisons and life-based
+ * lines, which the range's % does not touch either).
+ */
+export type LineClass = 'spell' | 'weapon' | 'flat';
+
+function linesLinear(
+	lines: SpellDamageLine[],
+	crit: boolean,
+	weight: number,
+	e: LinearExpr,
+	weapon = false,
+	res: ResFactors = NO_RES,
+	only?: LineClass
+) {
 	for (const l of lines) {
+		if (only && only !== (l.kind === 'hp' || l.kind === 'poison' ? 'flat' : weapon ? 'weapon' : 'spell')) continue;
 		if (l.share !== undefined && l.share !== 1) {
-			linesLinear([{ ...l, share: undefined }], crit, weight * l.share, e, weapon, res);
+			linesLinear([{ ...l, share: undefined }], crit, weight * l.share, e, weapon, res, only);
 			continue;
 		}
 		if (l.pick === 'random' && l.alts?.length) {
@@ -228,7 +243,8 @@ function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e:
 				share,
 				e,
 				weapon,
-				res
+				res,
+				only
 			);
 			continue;
 		}
@@ -269,11 +285,11 @@ function linesLinear(lines: SpellDamageLine[], crit: boolean, weight: number, e:
  *   (1 - c) * normal + c * critical
  * This is linear in the stats.
  */
-export function expectedDamageLinear(spell: Spell, c: number, res?: ResFactors): LinearExpr {
+export function expectedDamageLinear(spell: Spell, c: number, res?: ResFactors, only?: LineClass): LinearExpr {
 	const e: LinearExpr = { constant: 0, coef: {} };
 	const crit = spell.critical.length ? c : 0;
-	linesLinear(spell.normal, false, 1 - crit, e, spell.weapon, res);
-	if (crit > 0) linesLinear(spell.critical, true, crit, e, spell.weapon, res);
+	linesLinear(spell.normal, false, 1 - crit, e, spell.weapon, res, only);
+	if (crit > 0) linesLinear(spell.critical, true, crit, e, spell.weapon, res, only);
 	return e;
 }
 
@@ -378,10 +394,16 @@ export function comboDamage(combo: Combo, stats: StatVec, opts: DamageOptions): 
  * Linear expected combo damage (before % multipliers) at a crit level, against a target (each
  * spell with the target's resistance for its range; `range` for spells without one).
  */
-export function comboLinear(combo: Combo, level: CritLevel, targetRes: TargetRes | undefined, range: RangeKind): LinearExpr {
+export function comboLinear(
+	combo: Combo,
+	level: CritLevel,
+	targetRes: TargetRes | undefined,
+	range: RangeKind,
+	only?: LineClass
+): LinearExpr {
 	const out: LinearExpr = { constant: 0, coef: {} };
 	for (const { spell, casts, range: r = range } of combo) {
-		const e = expectedDamageLinear(spell, critAt(spell, level), resFactors(targetRes, r));
+		const e = expectedDamageLinear(spell, critAt(spell, level), resFactors(targetRes, r), only);
 		out.constant += casts * e.constant;
 		if (e.post) out.post = (out.post ?? 0) + casts * e.post;
 		for (const [k, v] of Object.entries(e.coef)) addCoef(out, k as StatKey, casts * (v ?? 0));
@@ -393,10 +415,27 @@ export function comboLinear(combo: Combo, level: CritLevel, targetRes: TargetRes
  * Expected combo damage before % multipliers, with the build's actual crit chances (what the
  * target's % resistances leave of it; its fixed resistances are not in it).
  */
-export function comboPreMultiplier(combo: Combo, stats: StatVec, targetRes: TargetRes | undefined, range: RangeKind): number {
+export function comboPreMultiplier(
+	combo: Combo,
+	stats: StatVec,
+	targetRes: TargetRes | undefined,
+	range: RangeKind,
+	only?: LineClass,
+	fixedCrit?: number
+): number {
 	let v = 0;
 	for (const { spell, casts, range: r = range } of combo)
-		v += casts * evalLinear(expectedDamageLinear(spell, critChance(spell, stats), resFactors(targetRes, r)), stats);
+		v +=
+			casts *
+			evalLinear(
+				expectedDamageLinear(
+					spell,
+					fixedCrit !== undefined && canCrit(spell) ? fixedCrit : critChance(spell, stats),
+					resFactors(targetRes, r),
+					only
+				),
+				stats
+			);
 	return v;
 }
 

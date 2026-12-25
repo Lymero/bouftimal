@@ -469,6 +469,22 @@ describe('runes de transcendance', () => {
 		for (const v of vs) expect(!!v.exo && !!v.trans).toBe(false);
 	});
 
+	it('keeps searching when set bonuses break a condition of the first build (vs brute force)', async () => {
+		// PA 11 with a "PA < 12" ring: the first model has no set bonuses, so its build can go over
+		const query = q({
+			targets: [
+				{ stat: 'ap', op: '>=', value: 11 },
+				{ stat: 'mp', op: '>=', value: 6 }
+			],
+			exos: [
+				{ stat: 'ap', value: 1, count: 1 },
+				{ stat: 'agility', value: 40, count: 2 }
+			]
+		});
+		const res = await solveQuery(fixtureData, query, getHighs);
+		expect(res.builds[0].score).toBeCloseTo(bruteForce(query).best, 6);
+	});
+
 	it('is off unless asked', async () => {
 		const res = await solveQuery(fixtureData, q({ allowTrans: false }), getHighs);
 		expect(res.builds[0].variants.some((v) => v.trans)).toBe(false);
