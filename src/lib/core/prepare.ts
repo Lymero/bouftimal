@@ -312,7 +312,7 @@ export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: 
 }
 
 /** The spells to maximize: query.combo, or query.spellId cast once. Unknown spells are skipped. */
-export function resolveCombo(data: GameData, query: SolveQuery): Combo | undefined {
+export function resolveCombo(data: GameData, query: SolveQuery, bestElement?: MainElement): Combo | undefined {
 	const wanted = query.combo?.length
 		? query.combo.filter((e) => e.casts > 0)
 		: query.spellId !== undefined
@@ -330,27 +330,29 @@ export function resolveCombo(data: GameData, query: SolveQuery): Combo | undefin
 		if (same) same.casts += casts;
 		else combo.push({ spell, casts, range });
 	}
-	return combo.length ? withElementGuesses(combo) : undefined;
+	return combo.length ? withElementGuesses(combo, bestElement) : undefined;
 }
 
 /**
  * "Best/worst element" lines need an element for the solver's linear model: best = the element
- * the other spells of the combo use most (Terre if none), worst = a main element they don't use.
+ * the other spells of the combo use most (Terre if none) unless the search imposes one (it tries
+ * them all, see solveQuery), worst = another main element they don't use.
  * The exact evaluation still picks the element from the build's stats.
  */
-function withElementGuesses(combo: Combo): Combo {
+function withElementGuesses(combo: Combo, bestElement?: MainElement): Combo {
 	const lines = (s: Spell) => [...s.normal, ...s.critical];
 	if (!combo.some(({ spell }) => lines(spell).some((l) => l.pick && l.pick !== 'random'))) return combo;
 	const use = new Map<Element, number>();
 	for (const { spell, casts } of combo)
 		for (const l of spell.normal) if (!l.pick && l.element !== 'neutral') use.set(l.element, (use.get(l.element) ?? 0) + casts);
-	const best = [...use].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'earth';
-	const worst = MAIN_ELEMENTS.find((e) => !use.has(e)) ?? 'water';
+	const best = bestElement ?? [...use].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'earth';
+	const worst = MAIN_ELEMENTS.find((e) => !use.has(e) && e !== best) ?? 'water';
 	const fix = (l: SpellDamageLine): SpellDamageLine => {
 		if (!l.pick || l.pick === 'random') return l;
 		if (l.alts) {
 			// the alternative the rest of the combo uses most, else the first one
-			const el = [...l.alts].sort((a, b) => (use.get(b) ?? 0) - (use.get(a) ?? 0))[0];
+			const used = [...l.alts].sort((a, b) => (use.get(b) ?? 0) - (use.get(a) ?? 0))[0];
+			const el = bestElement && l.alts.includes(bestElement) ? bestElement : used;
 			return { ...l, element: l.pick === 'best' ? el : (l.alts.find((a) => !use.has(a)) ?? l.alts[0]) };
 		}
 		return { ...l, element: l.pick === 'best' ? best : worst };
@@ -358,15 +360,31 @@ function withElementGuesses(combo: Combo): Combo {
 	return combo.map((e) => ({ ...e, spell: { ...e.spell, normal: e.spell.normal.map(fix), critical: e.spell.critical.map(fix) } }));
 }
 
+/**
+ * The elements worth trying for the "best element" lines of a combo, the default guess first.
+ * Empty when the combo has no such line, or when a line of a set element already favours one (the
+ * default guess: trying the others then only took time, and could settle on a worse build).
+ */
+export function bestElements(combo: Combo | undefined): MainElement[] {
+	const out = new Set<MainElement>();
+	const all = (combo ?? []).flatMap(({ spell }) => [...spell.normal, ...spell.critical]);
+	if (all.some((l) => !l.pick && l.element !== 'neutral')) return [];
+	const lines = all.filter((l) => l.pick === 'best');
+	const main = (els: readonly Element[]) => els.filter((e): e is MainElement => e !== 'neutral');
+	for (const l of lines) for (const e of main([l.element])) out.add(e);
+	for (const l of lines) for (const e of main(l.alts ?? MAIN_ELEMENTS)) out.add(e);
+	return [...out];
+}
+
 /** True when the query asks for spell damage. */
 export const wantsDamage = (query: SolveQuery) => !!(query.combo?.some((e) => e.casts > 0) || query.spellId !== undefined);
 
-export function prepare(data: GameData, query: SolveQuery): Prepared {
+export function prepare(data: GameData, query: SolveQuery, bestElement?: MainElement): Prepared {
 	const ch = query.character;
 	const ctx = { level: ch.level, breedId: ch.breedId };
 	const excluded = new Set(query.excludedItems);
 	const locked = new Set(query.lockedItems);
-	const combo = resolveCombo(data, query);
+	const combo = resolveCombo(data, query, bestElement);
 	// Vitalité targets are on the life shown (with the character's own): the model has the characteristic.
 	const targets = expandTargets(query.targets).map((t) => (t.stat === 'vitality' ? { ...t, value: t.value - baseLife(ch.level) } : t));
 	const minSet = minSetLevel(query);

@@ -23,6 +23,16 @@ flowchart TD
     G --> H["7. Alternatives<br/>other good builds met on the way"]
 ```
 
+### 0. "Best element" spells: which element?
+
+- Spells such as Tribut or Fouet hit in the character's highest characteristic, but the model is
+  linear: it needs their element upfront.
+- When the combo has one and no other spell sets the element, each element gets a first build.
+  Those within 10 % of the best get a short local search (pairs only, at most a tenth of the time
+  each), and the best element gets the full search with the time left.
+- When other spells set the element, only the one they use most is searched. When the first build
+  misses a target, only Terre is.
+
 ### 1. First build
 
 - A quick model **without set bonuses and without Dracorunes**, for a first valid build (or the

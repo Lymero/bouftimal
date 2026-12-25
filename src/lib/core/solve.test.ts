@@ -11,7 +11,7 @@ import { maxCopies, resolveItemStats } from './items';
 import { defaultQuery, type SolveQuery } from './query';
 import { solveQuery } from './solve';
 import { localRunner, type HighsInstance } from './highsRunner';
-import { fixtureData } from './test-fixtures';
+import { fixtureData, item } from './test-fixtures';
 import { slotSwaps } from './swaps';
 import { TRANS_RUNES, bestTransRunes, transFits, withTrans } from './trans';
 import { resolveCombo } from './prepare';
@@ -331,6 +331,30 @@ describe('solver vs brute force', () => {
 		const q = baseQuery({ weights: { agility: 1 }, lockedItems: [11] });
 		const res = await solveQuery(fixtureData, q, getHighs, undefined, undefined, { restarts: 6 });
 		expect(res.builds[0].variants.map((v) => v.item.id)).toContain(11);
+	});
+});
+
+describe('"best element" spells', () => {
+	it('are searched in every element, not only the default one', async () => {
+		// One Agilité item is worse than one Force item with the points in Force, so no single swap
+		// leads from the Terre build (the default guess) to the better Air one.
+		const line = { element: 'earth' as const, min: 50, max: 50, kind: 'damage' as const, pick: 'best' as const };
+		const items = (['amulet', 'belt'] as const).flatMap((slot, i) => [
+			item(700 + i, slot, [{ stat: 'strength', min: 100, max: 100 }]),
+			item(710 + i, slot, [{ stat: 'agility', min: 120, max: 120 }])
+		]);
+		const spell = {
+			id: 910,
+			name: { fr: 'Meilleur élément test' },
+			breedId: 17,
+			grades: [{ level: 1, apCost: 3, critChance: 0, normal: [line], critical: [] }]
+		};
+		const data = { ...fixtureData, items, sets: [], spells: [spell] };
+		const character = { level: 200, breedId: 17, scrolls: true, allocation: {}, autoAllocate: true };
+		const res = await solveQuery(data, baseQuery({ spellId: 910, character, allowDracorunes: false }), getHighs);
+		expect(res.builds[0].variants.map((v) => v.item.id).sort()).toEqual([710, 711]);
+		// 100 scrolls + 398 points + 2 × 120
+		expect(res.builds[0].evaluation.total.agility).toBe(738);
 	});
 });
 

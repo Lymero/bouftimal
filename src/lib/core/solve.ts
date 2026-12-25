@@ -13,7 +13,7 @@
  *  3. Every build is scored with the exact formula; the best wins. Alternatives are the best
  *     other builds met on the way.
  */
-import { CHARACTERISTICS, type Characteristic, type StatKey } from './stats';
+import { CHARACTERISTICS, type Characteristic, type MainElement, type StatKey } from './stats';
 import { COST_TIERS } from './character';
 import { checkDnf } from './conditions';
 import {
@@ -34,7 +34,7 @@ import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
 import { bestTransRunes, placeFinalities, withTrans, withoutTrans } from './trans';
 import { ZERO_TAYLOR, buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
-import { prepare, wantsDamage, type CritLevel, type Prepared } from './prepare';
+import { bestElements, prepare, resolveCombo, wantsDamage, type CritLevel, type Prepared } from './prepare';
 import { DEFAULT_TIME_LIMIT, fixedCritOf, type SolveQuery } from './query';
 import { SLOT_KINDS, type GameData, type ItemVariant, type SlotKind } from './types';
 
@@ -245,6 +245,23 @@ function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltM
 	return start;
 }
 
+/** Fewest missed targets and conditions, then highest score. */
+const ahead = (a: SolvedBuild, b: SolvedBuild) => {
+	const miss = ({ evaluation: ev }: SolvedBuild) => ev.targets.filter((t) => !t.met).length + ev.unmetConditions.length;
+	return miss(a) !== miss(b) ? miss(a) < miss(b) : a.score > b.score + 1e-9;
+};
+
+/** First builds this close to the best one are worth a short local search (see solveQuery). */
+const ELEMENT_KEEP = 0.9;
+
+/**
+ * Searches the best builds of a query (see the top of this file).
+ *
+ * "Best element" spells hit in the caster's highest characteristic, but the model is linear and
+ * needs their element upfront. When no other spell of the combo sets one, each element gets a
+ * first build, the close ones a short local search, and the best of them the full search, with
+ * the time left.
+ */
 export async function solveQuery(
 	data: GameData,
 	query: SolveQuery,
@@ -253,6 +270,83 @@ export async function solveQuery(
 	onSnapshot: SnapshotFn = () => {},
 	opts: SolveOptions = {}
 ): Promise<SolveResult> {
+	const elements = bestElements(resolveCombo(data, query));
+	if (elements.length < 2) return search(data, query, runner, onProgress, onSnapshot, opts);
+
+	const t0 = Date.now();
+	const budget = query.timeLimit ?? DEFAULT_TIME_LIMIT;
+	const left = () => budget - (Date.now() - t0) / 1000;
+	let solves = 0;
+	let lastImprovementMs = 0;
+	let shown: SolvedBuild | undefined;
+	/** One step of the search in one element; its time and solves count in the whole. */
+	const step = async (element: MainElement, timeLimit: number, s: Omit<SearchStep, 'element'>) => {
+		const from = Date.now() - t0;
+		const r = await search(
+			data,
+			{ ...query, timeLimit },
+			runner,
+			(m) => {
+				if (m.key !== 'prep' || !from) onProgress(m);
+			},
+			(snap) => {
+				const b = snap.builds[0];
+				if (shown && !ahead(b, shown)) return;
+				// Small gains (< 0.5 %) don't count as "still improving".
+				if (!shown || b.score > shown.score * 1.005 || snap.status !== 'met') lastImprovementMs = Date.now() - t0;
+				shown = b;
+				onSnapshot({ ...snap, info: { ...snap.info, solves: solves + snap.info.solves, ms: Date.now() - t0, lastImprovementMs } });
+			},
+			opts,
+			{ ...s, element }
+		);
+		solves += r.info.solves;
+		return { element, r, build: r.builds[0] as SolvedBuild | undefined };
+	};
+	const total = (r: SolveResult): SolveResult => ({ ...r, info: { ...r.info, solves, ms: Date.now() - t0, lastImprovementMs } });
+
+	const guess = await step(elements[0], budget, { depth: 'first' });
+	if (!guess.build) return total(guess.r);
+	let tries = [guess as typeof guess & { build: SolvedBuild }];
+	// Targets already hard to meet: the element matters less than the time it would take.
+	if (guess.r.status === 'met') {
+		const others = await Promise.all(
+			elements.slice(1).map((e) => step(e, Math.max(3, budget / 15), { depth: 'first', initial: guess.build }))
+		);
+		for (const o of others) if (o.build) tries.push(o as (typeof tries)[number]);
+		const top = Math.max(...tries.map((x) => x.build.score));
+		tries = tries.filter((x) => x.r.status === 'met' && x.build.score >= (top > 0 ? top * ELEMENT_KEEP : top));
+		if (tries.length > 1) {
+			for (const [i, x] of tries.entries()) {
+				const s = await step(x.element, Math.max(3, Math.min(budget / 10, left() / 2)), { depth: 'pairs', initial: x.build });
+				if (s.build) tries[i] = s as (typeof tries)[number];
+			}
+		}
+		tries.sort((a, b) => (ahead(a.build, b.build) ? -1 : ahead(b.build, a.build) ? 1 : 0));
+	}
+	const best = tries[0] ?? guess;
+	return total((await step(best.element, Math.max(3, left()), { depth: 'full', initial: best.build })).r);
+}
+
+/** One step of a search that tries several elements (see solveQuery). Unset: the whole search. */
+interface SearchStep {
+	/** Element the "best element" lines are modelled in. */
+	element?: MainElement;
+	/** A build to start from, instead of looking for a first one. */
+	initial?: SolvedBuild;
+	/** first: a first build only; pairs: also the local search on pairs of slots; full: everything. */
+	depth?: 'first' | 'pairs' | 'full';
+}
+
+async function search(
+	data: GameData,
+	query: SolveQuery,
+	runner: LpRunner,
+	onProgress: ProgressFn,
+	onSnapshot: SnapshotFn,
+	opts: SolveOptions,
+	{ element, initial, depth = 'full' }: SearchStep = {}
+): Promise<SolveResult> {
 	const t0 = Date.now();
 	let solves = 0;
 	let timeLimited = false;
@@ -260,7 +354,7 @@ export async function solveQuery(
 	let outOfTime: boolean | undefined;
 	let lastImprovementMs = 0;
 	onProgress({ key: 'prep' });
-	const prep = prepare(data, query);
+	const prep = prepare(data, query, element);
 	const info = () => ({
 		candidates: prep.candidates.length,
 		variants: prep.totalVariants,
@@ -412,14 +506,23 @@ export async function solveQuery(
 	const first: CritLevel[] = [prep.levels[0]];
 	const fast = { noSets: true };
 	const prepFast =
-		query.allowDracorunes || query.allowTrans ? prepare(data, { ...query, allowDracorunes: false, allowTrans: false }) : prep;
+		query.allowDracorunes || query.allowTrans ? prepare(data, { ...query, allowDracorunes: false, allowTrans: false }, element) : prep;
 	/** The fast models leave trans runes out too (like exos, they make the first build slower). */
 	const queryFast: SolveQuery = { ...query, allowTrans: false };
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prepFast)));
 	onProgress({ key: 'first' });
 	let seed: Evaluated | undefined;
-	{
+	if (initial) {
+		seed = evaluate({ variants: initial.variants, allocation: initial.allocation, counts: new Map() });
+		offer(seed);
+		if (depth === 'first') {
+			// the same fast model in this element, from the build found in another one
+			const m = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
+			const r = await run(m, startFor(seed, m, prepFast), budget, listenFast(m));
+			if (ok(r)) offer((seed = evaluate(extract(r, m, prepFast))));
+		}
+	} else {
 		const m = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
 		let r: LpRun | undefined;
 		if (m.exoVars.length) {
@@ -876,6 +979,12 @@ export async function solveQuery(
 	}
 	// The first build has no trans (the fast model leaves them out): the best ones at once.
 	if (query.allowTrans) polish();
+	if (depth !== 'full') {
+		if (depth === 'pairs') await settle([2]);
+		else polish();
+		if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
+		return snapshotOf((best as Best).build);
+	}
 	await settle([2]);
 	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
 	await settle();

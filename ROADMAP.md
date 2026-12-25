@@ -43,6 +43,12 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - The model values % Dommages per kind of line, as the exact formula does: spell % on spells,
   weapon % on weapon hits, none on poisons and life-based lines (0 to 3.4 % better on seven such
   searches), and with the crit mode's own crit chance. Same scores on the four benchmarks.
+- "Best element" spells (Tribut, Fouet, Punition…) with no other spell to set the element are
+  searched in all four: a first build in each, a short local search for those within 10 % of the
+  best, then the full search in the best one. The model only knew Terre there. Without
+  Dracorunes at 25 s: Sonar 514 → 554, Fouet 587 → 633, three Osamodas spells 1 772 → 1 920, Main
+  de Pandawa 2 225 → 2 296. Trying every element when another spell sets one was dropped: no
+  gain on four such combos, and up to 2 % worse at 25 s.
 - A spell's or weapon's own range is kept when the combo has a "best element" spell (it fell back
   to the general range).
 
