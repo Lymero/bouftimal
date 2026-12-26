@@ -25,7 +25,7 @@
   and resistance runes take the other elements' values. The rune's own level is not checked
   against the item's.
 - **Item passives** (Dofus, legendary items) are shown in the tooltip but not counted, unless
-  "Passifs au maximum" is on (see [features.md](features.md#passives-at-their-maximum)). One
+  "Effets d’objets au max" is on (see [features.md](features.md#item-effects-at-their-maximum)). One
   exception, listed in `PASSIVE_STATS` (`scripts/normalize.ts`): the Dofus Tacheté counts as
   +20 Dommages, although in game the bonus only starts once the bearer has dealt damage that turn.
 - **Passives at their maximum** are assumed active whatever the combo: Turquoise without a crit, or

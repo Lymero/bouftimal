@@ -48,9 +48,9 @@ flowchart LR
 - In the model, the % resistances scale each element's coefficients and the fixed ones are a
   constant after the multipliers, so the solver stays linear.
 
-## Passives at their maximum
+## Item effects at their maximum
 
-"Passifs au maximum" (spell options, off by default) counts the passives that raise the bearer's
+"Effets d’objets au max" (spell options, off by default) counts the passives that raise the bearer's
 damage as if they were active, at their last stack. The list is `MAX_PASSIVES` in
 `src/lib/core/passives.ts`:
 

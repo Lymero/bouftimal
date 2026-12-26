@@ -1042,7 +1042,7 @@
 								/>
 							</div>
 							<label class="opt" title={t.maxPassivesHelp}>
-								<span>{t.maxPassives}</span>
+								<span>{t.maxPassives}<small class="opt-sub">{t.maxPassivesItems}</small></span>
 								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
 							</label>
 							<!-- Resistances of the target the damage is counted against (none by default). -->
@@ -2327,6 +2327,12 @@
 		flex-direction: column;
 		gap: 6px;
 		padding: 4px 12px 12px;
+	}
+	/* A second line under an option's name (which items it is about). */
+	.opt-sub {
+		display: block;
+		font-size: 0.75rem;
+		color: var(--muted);
 	}
 	.trans-opts {
 		margin-top: 0.6rem;
