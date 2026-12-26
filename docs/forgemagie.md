@@ -14,7 +14,7 @@ The rules the solver follows for each kind of rune, and how each is put in the m
 | Volkorne, Boréale and Nocturlabe items | ✗ | ✓ | ✓ |
 
 - At most **one Dracorune** per item.
-- At most **one exo, over or trans** per item: an item gets one or the other. A % Dommages over (below) counts as one.
+- At most **one exo, over or trans** per item: an item gets one or the other. A % Dommages over (below) counts as one, and is the only over a shield can take.
 - A Dracorune and a trans can share an item, but not an elemental trans (see below).
 
 ## Dracorunes
@@ -59,7 +59,7 @@ the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sor
 
 **Rules** (`src/lib/core/pctOver.ts`)
 
-- It takes the place of the item's exo, over or trans, and goes on the items an exo can go on.
+- It takes the place of the item's exo, over or trans, and goes on the items an exo can go on, plus shields.
 - The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
   2 % already gets 1 %, one that has 4 % gets nothing.
 - The game's own limit on overs is not checked: the player picks what they can make.
@@ -75,8 +75,8 @@ the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sor
 - **First build**: found without overs, then every item that can take one gets it.
 - **Dominance pruning**: an item is not removed by one that has less room.
 
-At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 837, Eniripsa 3 341 →
-3 912.
+At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 →
+4 015.
 
 ## Runes de transcendance
 

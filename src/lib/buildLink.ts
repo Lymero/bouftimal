@@ -3,9 +3,8 @@
  * characteristic points. Opening the link evaluates them again with the current data, so the
  * results show at once, without a new search.
  */
-import { canExo } from './core/exo';
 import { plainVariant, runeVariants } from './core/passives';
-import { MAX_PCT_PER_ITEM, PCT_STATS, withPct } from './core/pctOver';
+import { MAX_PCT_PER_ITEM, PCT_STATS, canPctOver, withPct } from './core/pctOver';
 import { TRANS_RUNES, transEligible, withTrans } from './core/trans';
 import { resolveCombo } from './core/prepare';
 import type { SolveQuery } from './core/query';
@@ -68,7 +67,7 @@ function variantOf(data: GameData, query: SolveQuery, [key, stat, value]: Linked
 			if (!PCT_STATS.includes(parts[i] as StatKey) || !Number.isInteger(n) || n < 1 || n > MAX_PCT_PER_ITEM) return undefined;
 			over[parts[i] as StatKey] = n;
 		}
-		if (transPart !== undefined || stat !== undefined || !canExo(item)) return undefined;
+		if (transPart !== undefined || stat !== undefined || !canPctOver(item)) return undefined;
 		return withPct(plain, over);
 	}
 	if (stat === undefined) return v;

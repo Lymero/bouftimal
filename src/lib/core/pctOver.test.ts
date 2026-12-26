@@ -88,12 +88,13 @@ function bruteForce(q: SolveQuery): number {
 }
 
 describe('% Dommages overs', () => {
-	it('fit under the total per item, its own lines included, on items an exo can go on', () => {
+	it('fit under the total per item, its own lines included, on items an exo can go on and shields', () => {
 		expect(pctRoom(V(1, 'hat', []), 3)).toBe(3);
 		expect(pctRoom(V(1, 'hat', [L('spellDmgPct', 2)]), 3)).toBe(1);
 		expect(pctRoom(V(1, 'hat', [L('weaponDmgPct', 10)]), 3)).toBe(0);
 		expect(pctRoom(V(1, 'weapon', [L('rangedDmgPct', -10)]), 3)).toBe(3);
-		for (const slot of ['dofus', 'pet', 'shield'] as const) expect(pctRoom(V(1, slot, []), 3)).toBe(0);
+		expect(pctRoom(V(1, 'shield', []), 3)).toBe(3);
+		for (const slot of ['dofus', 'pet'] as const) expect(pctRoom(V(1, slot, []), 3)).toBe(0);
 		expect(pctRoom({ ...V(1, 'hat', []), exo: { stat: 'ap', value: 1 } }, 3)).toBe(0);
 		// Jhessica's passive (+4 % sorts) is not a line of the item
 		expect(pctRoom(V(20366, 'belt', []), 3)).toBe(3);
@@ -133,6 +134,7 @@ describe('% Dommages overs', () => {
 			expect(res.status).toBe('met');
 			expect(res.builds[0].score).toBeCloseTo(bruteForce(q), 6);
 			expect(vs.some((v) => v.pctOver)).toBe(true);
+			expect(vs.find((v) => v.item.slot === 'shield')!.pctOver).toBeDefined();
 			for (const v of vs) {
 				expect(!!v.pctOver && !!(v.exo || v.trans)).toBe(false);
 				const total = ['spellDmgPct', 'rangedDmgPct'].reduce((a, k) => a + (v.stats[k as 'spellDmgPct'] ?? 0), 0);

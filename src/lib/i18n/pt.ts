@@ -181,7 +181,7 @@ const t: Messages = {
 	transTag: 'Trans a fazer',
 	pctPerItem: '% Danos por item',
 	pctPerItemHelp:
-		'O solver pode adicionar um over de % Danos aos itens, dividido entre feitiços e distância, corpo a corpo ou armas. O total por item, incluindo a própria linha, não passa deste máximo. Ele ocupa o lugar do exo, over ou trans do item. Não em Dofus, troféus, mascotes, montarias e escudos.',
+		'O solver pode adicionar um over de % Danos aos itens, dividido entre feitiços e distância, corpo a corpo ou armas. O total por item, incluindo a própria linha, não passa deste máximo. Ele ocupa o lugar do exo, over ou trans do item. Não em Dofus, troféus, mascotes e montarias.',
 	pctNone: 'Nenhum',
 	pctUpTo: (n) => `até ${n}%`,
 	pctTag: 'Over a fazer',

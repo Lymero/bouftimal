@@ -270,7 +270,7 @@ export const fr = {
 	transTag: 'Trans à faire',
 	pctPerItem: '% Dommages par objet',
 	pctPerItemHelp:
-		'Le solveur peut ajouter un over de % Dommages aux objets, réparti entre sorts et distance, mêlée ou armes. Le total par objet, sa propre ligne comprise, ne dépasse pas ce maximum. Il prend la place de l’exo, de l’over ou de la trans de l’objet. Pas sur les Dofus, trophées, familiers, montures et boucliers.',
+		'Le solveur peut ajouter un over de % Dommages aux objets, réparti entre sorts et distance, mêlée ou armes. Le total par objet, sa propre ligne comprise, ne dépasse pas ce maximum. Il prend la place de l’exo, de l’over ou de la trans de l’objet. Pas sur les Dofus, trophées, familiers et montures.',
 	pctNone: 'Aucun',
 	pctUpTo: (n: number) => `jusqu’à ${n} %`,
 	pctTag: 'Over à faire',

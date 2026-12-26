@@ -180,7 +180,7 @@ const t: Messages = {
 	transTag: 'Trans to make',
 	pctPerItem: '% Damage per item',
 	pctPerItemHelp:
-		"The solver may add a % Damage over to items, split between spell and ranged, melee or weapon damage. The total per item, its own line included, never goes above this maximum. It takes the place of the item's exo, over or trans. Not on Dofus, trophies, pets, mounts and shields.",
+		"The solver may add a % Damage over to items, split between spell and ranged, melee or weapon damage. The total per item, its own line included, never goes above this maximum. It takes the place of the item's exo, over or trans. Not on Dofus, trophies, pets and mounts.",
 	pctNone: 'None',
 	pctUpTo: (n) => `up to ${n}%`,
 	pctTag: 'Over to make',

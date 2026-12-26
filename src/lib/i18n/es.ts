@@ -183,7 +183,7 @@ const t: Messages = {
 	transTag: 'Trans a hacer',
 	pctPerItem: '% Daños por objeto',
 	pctPerItemHelp:
-		'El solver puede añadir un over de % Daños a los objetos, repartido entre hechizos y distancia, cuerpo a cuerpo o armas. El total por objeto, incluida su propia línea, no supera este máximo. Ocupa el lugar del exo, over o trans del objeto. No en Dofus, trofeos, mascotas, monturas ni escudos.',
+		'El solver puede añadir un over de % Daños a los objetos, repartido entre hechizos y distancia, cuerpo a cuerpo o armas. El total por objeto, incluida su propia línea, no supera este máximo. Ocupa el lugar del exo, over o trans del objeto. No en Dofus, trofeos, mascotas ni monturas.',
 	pctNone: 'Ninguno',
 	pctUpTo: (n) => `hasta ${n} %`,
 	pctTag: 'Over a hacer',

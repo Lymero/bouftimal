@@ -5,13 +5,13 @@
  *
  * Rules:
  * - It is the item's one exo/over/trans: an item gets either this, an exo or a trans.
- * - On the items an exo can go on (see canExo).
+ * - On the items an exo can go on (see canExo), and on shields.
  * - The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
  *   4 % already gets nothing. Negative lines don't free any room, and passives are not lines.
  */
 import { canExo } from './exo';
 import type { StatKey, StatVec } from './stats';
-import type { ItemVariant } from './types';
+import type { Item, ItemVariant } from './types';
 
 export const PCT_STATS: readonly StatKey[] = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct'];
 
@@ -43,9 +43,12 @@ export function withPct(v: ItemVariant, over: StatVec): ItemVariant {
 	return { ...bare, key: `${bare.key}+pct:${lines.flat().join(':')}`, pctOver: Object.fromEntries(lines), stats };
 }
 
+/** Items a % Dommages over can go on: those an exo can, and shields. */
+export const canPctOver = (item: Item) => canExo(item) || item.slot === 'shield';
+
 /** % Dommages an over can still add to the item (0: none fits), whether it has one now or not. */
 export function pctRoom(v: ItemVariant, max: number): number {
-	if (!max || v.exo || v.trans || !canExo(v.item)) return 0;
+	if (!max || v.exo || v.trans || !canPctOver(v.item)) return 0;
 	let own = 0;
 	for (const k of PCT_STATS) own += Math.max(0, (v.stats[k] ?? 0) - (v.pctOver?.[k] ?? 0) - (v.passive?.[k] ?? 0));
 	return Math.max(0, max - own);
