@@ -161,9 +161,6 @@
 
 	{@render list(locked, 'lock', t.lockedItems)}
 	{@render list(excluded, 'ban', t.excludedItems)}
-	{#if !locked.length && !excluded.length}
-		<p class="hint">{t.itemsHint}</p>
-	{/if}
 </div>
 
 <style>
@@ -177,12 +174,6 @@
 	}
 	input {
 		width: 100%;
-	}
-	.hint {
-		margin: 0;
-		font-size: 0.8rem;
-		color: var(--muted);
-		line-height: 1.45;
 	}
 	.group {
 		display: flex;

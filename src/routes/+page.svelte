@@ -662,7 +662,7 @@
 								<span>{t.scrollsShort}</span>
 								<input type="checkbox" class="switch" bind:checked={query.character.scrolls} />
 							</label>
-							<label class="opt" title={t.allowDracorunes}>
+							<label class="opt">
 								<span>{t.dracorunesShort}</span>
 								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
 							</label>
@@ -751,7 +751,7 @@
 					</fieldset>
 
 					<fieldset class="card a-cons">
-						{@render title(t.constraints, t.hintTargets)}
+						{@render title(t.constraints)}
 						{#if query.targets.length}
 							<div class="target head">
 								<span class="grow"></span>
@@ -1008,8 +1008,8 @@
 										<button type="button" class="pick" onclick={() => addCast(id)}>{t.pickSpell}</button>
 									{/if}
 								</div>
-							{:else}
-								<small>{n > 0 ? t.spellTileHelp : t.spellTilePick}</small>
+							{:else if n > 0}
+								<small>{t.spellTileHelp}</small>
 							{/if}
 						</div>
 					{/if}
@@ -1190,7 +1190,7 @@
 					{:else if changedSinceSearch}
 						<span class="changed">{t.changedAfter}</span>
 					{:else if noObjective}
-						<span class="hint" title={t.noObjective}>{t.noObjectiveShort}</span>
+						<span class="hint">{t.noObjectiveShort}</span>
 					{:else}
 						<span class="summary parts">
 							{#each runSummary as part (part)}<span>{part}</span>{/each}

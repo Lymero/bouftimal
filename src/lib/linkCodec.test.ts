@@ -42,7 +42,7 @@ const full = (): SolveQuery =>
 			{ stat: 'intelligence', value: 0.5, count: 2 }
 		],
 		allowTrans: true,
-		pctPerItem: 10,
+		pctPerItem: 3,
 		maxPassives: true,
 		critStep: 5,
 		timeLimit: 3600

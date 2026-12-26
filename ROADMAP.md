@@ -73,7 +73,7 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   dominance pruning knows which trans each item fits, so the search keeps its speed. Benchmarks
   at 60 s: Huppermage 1 442 → 1 615, Eniripsa 3 341 → 3 562, Huppermage crit 5 630 → 6 071; at
   180 s it beats the exact per-item model on all four benchmarks.
-- "% Dommages par objet" (Exos et overs card): the solver may bring items to a total of 1 to 10 %
+- "% Dommages par objet" (Exos et overs card): the solver may bring items to a total of 1 to 3 %
   Dommages (1 % by default) with an over, shared between sorts and distance, mêlée or armes, in place of the item's
   exo or trans. At 45 s with 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 → 4 015.
 - "Effets d’objets au max" (Objets card): Turquoise, Pourpre, Vulbis, Ébène and the like counted at
@@ -83,6 +83,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 
 ### UI
 
+- Help texts cut down (Dec 2026): a few words at most, only where the label does not say it all. Keep
+  new ones as short.
 - 20 · Footer: data date, DofusDB credit, "not affiliated with Ankama", source link.
 - 23 · Ctrl+Enter optimizes, Esc stops a search.
 - 24 · Spells on a touch screen: a tap shows the spell, with buttons to pick it.

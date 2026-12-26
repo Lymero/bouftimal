@@ -104,8 +104,7 @@ flowchart TD
   worker** that is stopped when its time is up.
 - When the search runs out of time before it is done, the page says so and offers to search again
   with more time.
-- When it ends sooner, hovering the search time says it finished early (more time would not
-  change the result).
+- When it ends sooner, there is no such line: more time would not change the result.
 
 ## HiGHS settings
 

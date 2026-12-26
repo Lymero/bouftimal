@@ -16,7 +16,7 @@ import type { Item, ItemVariant } from './types';
 export const PCT_STATS: readonly StatKey[] = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct'];
 
 /** Highest total per item the form and links accept. */
-export const MAX_PCT_PER_ITEM = 10;
+export const MAX_PCT_PER_ITEM = 3;
 
 const sum = (v: StatVec | undefined) => Object.values(v ?? {}).reduce((a: number, x) => a + (x ?? 0), 0);
 

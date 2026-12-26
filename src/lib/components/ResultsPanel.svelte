@@ -9,7 +9,6 @@
 	import CompareView from './CompareView.svelte';
 	import type { RangeKind } from '#lib/core/damage.ts';
 	import AppMark from './AppMark.svelte';
-	import Hint from './Hint.svelte';
 
 	let {
 		result,
@@ -158,12 +157,9 @@
 		<h2 class="window-title">{t.results}</h2>
 		{#if result && !solving}
 			{#if result.fromLink}
-				<small class="muted info">{t.fromLink}<Hint text={t.fromLinkHelp} align="end" /></small>
+				<small class="muted info">{t.fromLink}</small>
 			{:else}
-				<small class="muted info" title={result.info.timeLimited || stopped ? undefined : t.searchDone(result.info.ms)}>
-					{t.searchTime(result.info.ms)}
-					<Hint text={t.searchDetails(result.info.candidates, result.info.variants, result.info.solves)} align="end" />
-				</small>
+				<small class="muted info">{t.searchTime(result.info.ms)}</small>
 			{/if}
 		{/if}
 	</div>
@@ -245,7 +241,7 @@
 							>
 								{t.withoutShort}
 								<strong>{nf(valueOf(noRuneBuild))}</strong>
-								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title="{pctText(-gap.pct)}. {t.runesHint}">
+								{#if gap}<small class="gapv" class:warn={gap.abs <= 0} title={pctText(-gap.pct)}>
 										({signed(-gap.abs)})
 									</small>{/if}
 							</button>

@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 test('an item already imposed or excluded leaves the item search until it is removed', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByRole('button', { name: 'Optimiser' })).toBeEnabled({ timeout: 15_000 });
-	const search = page.getByPlaceholder('Chercher un objet…');
+	const search = page.getByPlaceholder('Imposer ou exclure un objet…');
 	const names = page.getByRole('option').locator('.nm');
 	const listed = async () => {
 		await search.fill('bouftou');
