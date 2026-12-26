@@ -175,5 +175,6 @@ describe('passives at their maximum', () => {
 
 it('old links and odd values leave both options off or in range', () => {
 	expect(sanitizeQuery({})).toMatchObject({ pctPerItem: 0, maxPassives: false });
+	expect(defaultQuery().pctPerItem).toBe(1);
 	expect(sanitizeQuery({ pctPerItem: 99 }).pctPerItem).toBe(10);
 });

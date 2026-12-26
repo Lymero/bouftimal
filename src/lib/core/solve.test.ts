@@ -130,6 +130,8 @@ function baseQuery(over: Partial<SolveQuery>): SolveQuery {
 		character: { level: 200, breedId: 17, scrolls: true, allocation: {}, autoAllocate: false },
 		targets: [],
 		alternatives: 0,
+		// The brute force here knows no % Dommages overs (pctOver.test.ts covers them)
+		pctPerItem: 0,
 		...over
 	};
 }

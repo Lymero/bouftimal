@@ -233,7 +233,8 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
 			.map((e) => ({ stat: e.stat, value: Number(e.value), count: int(e.count, 1, 1, 15) })),
 		allowTrans: bool(q.allowTrans, false),
-		pctPerItem: int(q.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
+		// Not the default of a new search: old links must find the builds they were shared with
+		pctPerItem: int(raw?.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
 		maxPassives: bool(q.maxPassives, false),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,
@@ -252,6 +253,9 @@ export const KEEP_LOW_SET_ITEMS: ReadonlySet<number> = new Set([
 /** Lowest level of the set items the search considers. */
 export const minSetLevel = (query: SolveQuery) =>
 	Math.max(query.minSetItemLevel ?? 0, query.setLevelGap ? query.character.level - query.setLevelGap : 0);
+
+/** % Dommages per item a new search starts with; a link or query without the field gets none. */
+const DEFAULT_PCT_PER_ITEM = 1;
 
 export function defaultQuery(): SolveQuery {
 	return {
@@ -278,6 +282,7 @@ export function defaultQuery(): SolveQuery {
 		alternatives: 2,
 		setLevelGap: DEFAULT_SET_LEVEL_GAP,
 		exos: [],
+		pctPerItem: DEFAULT_PCT_PER_ITEM,
 		combo: [],
 		timeLimit: DEFAULT_TIME_LIMIT
 	};

@@ -53,7 +53,7 @@ You list the exos and overs you can make in "Exos et overs disponibles" (`+1 PA 
 
 ## % Dommages overs
 
-The "% Dommages par objet" menu (same card, "Aucun" by default) lets the solver put a % Dommages over
+The "% Dommages par objet" menu (same card, "jusqu’à 1 %" by default) lets the solver put a % Dommages over
 on any item without listing it as an exo. The player picks the highest total per item (1 to 10 %);
 the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sorts and +1 % distance.
 
