@@ -6,7 +6,7 @@
 
 	/**
 	 * Imposed and excluded items: one search, each result can be imposed or excluded, and the
-	 * picks are listed below with their picture.
+	 * picks are listed below with their picture. An item already picked leaves the search results.
 	 */
 	let { items, locked = $bindable([]), excluded = $bindable([]) }: { items: Item[]; locked: number[]; excluded: number[] } = $props();
 
@@ -17,25 +17,24 @@
 
 	const index = $derived(items.map((it) => ({ it, key: normalizeSearch(tr(it.name)) })));
 	const byId = $derived(new Map(items.map((it) => [it.id, it])));
+	const picked = $derived(new Set([...locked, ...excluded]));
 	const matches = $derived.by(() => {
 		const q = normalizeSearch(query.trim());
 		if (q.length < 2) return [];
 		return index
-			.filter((e) => e.key.includes(q))
+			.filter((e) => e.key.includes(q) && !picked.has(e.it.id))
 			.sort((a, b) => Number(!a.key.startsWith(q)) - Number(!b.key.startsWith(q)) || b.it.level - a.it.level)
 			.slice(0, 12)
 			.map((e) => e.it);
 	});
 
 	function lock(id: number) {
-		excluded = excluded.filter((x) => x !== id);
-		if (!locked.includes(id)) locked = [...locked, id];
+		locked = [...locked, id];
 		query = '';
 		highlighted = 0;
 	}
 	function exclude(id: number) {
-		locked = locked.filter((x) => x !== id);
-		if (!excluded.includes(id)) excluded = [...excluded, id];
+		excluded = [...excluded, id];
 		query = '';
 		highlighted = 0;
 	}
@@ -126,8 +125,6 @@
 		{#if open && matches.length}
 			<ul class="menu" id={listId} role="listbox">
 				{#each matches as it, i (it.id)}
-					{@const isLocked = locked.includes(it.id)}
-					{@const isExcluded = excluded.includes(it.id)}
 					<li role="option" aria-selected={i === highlighted} class:hl={i === highlighted}>
 						<span class="pic"><ItemImg iconId={it.iconId} slot={it.slot} size={28} /></span>
 						<span class="nm">
@@ -138,7 +135,6 @@
 							type="button"
 							tabindex="-1"
 							class="act"
-							class:on={isLocked}
 							onmousedown={(e) => e.preventDefault()}
 							onclick={() => lock(it.id)}
 							aria-label={t.lockItem}
@@ -150,7 +146,6 @@
 							type="button"
 							tabindex="-1"
 							class="act ban"
-							class:on={isExcluded}
 							onmousedown={(e) => e.preventDefault()}
 							onclick={() => exclude(it.id)}
 							aria-label={t.excludeItem}
@@ -316,8 +311,7 @@
 		border-radius: 999px;
 		color: var(--muted);
 	}
-	.act:hover,
-	.act.on {
+	.act:hover {
 		color: var(--sand);
 		border-color: color-mix(in srgb, var(--sand) 55%, var(--border));
 	}
@@ -330,8 +324,7 @@
 			padding: 6px 8px;
 		}
 	}
-	.act.ban:hover,
-	.act.ban.on {
+	.act.ban:hover {
 		color: var(--ko);
 		border-color: color-mix(in srgb, var(--ko) 55%, var(--border));
 	}
