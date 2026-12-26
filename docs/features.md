@@ -50,7 +50,7 @@ flowchart LR
 
 ## Item effects at their maximum
 
-"Effets d’objets au max" (spell options, off by default) counts the passives that raise the bearer's
+"Effets d’objets au max" (Objets card, off by default) counts the passives that raise the bearer's
 damage as if they were active, at their last stack. The list is `MAX_PASSIVES` in
 `src/lib/core/passives.ts`:
 

@@ -741,6 +741,13 @@
 					<fieldset class="card a-items">
 						{@render title(t.itemsCard)}
 						<ItemsBox items={data.items} bind:locked={query.lockedItems} bind:excluded={query.excludedItems} />
+						<!-- item effects (Turquoise, Vulbis…) counted at their maximum -->
+						<div class="opts card-opts">
+							<label class="opt" title={t.maxPassivesHelp}>
+								<span>{t.maxPassives}<small class="opt-sub">{t.maxPassivesItems}</small></span>
+								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
+							</label>
+						</div>
 					</fieldset>
 
 					<fieldset class="card a-cons">
@@ -839,7 +846,7 @@
 							{/each}
 						</div>
 						<!-- runes de transcendance and % Dommages overs: one per item, on items without an exo/over -->
-						<div class="opts trans-opts">
+						<div class="opts card-opts">
 							<label class="opt" title={t.allowTransHelp}>
 								<span>{t.allowTrans}</span>
 								<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
@@ -1041,10 +1048,6 @@
 									]}
 								/>
 							</div>
-							<label class="opt" title={t.maxPassivesHelp}>
-								<span>{t.maxPassives}<small class="opt-sub">{t.maxPassivesItems}</small></span>
-								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
-							</label>
 							<!-- Resistances of the target the damage is counted against (none by default). -->
 							<details class="opt-adv" bind:open={resOpen}>
 								<summary class="opt">
@@ -2334,7 +2337,7 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
-	.trans-opts {
+	.card-opts {
 		margin-top: 0.6rem;
 	}
 	.opt .seg.mini {
