@@ -3,18 +3,19 @@
  * characteristic points. Opening the link evaluates them again with the current data, so the
  * results show at once, without a new search.
  */
-import { dracoruneVariants } from './core/dracorune';
-import { resolveItemStats } from './core/items';
-import { TRANS_RUNES, bestTransRunes, transFits, withTrans } from './core/trans';
+import { canExo } from './core/exo';
+import { plainVariant, runeVariants } from './core/passives';
+import { MAX_PCT_PER_ITEM, PCT_STATS, withPct } from './core/pctOver';
+import { TRANS_RUNES, transEligible, withTrans } from './core/trans';
 import { resolveCombo } from './core/prepare';
 import type { SolveQuery } from './core/query';
 import type { SolveResult, SolvedBuild } from './core/solve';
-import { CHARACTERISTICS, STAT_KEYS, type Characteristic, type StatKey } from './core/stats';
+import { CHARACTERISTICS, STAT_KEYS, type Characteristic, type StatKey, type StatVec } from './core/stats';
 import { evaluateVariants, type SwapContext } from './core/swaps';
 import type { GameData, ItemSet, ItemVariant } from './core/types';
 import { fromBase64Url, toBase64Url } from './share';
 
-/** One item: its variant key ("id" or "id:rune:from:to", then "+trans:stat:rank"), then its exo if any. */
+/** One item: its variant key ("id" or "id:rune:from:to", then "+trans:stat:rank" or "+pct:stat:value…"), then its exo if any. */
 export type LinkedItem = [string] | [string, StatKey, number];
 export interface LinkedBuild {
 	i: LinkedItem[];
@@ -42,22 +43,33 @@ export function encodeBuilds(builds: SolvedBuild[]): string {
 
 /** The item variant a link names, rebuilt from the current data; undefined if it no longer exists. */
 function variantOf(data: GameData, query: SolveQuery, [key, stat, value]: LinkedItem): ItemVariant | undefined {
-	const [base, transPart] = key.split('+trans:');
+	const [withRune, pctPart] = key.split('+pct:');
+	const [base, transPart] = withRune.split('+trans:');
 	const id = Number(base.split(':')[0]);
 	const item = data.items.find((i) => i.id === id);
 	if (!item) return undefined;
-	const stats = resolveItemStats(item, query.rollMode);
-	const plain: ItemVariant | undefined = base.includes(':')
-		? dracoruneVariants(item, stats).find((x) => x.key === base)
-		: { item, key: String(item.id), stats };
+	const worn = plainVariant(item, query);
+	const plain: ItemVariant | undefined = base.includes(':') ? runeVariants(worn).find((x) => x.key === base) : worn;
 	if (!plain) return undefined;
 	let v = plain;
 	if (transPart !== undefined) {
 		// "+trans:stat:rank": the rune again, if it still fits the item's current stats
 		const [tStat, tRank] = transPart.split(':');
 		const rune = TRANS_RUNES.find((r) => r.stat === tStat && r.rank === tRank);
-		if (!rune || !bestTransRunes(plain).some((r) => r.stat === rune.stat) || !transFits(plain.stats, rune)) return undefined;
+		if (!rune || !transEligible(plain, rune)) return undefined;
 		v = withTrans(plain, rune);
+	}
+	if (pctPart !== undefined) {
+		// "+pct:stat:value[:stat:value]": % Dommages over, never with a trans or an exo
+		const parts = pctPart.split(':');
+		const over: StatVec = {};
+		for (let i = 0; i < parts.length; i += 2) {
+			const n = Number(parts[i + 1]);
+			if (!PCT_STATS.includes(parts[i] as StatKey) || !Number.isInteger(n) || n < 1 || n > MAX_PCT_PER_ITEM) return undefined;
+			over[parts[i] as StatKey] = n;
+		}
+		if (transPart !== undefined || stat !== undefined || !canExo(item)) return undefined;
+		return withPct(plain, over);
 	}
 	if (stat === undefined) return v;
 	if (!STAT_KEYS.includes(stat) || typeof value !== 'number' || !Number.isFinite(value)) return undefined;

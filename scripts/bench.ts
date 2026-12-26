@@ -3,7 +3,8 @@
  * Usage: npx tsx scripts/bench.ts [seconds] [label]
  *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts), or LINK=<share link
  *   or its #s= part> runs a query from the site (its time limit is replaced by [seconds]); RUNES=0 disables
- *   Dracorunes; TRANS=1 allows trans runes; ALT=n sets alternatives; *   PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
+ *   Dracorunes; TRANS=1 allows trans runes; PCT=n allows % Dommages overs up to n % per item; PASSIVES=1
+ *   counts item passives at their maximum; ALT=n sets alternatives; PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
  *   in-process (overrunning solves are not stopped, unlike in the browser).
  */
 import highsLoader from 'highs';
@@ -29,6 +30,8 @@ const q = shared
 	: benchmarkQuery(name, {
 			...(process.env.RUNES ? { allowDracorunes: process.env.RUNES !== '0' } : {}),
 			...(process.env.TRANS ? { allowTrans: process.env.TRANS !== '0' } : {}),
+			...(process.env.PCT ? { pctPerItem: Number(process.env.PCT) } : {}),
+			...(process.env.PASSIVES ? { maxPassives: process.env.PASSIVES !== '0' } : {}),
 			alternatives: Number(process.env.ALT ?? 0),
 			timeLimit: time
 		});

@@ -15,6 +15,9 @@
  * Crit chance = base crit of the spell + Critique, capped to [0, 100] %. Spells with 0 base crit
  * cannot crit.
  *
+ * % Dommages finaux (item passives, see passives.ts) multiply every line last, poisons and
+ * life-based lines too: hit = floor( hit * (100 + %Dommages finaux) / 100 ). Several add up.
+ *
  * Target resistances (default none), applied to each hit after the caster's multipliers:
  *   hit = floor( hit * (100 - %Rés. distance | %Rés. mêlée) / 100 )
  *   hit = max(0, floor( (hit - Rés. fixe_e [- Rés. critiques]) * (100 - %Rés_e) / 100 ))
@@ -152,15 +155,17 @@ export function lineHit(line: SpellDamageLine, base: number, stats: StatVec, cri
 		return sum / line.alts.length;
 	}
 	const res = opts.res ? resFactors(opts.res, opts.range) : undefined;
+	const final = g(stats, 'finalDmgPct');
+	const finish = (hit: number) => (final ? Math.floor((hit * Math.max(0, 100 + final)) / 100 + 1e-9) : hit);
 	if (line.kind === 'hp') {
-		const hit = Math.floor((base * (baseLife(opts.level) + g(stats, 'vitality'))) / 100 + 1e-9);
+		const hit = finish(Math.floor((base * (baseLife(opts.level) + g(stats, 'vitality'))) / 100 + 1e-9));
 		return res ? resist(hit, res, line.element, false) : hit;
 	}
 	const element = elementOf(line, stats);
 	const carac = g(stats, ELEMENT_STAT[element]);
 	const scale = Math.max(0, 100 + carac + g(stats, 'power') + (weapon ? g(stats, 'weaponPower') : 0));
 	if (line.kind === 'poison') {
-		const tick = Math.floor((base * scale) / 100 + 1e-9);
+		const tick = finish(Math.floor((base * scale) / 100 + 1e-9));
 		return (res ? resist(tick, res, element, false) : tick) * (line.turns ?? 1);
 	}
 	const flat = g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]) + (crit ? g(stats, 'critDamage') : 0);
@@ -168,7 +173,7 @@ export function lineHit(line: SpellDamageLine, base: number, stats: StatVec, cri
 	hit = Math.max(0, hit);
 	hit = Math.floor((hit * Math.max(0, 100 + g(stats, weapon ? 'weaponDmgPct' : 'spellDmgPct'))) / 100 + 1e-9);
 	const rangePct = opts.range === 'melee' ? g(stats, 'meleeDmgPct') : g(stats, 'rangedDmgPct');
-	hit = Math.floor((hit * Math.max(0, 100 + rangePct)) / 100 + 1e-9);
+	hit = finish(Math.floor((hit * Math.max(0, 100 + rangePct)) / 100 + 1e-9));
 	if (res) {
 		hit = Math.floor(hit * res.range + 1e-9);
 		hit = resist(hit, res, element, crit);
@@ -308,6 +313,7 @@ export function damageStats(spell: Spell, range: RangeKind, stats?: StatVec): St
 	const set = new Set<StatKey>(['power', 'damage', spell.weapon ? 'weaponDmgPct' : 'spellDmgPct']);
 	if (spell.weapon) set.add('weaponPower');
 	set.add(range === 'melee' ? 'meleeDmgPct' : 'rangedDmgPct');
+	if (stats?.finalDmgPct) set.add('finalDmgPct');
 	for (const l of [...spell.normal, ...spell.critical]) {
 		if (l.kind === 'hp') {
 			set.add('vitality');

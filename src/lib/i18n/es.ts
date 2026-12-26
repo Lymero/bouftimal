@@ -181,6 +181,16 @@ const t: Messages = {
 	allowTransHelp:
 		'El solver puede añadir una runa de trascendencia (Ta, Pata, Rata: +2 % Crítico, +8 Daños críticos, +1 % Daños de hechizos…) a los objetos: una por objeto, nunca en un objeto con un exo o un over, y bajo el umbral de la característica (la línea del objeto no puede superar el máximo de la runa: 2 % Crítico para Pata Cri, 6 % para Ta Cri, 301 Vitalidad para Ta Vi…).',
 	transTag: 'Trans a hacer',
+	pctPerItem: '% Daños por objeto',
+	pctPerItemHelp:
+		'El solver puede añadir un over de % Daños a los objetos, repartido entre hechizos y distancia, cuerpo a cuerpo o armas. El total por objeto, incluida su propia línea, no supera este máximo. Ocupa el lugar del exo, over o trans del objeto. No en Dofus, trofeos, mascotas, monturas ni escudos.',
+	pctNone: 'Ninguno',
+	pctUpTo: (n) => `hasta ${n} %`,
+	pctTag: 'Over a hacer',
+	maxPassives: 'Pasivos al máximo',
+	maxPassivesHelp:
+		'Cuenta los pasivos que aumentan los daños como si estuvieran activos, al máximo: Dofus Turquesa, Púrpura y Vulbis, Dofzzbz y Corona de Bram Barbamundo (+10 % finales), Dofus Ébano (+10 % distancia y cuerpo a cuerpo), Burlador de la Muerte (+7 % finales), Ardor de Oto Mustam (+4 % finales), Valentía de la Señorita Jhessica (+4 % hechizos).',
+	passiveTag: 'Pasivo contado',
 	searchItem: 'Buscar un objeto…',
 	itemsHint: 'Busca un objeto para imponerlo o excluirlo.',
 	solve: 'Optimizar',
@@ -303,7 +313,8 @@ export const esDict: Dict = {
 		weaponPower: 'Dominio del arma',
 		trapDamage: 'Daños de trampas',
 		trapPower: 'Potencia de trampas',
-		reflect: 'Reenvío de daños'
+		reflect: 'Reenvío de daños',
+		finalDmgPct: 'Daños finales (%)'
 	},
 	slotLabels: {
 		amulet: 'Amuleto',

@@ -48,6 +48,31 @@ flowchart LR
 - In the model, the % resistances scale each element's coefficients and the fixed ones are a
   constant after the multipliers, so the solver stays linear.
 
+## Passives at their maximum
+
+"Passifs au maximum" (spell options, off by default) counts the passives that raise the bearer's
+damage as if they were active, at their last stack. The list is `MAX_PASSIVES` in
+`src/lib/core/passives.ts`:
+
+| Item | Counted as |
+| --- | --- |
+| Dofus Turquoise, Pourpre, Vulbis, Dofoozbz, Couronne de Brâm Barbe-Monde | +10 % Dommages finaux |
+| Trompe-la-Mort | +7 % Dommages finaux |
+| Ardeur d'Oto Mustam | +4 % Dommages finaux |
+| Dofus Ébène | +10 % distance and +10 % mêlée |
+| Courage de Dame Jhessica | +4 % Dommages sorts |
+
+- Vulbis and Trompe-la-Mort don't stack: their condition is assumed to hold.
+- Left out: bonuses for one turn, that alternate with a malus, or that depend on the enemies nearby
+  (Dofus Nébuleux, Dofus du Cauchemar, Prynyang, Pryximite…).
+- **% Dommages finaux** is a stat of its own (`finalDmgPct`), applied last. The model linearizes it
+  like the other multipliers.
+- The bonus is part of the worn item's stats, but not one of its lines: it doesn't count against a
+  trans rune's cap or the total of % Dommages per item, and it isn't sent to DofusBook.
+
+At 45 s on one solve at a time: Huppermage 1 442 → 1 819, Huppermage crit 5 630 → 7 448 (the bonus
+itself is most of the gain).
+
 ## Low-level set items
 
 **Why**: set items are never removed by dominance pruning (their set bonus could matter), so every

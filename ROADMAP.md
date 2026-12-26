@@ -73,6 +73,11 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   dominance pruning knows which trans each item fits, so the search keeps its speed. Benchmarks
   at 60 s: Huppermage 1 442 → 1 615, Eniripsa 3 341 → 3 562, Huppermage crit 5 630 → 6 071; at
   180 s it beats the exact per-item model on all four benchmarks.
+- "% Dommages par objet" (Exos et overs card): the solver may bring items to a total of 1 to 10 %
+  Dommages with an over, shared between sorts and distance, mêlée or armes, in place of the item's
+  exo or trans. At 45 s with 3 %: Huppermage 1 442 → 1 837, Eniripsa 3 341 → 3 912.
+- "Passifs au maximum" (spell options): Turquoise, Pourpre, Vulbis, Ébène and the like counted at
+  their maximum, through `MAX_PASSIVES` in passives.ts and a new stat, % Dommages finaux.
 - When the comparison search without Dracorunes finds a better build, it becomes Stuff 1 (it is
   a valid answer with Dracorunes too).
 
@@ -122,10 +127,12 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   reads them itself (the fields are in the fetch script).
 - Melee / ranged per spell has no control in the UI since the hover card became read-only (only
   the weapon row has one). Decide where it goes, if it stays.
-- 6 · Exact swaps ("À la place" and the final polish) never try a Dracorune, or a trans rune, on the
-  new item and keep the characteristic points fixed.
+- 6 · Exact swaps ("À la place" and the final polish) never try a Dracorune, a trans rune or a
+  % Dommages over on the new item and keep the characteristic points fixed.
 - Trans runes: Neutral damage/resistance runes use the other elements' caps (the wiki has no
   Neutral line); check in game.
+- % Dommages finaux: check in game that several bonuses add up (rather than multiply each other)
+  and that they apply to poisons.
 - 42 · Hosting on Cloudflare: the repository is ready (`wrangler.jsonc`, `static/_headers`, build
   settings in `docs/development.md#deploy`); connect it in the Cloudflare dashboard.
 

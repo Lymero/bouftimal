@@ -154,5 +154,9 @@ export interface ItemVariant {
 	exo?: { stat: StatKey; value: number };
 	/** Rune de transcendance on this item (see trans.ts). */
 	trans?: import('./trans').TransRune;
+	/** What the item's passive adds, already in `stats` (see passives.ts). */
+	passive?: StatVec;
+	/** % Dommages over the solver put on this item, per stat (see pctOver.ts). */
+	pctOver?: StatVec;
 	stats: StatVec;
 }

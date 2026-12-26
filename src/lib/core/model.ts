@@ -15,7 +15,8 @@
  */
 import { COST_TIERS, DERIVED_STATS, nakedStats, statPoints, valueForPoints } from './character';
 import { exoEligible, normalizeExos, type ExoOffer } from './exo';
-import { DRACORUNE_STATS, TRANS_RUNES, canTrans, exoKindKey, transEligible, transKindKey, type TransRune } from './trans';
+import { PCT_STATS, pctRoom } from './pctOver';
+import { DRACORUNE_STATS, TRANS_RUNES, canTrans, exoKindKey, pctKindKey, transEligible, transKindKey, type TransRune } from './trans';
 import { RANGES, comboAt, comboLinear, rangeStat, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
@@ -29,16 +30,24 @@ export interface TaylorPoint {
 	m1: number;
 	/** % Dommages d'armes at the point. */
 	mw: number;
+	/** % Dommages finaux at the point. */
+	mf: number;
 	/**
 	 * Per range (the spells cast at range, those cast in melee), at the point: their expected
-	 * damage before multipliers (E0: spells, W0: weapon hits; poisons and life-based lines have no
-	 * multiplier and are in neither), and % Dommages distance or mêlée.
+	 * damage before multipliers (E0: spells, W0: weapon hits, P0: poisons and life-based lines,
+	 * which only take % Dommages finaux), and % Dommages distance or mêlée.
 	 */
-	ranged: { E0: number; W0: number; m: number };
-	melee: { E0: number; W0: number; m: number };
+	ranged: { E0: number; W0: number; P0: number; m: number };
+	melee: { E0: number; W0: number; P0: number; m: number };
 }
 
-export const ZERO_TAYLOR: TaylorPoint = { m1: 0, mw: 0, ranged: { E0: 0, W0: 0, m: 0 }, melee: { E0: 0, W0: 0, m: 0 } };
+export const ZERO_TAYLOR: TaylorPoint = {
+	m1: 0,
+	mw: 0,
+	mf: 0,
+	ranged: { E0: 0, W0: 0, P0: 0, m: 0 },
+	melee: { E0: 0, W0: 0, P0: 0, m: 0 }
+};
 
 export interface ModelOptions {
 	/**
@@ -60,7 +69,8 @@ export interface ModelOptions {
 	 * crit chances are taken at the build's Critique `c0`, and each critting spell adds
 	 * `gain` × (min(Critique, cap) − min(c0, cap)), its expected damage per point of Critique at
 	 * the build (first order: (crit damage − normal damage) / 100), up to where it always crits,
-	 * times `mult`, the % multiplier of the spell's range at the build (spell % is the model's).
+	 * times `mult`, the % multiplier of the spell's range at the build (spell % is the model's; gain
+	 * holds % Dommages finaux).
 	 */
 	critTangent?: { c0: number; spells: Array<{ cap: number; gain: number; mult?: number }> };
 	/** Previous solutions to exclude: lists of [varName, value]. */
@@ -85,6 +95,9 @@ export interface BuiltModel {
 	exoVars: Array<{ name: string; offer: ExoOffer }>;
 	/** Trans rune kinds in the model, with the integer variable counting how many are used. */
 	transVars: Array<{ name: string; rune: TransRune }>;
+	/** % Dommages overs: how many go on items with `room` left for one, and their total per stat. */
+	pctVars: Array<{ name: string; room: number }>;
+	pctStatVars: Array<{ name: string; stat: StatKey }>;
 	/** floor(characteristic / div) integer variables (Tacle from Agilité, …). */
 	derivedVars: Array<{ name: string; from: Characteristic; div: number }>;
 }
@@ -98,6 +111,11 @@ const MAX_WORN = Object.values(SLOT_CAPACITY).reduce((a, b) => a + b, 0);
 export function transKinds(prep: Prepared, query: SolveQuery): TransRune[] {
 	if (!query.allowTrans) return [];
 	return TRANS_RUNES.filter((r) => prep.directions.get(r.stat) === 1);
+}
+
+/** The % Dommages stats the solver may add as overs: those where more is better. */
+export function pctStats(prep: Prepared, query: SolveQuery): StatKey[] {
+	return query.pctPerItem ? PCT_STATS.filter((k) => prep.directions.get(k) === 1) : [];
 }
 
 export function modelStats(prep: Prepared): StatKey[] {
@@ -150,6 +168,7 @@ function statBounds(prep: Prepared, query: SolveQuery, stats: StatKey[]) {
 			else lo += e.value * e.count;
 		}
 		if (query.allowTrans) hi += Math.max(0, ...TRANS_RUNES.filter((r) => r.stat === k).map((r) => r.value)) * MAX_WORN;
+		if (query.pctPerItem && PCT_STATS.includes(k)) hi += query.pctPerItem * MAX_WORN;
 		ub[k] = hi;
 		lb[k] = lo;
 	}
@@ -208,11 +227,47 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			statTerms.get(offer.stat)!.push([-offer.value, name]);
 			exoVars.push({ name, offer });
 		});
-	for (let mask = 1; mask < 1 << exoVars.length; mask++) {
-		const kinds = exoVars.filter((_, j) => mask & (1 << j));
-		const terms: Term[] = kinds.map((k) => [1, k.name] as Term);
+	// --- % Dommages overs (see pctOver.ts), which take the place of the item's exo: po_r = how many
+	// go on items with r % of room, pu_s = what they add to stat s in all (sum of pu <= sum of r po_r).
+	// Any split of the total between stats can be laid out on the items.
+	const pctVars: BuiltModel['pctVars'] = [];
+	const pctStatVars: BuiltModel['pctStatVars'] = [];
+	const pctMax = query.pctPerItem ?? 0;
+	const overs = pctStats(prep, query).filter((k) => statSet.has(k));
+	if (overs.length) {
+		const byRoom = new Map<number, Term[]>();
 		prep.candidates.forEach((c, i) => {
-			if (!c.variant.trans && kinds.some((k) => exoEligible(c.variant.item, k.offer.stat))) terms.push([-1, `x${i}`]);
+			const room = pctRoom(c.variant, pctMax);
+			if (!room) return;
+			if (!byRoom.has(room)) byRoom.set(room, []);
+			byRoom.get(room)!.push([-1, `x${i}`]);
+		});
+		const budget: Term[] = [];
+		for (const [room, terms] of byRoom) {
+			const name = lp.addVar(`po_${room}`, 'integer', 0, MAX_WORN);
+			pctVars.push({ name, room });
+			budget.push([-room, name]);
+			lp.addConstraint([[1, name], ...terms], '<=', 0, 'pct');
+		}
+		for (const stat of pctVars.length ? overs : []) {
+			const name = lp.addVar(`pu_${stat}`, 'integer', 0, pctMax * MAX_WORN);
+			pctStatVars.push({ name, stat });
+			statTerms.get(stat)!.push([-1, name]);
+			budget.push([1, name]);
+		}
+		if (pctVars.length) lp.addConstraint(budget, '<=', 0, 'pct');
+	}
+
+	// (the overs count as one more kind, on the items with room for one)
+	const withOvers = pctVars.length ? 1 << exoVars.length : 0;
+	for (let mask = 1; mask < (withOvers || 1) << (withOvers ? 1 : exoVars.length); mask++) {
+		const kinds = exoVars.filter((_, j) => mask & (1 << j));
+		if (!kinds.length) continue;
+		const terms: Term[] = kinds.map((k) => [1, k.name] as Term);
+		if (mask & withOvers) terms.push(...pctVars.map((p) => [1, p.name] as Term));
+		prep.candidates.forEach((c, i) => {
+			const fits = kinds.some((k) => exoEligible(c.variant.item, k.offer.stat)) || (mask & withOvers && pctRoom(c.variant, pctMax) > 0);
+			if (!c.variant.trans && fits) terms.push([-1, `x${i}`]);
 		});
 		lp.addConstraint(terms, '<=', 0, 'exo');
 	}
@@ -254,7 +309,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
 	if (transVars.length) {
-		const terms: Term[] = [...transVars, ...exoVars].map((t) => [1, t.name] as Term);
+		const terms: Term[] = [...transVars, ...exoVars, ...pctVars].map((t) => [1, t.name] as Term);
 		terms.push(...eligibleTerms((c) => canTrans(c.variant)));
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
@@ -262,6 +317,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	for (const t of transVars) kindVars.set(transKindKey(t.rune), { name: t.name, fits: (c) => transEligible(c.variant, t.rune) });
 	for (const e of exoVars)
 		kindVars.set(exoKindKey(e.offer), { name: e.name, fits: (c) => !c.variant.trans && exoEligible(c.variant.item, e.offer.stat) });
+	for (const p of pctVars) kindVars.set(pctKindKey(p.room), { name: p.name, fits: (c) => pctRoom(c.variant, pctMax) === p.room });
 	for (const cut of opts.hallCuts ?? []) {
 		const kinds = cut.map((k) => kindVars.get(k)).filter((k) => k !== undefined);
 		if (!kinds.length) continue;
@@ -593,37 +649,44 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const dw = query.damageWeight ?? 1;
 		if (prep.combo && dw) {
 			const combo = prep.combo;
-			const { m1, mw } = opts.taylor;
+			const { m1, mw, mf } = opts.taylor;
 			const A0 = 1 + m1 / 100;
 			const Aw = 1 + mw / 100;
+			const F0 = 1 + mf / 100;
 			// Per range g (spells cast at range, spells cast in melee), with B = 1 + % Dommages g:
 			// f_g(level) = dw * [A0 B0 E_g(x) + E0 B0 (m1 - m1_0)/100 + E0 A0 (m_g - m_g0)/100]
+			// all of it times F0 = 1 + % Dommages finaux, plus (f_g before F at the point) (mf - mf_0)/100.
 			// The target's fixed resistances (post) come off after the multipliers: a constant at
 			// one crit level, but they make the levels' damages differ.
 			const groups = RANGES.map((g) => ({ g, sub: comboAt(combo, g, query.range), ...opts.taylor[g] })).filter((x) => x.sub.length);
 			const objectiveFor = (level: CritLevel): LinearExpr => {
 				const out: LinearExpr = { constant: 0, coef: {} };
 				const add = (k: StatKey, v: number) => (out.coef[k] = (out.coef[k] ?? 0) + v);
-				for (const { g, sub, E0, W0, m } of groups) {
+				for (const { g, sub, E0, W0, P0, m } of groups) {
 					const B0 = 1 + m / 100;
 					for (const [cls, mult] of [
-						['spell', A0 * B0],
-						['weapon', Aw * B0],
-						['flat', 1]
+						['spell', A0 * B0 * F0],
+						['weapon', Aw * B0 * F0],
+						['flat', F0]
 					] as const) {
 						const e = comboLinear(sub, level, query.targetRes, g, cls);
 						out.constant += dw * (mult * e.constant + (e.post ?? 0));
 						for (const [st, v] of Object.entries(e.coef)) add(st as StatKey, dw * mult * (v ?? 0));
 					}
 					if (W0 > 0) {
-						add('weaponDmgPct', (dw * W0 * B0) / 100);
-						add(rangeStat(g), (dw * W0 * Aw) / 100);
-						out.constant -= (dw * W0 * B0 * mw) / 100 + (dw * W0 * Aw * m) / 100;
+						add('weaponDmgPct', (dw * W0 * B0 * F0) / 100);
+						add(rangeStat(g), (dw * W0 * Aw * F0) / 100);
+						out.constant -= (dw * W0 * B0 * F0 * mw) / 100 + (dw * W0 * Aw * F0 * m) / 100;
 					}
 					if (E0 > 0) {
-						add('spellDmgPct', (dw * E0 * B0) / 100);
-						add(rangeStat(g), (dw * E0 * A0) / 100);
-						out.constant -= (dw * E0 * B0 * m1) / 100 + (dw * E0 * A0 * m) / 100;
+						add('spellDmgPct', (dw * E0 * B0 * F0) / 100);
+						add(rangeStat(g), (dw * E0 * A0 * F0) / 100);
+						out.constant -= (dw * E0 * B0 * F0 * m1) / 100 + (dw * E0 * A0 * F0 * m) / 100;
+					}
+					if (statSet.has('finalDmgPct')) {
+						const S0 = E0 * A0 * B0 + W0 * Aw * B0 + P0;
+						add('finalDmgPct', (dw * S0) / 100);
+						out.constant -= (dw * S0 * mf) / 100;
 					}
 				}
 				return out;
@@ -708,6 +771,8 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		damageExpr,
 		objectiveConstant: lp.objectiveConstant,
 		exoVars,
-		transVars
+		transVars,
+		pctVars,
+		pctStatVars
 	};
 }

@@ -1,4 +1,4 @@
-# Forgemagie: Dracorunes, exos and trans runes
+# Forgemagie: Dracorunes, exos, % Dommages overs and trans runes
 
 The rules the solver follows for each kind of rune, and how each is put in the model.
 
@@ -14,7 +14,7 @@ The rules the solver follows for each kind of rune, and how each is put in the m
 | Volkorne, Boréale and Nocturlabe items | ✗ | ✓ | ✓ |
 
 - At most **one Dracorune** per item.
-- At most **one exo, over or trans** per item: an item gets one or the other.
+- At most **one exo, over or trans** per item: an item gets one or the other. A % Dommages over (below) counts as one.
 - A Dracorune and a trans can share an item, but not an elemental trans (see below).
 
 ## Dracorunes
@@ -50,6 +50,33 @@ You list the exos and overs you can make in "Exos et overs disponibles" (`+1 PA 
 - For every subset of kinds, the exos used are at most the worn items that can take one of them
   (Hall's condition), so a placement always exists.
 - The placement itself is computed afterwards by bipartite matching.
+
+## % Dommages overs
+
+The "% Dommages par objet" menu (same card, "Aucun" by default) lets the solver put a % Dommages over
+on any item without listing it as an exo. The player picks the highest total per item (1 to 10 %);
+the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sorts and +1 % distance.
+
+**Rules** (`src/lib/core/pctOver.ts`)
+
+- It takes the place of the item's exo, over or trans, and goes on the items an exo can go on.
+- The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
+  2 % already gets 1 %, one that has 4 % gets nothing.
+- The game's own limit on overs is not checked: the player picks what they can make.
+
+**In the model**
+
+- One integer per "room" left on an item counts the overs on such items (at most the worn ones), and
+  one per stat holds what the overs add to it. The sum over the stats is at most the room used.
+- They share the placement constraints and cuts of exos and trans runes.
+- The model is linear, so it tends to put everything in one stat, while two multipliers are worth
+  most when they are close. So every build's overs are shared again with the exact formula
+  (`bestSpread`) before it is compared.
+- **First build**: found without overs, then every item that can take one gets it.
+- **Dominance pruning**: an item is not removed by one that has less room.
+
+At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 837, Eniripsa 3 341 →
+3 912.
 
 ## Runes de transcendance
 

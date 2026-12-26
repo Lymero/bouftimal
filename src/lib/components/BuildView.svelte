@@ -299,7 +299,10 @@
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if rg}
 					<span class="rgain" class:needed={rg.needed} title="{signed(rg.gain)} {t.runeAlone}">{signed(rg.gain)}</span>
-				{:else if v.rune || v.exo || v.trans}<span class="mark" title={v.rune ? t.dracorune : v.exo ? t.exoTag : t.transTag}></span>{/if}
+				{:else if v.rune || v.exo || v.trans || v.pctOver}<span
+						class="mark"
+						title={v.rune ? t.dracorune : v.exo ? t.exoTag : v.trans ? t.transTag : t.pctTag}
+					></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
 			<span class="cap">
@@ -505,8 +508,9 @@
 				<button type="button" class="tip-close" aria-label={t.close} onclick={() => (tip = null)}>×</button>
 			{/if}
 		</div>
-		{#if v.rune || v.exo || v.trans}
-			<!-- What to add to the item: the trans, the Dracorune (what it converts, what it's worth) and the exo. -->
+		{#if v.rune || v.exo || v.trans || v.pctOver || v.passive}
+			<!-- What to add to the item: the trans, the Dracorune (what it converts, what it's worth), the exo
+			     or the % Dommages over; and its passive when the search counted it. -->
 			<div class="mods">
 				{#if v.rune}
 					{@const rg = runeGains?.get(v.key)}
@@ -531,6 +535,18 @@
 						<span>{fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</span>
 					</div>
 				{/if}
+				{#each [[t.pctTag, v.pctOver], [t.passiveTag, v.passive]] as const as [tag, lines] (tag)}
+					{#if lines}
+						<div class="mod">
+							<b>{tag}</b>
+							<span>
+								{statList(lines)
+									.map(([k, val]) => `${fmtSigned(val)} ${statLabels[k]}`)
+									.join(', ')}
+							</span>
+						</div>
+					{/if}
+				{/each}
 			</div>
 		{/if}
 		<ul class="tip-stats">

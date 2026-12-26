@@ -26,14 +26,16 @@ import {
 	expectedDamageLinear,
 	rangeStat,
 	resFactors,
+	type LineClass,
 	type RangeKind
 } from './damage';
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
+import { bestSpread, fillPct, pctRoom, pctTotals, spreadPct, withPct, withoutPct } from './pctOver';
 import { bestTransRunes, placeFinalities, withTrans, withoutTrans } from './trans';
-import { ZERO_TAYLOR, buildModel, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
+import { ZERO_TAYLOR, buildModel, pctStats, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
 import { bestElements, prepare, resolveCombo, wantsDamage, type CritLevel, type Prepared } from './prepare';
 import { DEFAULT_TIME_LIMIT, fixedCritOf, type SolveQuery } from './query';
 import { SLOT_KINDS, type GameData, type ItemVariant, type SlotKind } from './types';
@@ -118,7 +120,7 @@ interface Picked {
 	counts: Map<number, number>; // candidate index -> copies
 }
 
-function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked & { hall?: string[] } {
+function extract(r: LpRun, model: BuiltModel, prep: Prepared, pctMax = 0): Picked & { hall?: string[] } {
 	const variants: ItemVariant[] = [];
 	const counts = new Map<number, number>();
 	for (const { name, cand } of model.xVars) {
@@ -134,19 +136,27 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared): Picked & { hall?:
 	}
 	const exos = model.exoVars.map((e) => e.offer);
 	const exoCounts = model.exoVars.map((e) => Math.round(r.values.get(e.name) ?? 0));
-	if (!model.transVars.length) {
+	if (!model.transVars.length && !model.pctVars.length) {
 		return { variants: exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants, allocation, counts };
 	}
 	const runes = model.transVars.map((t) => t.rune);
 	const runeCounts = model.transVars.map((t) => Math.round(r.values.get(t.name) ?? 0));
-	const placed = placeFinalities(variants, exos, exoCounts, runes, runeCounts);
-	return { variants: placed.variants, allocation, counts, hall: placed.hall };
+	const overs = model.pctStatVars.map((p) => [p.stat, Math.round(r.values.get(p.name) ?? 0)] as const);
+	const pct = overs.length
+		? {
+				max: pctMax,
+				stat: overs[0][0],
+				counts: model.pctVars.map((p) => [p.room, Math.round(r.values.get(p.name) ?? 0)] as [number, number])
+			}
+		: undefined;
+	const placed = placeFinalities(variants, exos, exoCounts, runes, runeCounts, pct);
+	return { variants: pct ? spreadPct(placed.variants, Object.fromEntries(overs)) : placed.variants, allocation, counts, hall: placed.hall };
 }
 
-/** Solves again of one model with a new placement cut (trans runes), at most. */
+/** Solves again of one model with a new placement cut (trans runes, % Dommages overs), at most. */
 const MAX_HALL_RETRIES = 3;
 
-/** A build's item as a candidate of the model: its key without the exo or trans the solver added. */
+/** A build's item as a candidate of the model: its key without the exo, trans or over the solver added. */
 const candidateKey = (v: ItemVariant) => v.key.split('+')[0];
 
 /** Above this many candidates, modelling every set bonus at once makes HiGHS stall for minutes. */
@@ -197,6 +207,11 @@ function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltM
 	for (const { name, rune } of model.transVars) {
 		start.set(name, build.variants.filter((v) => v.trans && v.trans.stat === rune.stat && v.trans.rank === rune.rank).length);
 	}
+	// % Dommages overs the build has (each fills its item's room)
+	const pct = pctTotals(build.variants);
+	const sizes = build.variants.map((v) => Object.values(v.pctOver ?? {}).reduce((a: number, x) => a + (x ?? 0), 0));
+	for (const { name, room } of model.pctVars) start.set(name, sizes.filter((n) => n === room).length);
+	for (const { name, stat } of model.pctStatVars) start.set(name, pct[stat] ?? 0);
 	// floor(characteristic / 10) helpers
 	for (const { name, from, div } of model.derivedVars) start.set(name, Math.floor((build.evaluation.total[from] ?? 0) / div));
 	// characteristic points, cheapest tiers first
@@ -400,7 +415,7 @@ async function search(
 	};
 	const build = (p: Prepared, q: SolveQuery, o: ModelOptions) => buildModel(p, q, { ...o, hallCuts });
 
-	const evaluate = (p: Picked) => {
+	const evaluateAs = (p: Picked) => {
 		const evaluation = evaluateBuild(
 			p.variants,
 			prep.sets,
@@ -414,7 +429,7 @@ async function search(
 		);
 		return { ...p, evaluation, score: exactScore(query, evaluation) };
 	};
-	type Evaluated = ReturnType<typeof evaluate>;
+	type Evaluated = ReturnType<typeof evaluateAs>;
 
 	let bestSoFar: Evaluated | undefined;
 	const snapshotOf = (b: Evaluated): SolveResult => ({
@@ -447,6 +462,15 @@ async function search(
 			if (Math.abs(pa - pb) > 1e-6 * Math.max(1, pb)) return pa < pb;
 		}
 		return a.score > b.score + 1e-9;
+	};
+	/** % Dommages overs: the total per item, and the stats they can go in. */
+	const pctMax = query.pctPerItem ?? 0;
+	const overStats = pctStats(prep, query);
+	/** A build scored exactly, its % Dommages overs shared between the stats the best way. */
+	const evaluate = (p: Picked): Evaluated => {
+		const b = evaluateAs(p);
+		if (!overStats.length || !p.variants.some((v) => v.pctOver)) return b;
+		return bestSpread(b, overStats, (variants) => evaluateAs({ ...p, variants }), better);
 	};
 	/**
 	 * Every valid build the search met, the best one per set of items: the alternatives (Stuff
@@ -490,12 +514,12 @@ async function search(
 		}
 	};
 	const listen = (m: BuiltModel) => (values: Map<string, number>) =>
-		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prep)));
+		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prep, pctMax)));
 
 	const combo = prep.combo;
 	const zeroTaylor: TaylorPoint = ZERO_TAYLOR;
 	const hasMultipliers =
-		!!combo && (prep.directions.has('spellDmgPct') || prep.directions.has('rangedDmgPct') || prep.directions.has('meleeDmgPct'));
+		!!combo && (['spellDmgPct', 'rangedDmgPct', 'meleeDmgPct', 'finalDmgPct'] as const).some((k) => prep.directions.has(k));
 
 	// Phase 1: a fast model (no set bonuses, no Dracorunes, no trans runes) gives a first valid build and tells
 	// whether the targets look reachable. If it fails, minimize the weighted shortfall on the
@@ -506,9 +530,11 @@ async function search(
 	const first: CritLevel[] = [prep.levels[0]];
 	const fast = { noSets: true };
 	const prepFast =
-		query.allowDracorunes || query.allowTrans ? prepare(data, { ...query, allowDracorunes: false, allowTrans: false }, element) : prep;
-	/** The fast models leave trans runes out too (like exos, they make the first build slower). */
-	const queryFast: SolveQuery = { ...query, allowTrans: false };
+		query.allowDracorunes || query.allowTrans || pctMax
+			? prepare(data, { ...query, allowDracorunes: false, allowTrans: false, pctPerItem: 0 }, element)
+			: prep;
+	/** The fast models leave trans runes and % Dommages overs out too (like exos, they make the first build slower). */
+	const queryFast: SolveQuery = { ...query, allowTrans: false, pctPerItem: 0 };
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prepFast)));
 	onProgress({ key: 'first' });
@@ -574,7 +600,7 @@ async function search(
 			});
 			// the local search then reduces the shortfall further, in small models
 			const rp = await run(mp, fastSeed ? startFor(fastSeed, mp, prep) : undefined, budget / 5, listen(mp));
-			seed = ok(rp) ? evaluate(extract(rp, mp, prep)) : fastSeed;
+			seed = ok(rp) ? evaluate(extract(rp, mp, prep, pctMax)) : fastSeed;
 			if (!seed) {
 				const message: SolveMsg = { key: timeLimited ? 'noBuildTime' : 'noBuildLocked' };
 				return { status: 'infeasible', builds: [], info: info(), message };
@@ -600,12 +626,12 @@ async function search(
 	const taylorOf = (b: Evaluated): TaylorPoint => {
 		if (!combo || !hasMultipliers) return zeroTaylor;
 		const tot = b.evaluation.total;
-		const at = (g: RangeKind) => ({
-			E0: comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g, 'spell', fixedCritOf(query.critMode)),
-			W0: comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g, 'weapon', fixedCritOf(query.critMode)),
-			m: tot[rangeStat(g)] ?? 0
-		});
-		return { m1: tot.spellDmgPct ?? 0, mw: tot.weaponDmgPct ?? 0, ranged: at('ranged'), melee: at('melee') };
+		const at = (g: RangeKind) => {
+			const pre = (cls: LineClass) =>
+				comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g, cls, fixedCritOf(query.critMode));
+			return { E0: pre('spell'), W0: pre('weapon'), P0: pre('flat'), m: tot[rangeStat(g)] ?? 0 };
+		};
+		return { m1: tot.spellDmgPct ?? 0, mw: tot.weaponDmgPct ?? 0, mf: tot.finalDmgPct ?? 0, ranged: at('ranged'), melee: at('melee') };
 	};
 	/**
 	 * Critique valued around a build (local search, "expected" crit mode): each critting spell's
@@ -620,6 +646,7 @@ async function search(
 		const tay = taylorOf(b);
 		const A = 1 + tay.m1 / 100;
 		const Aw = 1 + tay.mw / 100;
+		const F = 1 + tay.mf / 100;
 		const spells = combo
 			.filter(({ spell }) => canCrit(spell))
 			.map(({ spell, casts, range = query.range }) => {
@@ -628,7 +655,7 @@ async function search(
 					const f = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), 'flat');
 					const w = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), spell.weapon ? 'weapon' : 'spell');
 					const mul = spell.weapon ? Aw : A;
-					return (evalLinear(f, tot) + (f.post ?? 0) + (evalLinear(w, tot) * mul * B + (w.post ?? 0))) / (A * B || 1);
+					return (evalLinear(f, tot) * F + (f.post ?? 0) + (evalLinear(w, tot) * mul * B * F + (w.post ?? 0))) / (A * B || 1);
 				};
 				return { cap: 100 - spell.critChance, gain: (casts * (at(1) - at(0))) / 100, mult: B };
 			});
@@ -678,7 +705,7 @@ async function search(
 			const m = build(sub, query, o);
 			const r = await run(m, banned ? undefined : startFor(cur, m, sub), cap);
 			if (!ok(r)) return undefined;
-			const p = extract(r, m, sub);
+			const p = extract(r, m, sub, pctMax);
 			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) return { build: evaluate(p), opts: o };
 		}
 	};
@@ -773,7 +800,8 @@ async function search(
 	/**
 	 * Exact single swaps. The models rank items with a linearised objective, so a swap they did
 	 * not take can still be better once set bonuses, multipliers and floors are counted exactly.
-	 * With trans runes on, also each worn item's trans changed (or added, or taken off).
+	 * With trans runes or % Dommages overs on, also each worn item's trans or over changed (or added,
+	 * or taken off).
 	 * Takes the best such swap until none is left: the result then never shows a better item in
 	 * its "À la place" list.
 	 */
@@ -789,11 +817,13 @@ async function search(
 			const cur = (best as Best).build;
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;
-			// trans runes: each worn item with another trans (or none), scored exactly
-			for (const v of query.allowTrans ? cur.variants : []) {
+			// each worn item with another trans, a % Dommages over, or none, scored exactly
+			for (const v of query.allowTrans || overStats.length ? cur.variants : []) {
 				if (v.exo) continue;
-				const bare = withoutTrans(v);
-				const options = [bare, ...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r))];
+				const bare = withoutTrans(withoutPct(v));
+				const options = [bare];
+				if (query.allowTrans) options.push(...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r)));
+				if (overStats.length && !v.pctOver) options.push(withPct(bare, { [overStats[0]]: pctRoom(bare, pctMax) }));
 				for (const w of options) {
 					if (w.key === v.key) continue;
 					const variants = cur.variants.map((x) => (x === v ? w : x));
@@ -868,6 +898,7 @@ async function search(
 				const E0 = comboPreMultiplier(comboAt(combo, g, query.range), cur.evaluation.total, query.targetRes, g);
 				add('spellDmgPct', (dw * E0) / 100);
 				add(rangeStat(g), (dw * E0) / 100);
+				if (query.maxPassives) add('finalDmgPct', (dw * E0) / 100);
 			}
 		}
 		const score = (c: (typeof prep.candidates)[number], v: Partial<Record<StatKey, number>>) => {
@@ -907,7 +938,7 @@ async function search(
 			const m = build(sub, query, o);
 			const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
 			if (!ok(r)) return false;
-			p = extract(r, m, sub);
+			p = extract(r, m, sub, pctMax);
 			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) break;
 		}
 		const b = evaluate(p);
@@ -977,8 +1008,14 @@ async function search(
 		polish();
 		if (bestSoFar && better(bestSoFar, best.build)) best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
 	}
-	// The first build has no trans (the fast model leaves them out): the best ones at once.
-	if (query.allowTrans) polish();
+	// The first build has no trans and no % Dommages over (the fast model leaves them out): an over
+	// on every item it fits on, then the best trans, at once.
+	if (best && overStats.length) {
+		const cur = (best as Best).build;
+		const b = evaluate({ ...cur, variants: fillPct(cur.variants, pctMax, overStats[0]) });
+		if (take(b, fullOpts(b))) offer(b);
+	}
+	if (query.allowTrans || overStats.length) polish();
 	if (depth !== 'full') {
 		if (depth === 'pairs') await settle([2]);
 		else polish();
@@ -1068,7 +1105,7 @@ async function search(
 		const m = build(prep, query, { ...winner.opts, cuts });
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
 		if (!ok(r)) break;
-		const b = evaluate(extract(r, m, prep));
+		const b = evaluate(extract(r, m, prep, pctMax));
 		cuts.push(cutOf(b, m));
 		const k = itemsKey(b);
 		if (seen.has(k) || !real(b)) continue;

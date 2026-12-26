@@ -42,6 +42,8 @@ const full = (): SolveQuery =>
 			{ stat: 'intelligence', value: 0.5, count: 2 }
 		],
 		allowTrans: true,
+		pctPerItem: 10,
+		maxPassives: true,
 		critStep: 5,
 		timeLimit: 3600
 	});
@@ -86,6 +88,8 @@ describe('compact share links', () => {
 				['32121'],
 				['14162:ivoire:water:neutral+trans:critDamage:pata'],
 				['32238+trans:rangedDmgPct:ta'],
+				['14095:ivoire:water:neutral+pct:spellDmgPct:2:rangedDmgPct:1'],
+				['14096+pct:weaponDmgPct:10'],
 				['7754']
 			],
 			a: { intelligence: 398, vitality: 3 }

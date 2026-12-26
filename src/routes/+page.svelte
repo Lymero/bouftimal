@@ -20,6 +20,7 @@
 	} from '#lib/core/query.ts';
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
+	import { MAX_PCT_PER_ITEM } from '#lib/core/pctOver.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
 	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
@@ -47,12 +48,14 @@
 	let stopped = $state(false);
 	let elapsedMs = $state(0);
 
+	/** % Dommages finaux only comes from passives: nothing to ask for or to weigh. */
+	const PICKABLE_STATS = STAT_KEYS.filter((k) => k !== 'finalDmgPct');
 	const targetStats: Array<{ value: TargetStat; label: string }> = $derived([
 		{ value: 'resPctAll', label: t.resPctAll },
 		{ value: 'resFixedAll', label: t.resFixedAll },
-		...STAT_KEYS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
+		...PICKABLE_STATS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
 	]);
-	const statOptions = $derived(STAT_KEYS.map((k) => ({ value: k as string, label: statLabels[k] })));
+	const statOptions = $derived(PICKABLE_STATS.map((k) => ({ value: k as string, label: statLabels[k] })));
 	/** A stat menu without the stats other rows already use (`keep`: the row's own stat). */
 	const unused = <T extends { value: string }>(options: T[], used: readonly string[], keep?: string) =>
 		options.filter((o) => o.value === keep || !used.includes(o.value));
@@ -835,12 +838,22 @@
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
 							{/each}
 						</div>
-						<!-- runes de transcendance: one per item, on items without an exo/over -->
+						<!-- runes de transcendance and % Dommages overs: one per item, on items without an exo/over -->
 						<div class="opts trans-opts">
 							<label class="opt" title={t.allowTransHelp}>
 								<span>{t.allowTrans}</span>
 								<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
 							</label>
+							<div class="opt" title={t.pctPerItemHelp}>
+								<span>{t.pctPerItem}</span>
+								<Select
+									look="pill"
+									align="end"
+									label={t.pctPerItem}
+									bind:value={() => query.pctPerItem ?? 0, (v) => (query.pctPerItem = v)}
+									options={Array.from({ length: MAX_PCT_PER_ITEM + 1 }, (_, n) => ({ value: n, label: n ? t.pctUpTo(n) : t.pctNone }))}
+								/>
+							</div>
 						</div>
 					</fieldset>
 				</div>
@@ -1028,6 +1041,10 @@
 									]}
 								/>
 							</div>
+							<label class="opt" title={t.maxPassivesHelp}>
+								<span>{t.maxPassives}</span>
+								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
+							</label>
 							<!-- Resistances of the target the damage is counted against (none by default). -->
 							<details class="opt-adv" bind:open={resOpen}>
 								<summary class="opt">

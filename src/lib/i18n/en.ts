@@ -178,6 +178,16 @@ const t: Messages = {
 	allowTransHelp:
 		"The solver may add a transcendence rune (Ta, Pata, Rata: +2% Critical, +8 Critical Damage, +1% Spell Damage…) to items: one per item, never on an item with an exo or an over, and under the stat's threshold (the item's line may not be above the rune's maximum: 2% Critical for Pata Cri, 6% for Ta Cri, 301 Vitality for Ta Vi…).",
 	transTag: 'Trans to make',
+	pctPerItem: '% Damage per item',
+	pctPerItemHelp:
+		"The solver may add a % Damage over to items, split between spell and ranged, melee or weapon damage. The total per item, its own line included, never goes above this maximum. It takes the place of the item's exo, over or trans. Not on Dofus, trophies, pets, mounts and shields.",
+	pctNone: 'None',
+	pctUpTo: (n) => `up to ${n}%`,
+	pctTag: 'Over to make',
+	maxPassives: 'Passives at maximum',
+	maxPassivesHelp:
+		"Counts the passives that raise your damage as if they were active, at their maximum: Turquoise, Crimson and Vulbis Dofus, Dofzzbz and Bram Worldbeard's Crown (+10% final), Ebony Dofus (+10% ranged and melee), Death-Defying (+7% final), Oto Mustam's Ardour (+4% final), Lady Jhessica's Courage (+4% spells).",
+	passiveTag: 'Passive counted',
 	searchItem: 'Search an item…',
 	itemsHint: 'Search an item to impose or exclude it.',
 	solve: 'Optimize',
@@ -299,7 +309,8 @@ export const enDict: Dict = {
 		weaponPower: 'Weapon Skill',
 		trapDamage: 'Trap Damage',
 		trapPower: 'Trap Power',
-		reflect: 'Reflect'
+		reflect: 'Reflect',
+		finalDmgPct: 'Final Damage (%)'
 	},
 	slotLabels: {
 		amulet: 'Amulet',

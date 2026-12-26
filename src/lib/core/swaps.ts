@@ -5,7 +5,8 @@
  * "À la place" panel (so both always agree).
  */
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
-import { maxCopies, resolveItemStats } from './items';
+import { maxCopies } from './items';
+import { plainVariant } from './passives';
 import type { SolveQuery } from './query';
 import type { Combo } from './damage';
 import { capped, type StatKey } from './stats';
@@ -76,7 +77,7 @@ export function slotSwaps(
 		if (item.twoHanded && hasShield) continue;
 		if (item.slot === 'shield' && twoHandedWeapon) continue;
 		if (item.prysmaradite && otherPrysma) continue;
-		const next = [...others, { item, key: String(item.id), stats: resolveItemStats(item, query.rollMode) }];
+		const next = [...others, plainVariant(item, query)];
 		const { evaluation, score } = evaluateVariants(ctx, next, allocation);
 		const breaks =
 			evaluation.unmetConditions.length > current.unmetConditions.length ||

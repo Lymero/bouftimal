@@ -57,7 +57,9 @@ export const STAT_KEYS = [
 	'weaponPower',
 	'trapDamage',
 	'trapPower',
-	'reflect'
+	'reflect',
+	/** % Dommages finaux: only from item passives (see passives.ts). */
+	'finalDmgPct'
 ] as const;
 
 export type StatKey = (typeof STAT_KEYS)[number];

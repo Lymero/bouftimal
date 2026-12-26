@@ -90,15 +90,15 @@ function ownStats(level: number): StatVec {
 const SCROLL = 100;
 const POINT_ORDER: Characteristic[] = ['vitality', 'wisdom', 'strength', 'intelligence', 'chance', 'agility'];
 
-/** What Dracorunes, exos and trans runes change, summed over the build (item stats vs their plain roll). */
+/** What Dracorunes, exos, trans runes and overs change, summed over the build (item stats vs their plain roll, passives aside). */
 export function smithmagicDelta(variants: readonly ItemVariant[], rollMode: RollMode): StatVec {
 	const out: StatVec = {};
 	for (const v of variants) {
-		if (!v.rune && !v.exo && !v.trans) continue;
+		if (!v.rune && !v.exo && !v.trans && !v.pctOver) continue;
 		const base = resolveItemStats(v.item, rollMode);
 		const keys = new Set([...Object.keys(base), ...Object.keys(v.stats)] as StatKey[]);
 		for (const k of keys) {
-			const d = (v.stats[k] ?? 0) - (base[k] ?? 0);
+			const d = (v.stats[k] ?? 0) - (base[k] ?? 0) - (v.passive?.[k] ?? 0);
 			if (d) out[k] = (out[k] ?? 0) + d;
 		}
 	}

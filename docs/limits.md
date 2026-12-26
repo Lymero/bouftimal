@@ -24,9 +24,14 @@
 - **Trans runes**: the caps come from the Dofus wiki, which has no Neutral line, so Neutral damage
   and resistance runes take the other elements' values. The rune's own level is not checked
   against the item's.
-- **Item passives** (Dofus, legendary items) are shown in the tooltip but not counted. One
+- **Item passives** (Dofus, legendary items) are shown in the tooltip but not counted, unless
+  "Passifs au maximum" is on (see [features.md](features.md#passives-at-their-maximum)). One
   exception, listed in `PASSIVE_STATS` (`scripts/normalize.ts`): the Dofus Tacheté counts as
   +20 Dommages, although in game the bonus only starts once the bearer has dealt damage that turn.
+- **Passives at their maximum** are assumed active whatever the combo: Turquoise without a crit, or
+  the Dofus Ébène's +10 % distance with ranged spells only (in game, melee hits raise it).
+- **% Dommages finaux**: several bonuses are added up, then multiply every line, poisons included.
+  To check in game: no source found says how they combine.
 - **Item conditions** are checked against your total stats, including the item itself.
 - **Unusable items** (game-master items, items reserved to one named character) are left out of
   the data.

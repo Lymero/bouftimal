@@ -17,6 +17,7 @@
  */
 import { ELEMENT_DAMAGE, ELEMENT_RES_FIXED, ELEMENT_RES_PCT, ELEMENT_STAT, ELEMENTS, type StatKey } from './stats';
 import { exoEligible, type ExoOffer } from './exo';
+import { pctRoom, withPct } from './pctOver';
 import type { Item, ItemVariant } from './types';
 
 export type TransRank = 'ta' | 'pata' | 'rata';
@@ -177,12 +178,15 @@ export function canTransItem(item: Item): boolean {
 
 /** Whether a variant can still take a trans (forgemageable, no exo or trans yet). */
 export function canTrans(v: ItemVariant): boolean {
-	return canTransItem(v.item) && !v.exo && !v.trans;
+	return canTransItem(v.item) && !v.exo && !v.trans && !v.pctOver;
 }
 
 /** Whether this rune can go on this variant (cap, no exo/trans, no elemental trans on a Dracorune). */
 export function transEligible(v: ItemVariant, r: TransRune): boolean {
-	return canTrans(v) && !(v.rune && DRACORUNE_STATS.has(r.stat)) && transFits(v.stats, r);
+	if (!canTrans(v) || (v.rune && DRACORUNE_STATS.has(r.stat))) return false;
+	// a passive counted in the stats is not a line of the item
+	const passive = v.passive?.[r.stat];
+	return transFits(passive ? { ...v.stats, [r.stat]: (v.stats[r.stat] ?? 0) - passive } : v.stats, r);
 }
 
 /** The best trans of each stat that fits on this variant (higher ranks first). */
@@ -225,6 +229,8 @@ export function withoutTrans(v: ItemVariant): ItemVariant {
 /** Key of an exo or trans kind in a placement cut. */
 export const exoKindKey = (e: { stat: StatKey; value: number }) => `e:${e.stat}:${e.value}`;
 export const transKindKey = (r: TransRune) => `t:${r.stat}:${r.rank}`;
+/** Key of the % Dommages overs on items with `room` left for one (see pctOver.ts). */
+export const pctKindKey = (room: number) => `p:${room}`;
 
 export interface Placement {
 	variants: ItemVariant[];
@@ -239,20 +245,23 @@ export interface Placement {
 /**
  * Places the exos (exoCounts[j] of exos[j]) and the trans runes (runeCounts[j] of runes[j]) on the
  * worn items, at most one per item, by bipartite matching, exos first. Units that can't be placed
- * are left out, and `hall` says why.
+ * are left out, and `hall` says why. `pct`: % Dommages overs too, `counts` of them per room left on
+ * the item, all in `stat` (the caller shares them between the stats, see spreadPct).
  */
 export function placeFinalities(
 	variants: ItemVariant[],
 	exos: readonly ExoOffer[],
 	exoCounts: number[],
 	runes: readonly TransRune[],
-	runeCounts: number[]
+	runeCounts: number[],
+	pct?: { max: number; stat: StatKey; counts: Array<[room: number, count: number]> }
 ): Placement {
-	type Unit = { exo?: ExoOffer; rune?: TransRune; key: string };
+	type Unit = { exo?: ExoOffer; rune?: TransRune; room?: number; key: string };
 	const units: Unit[] = [];
 	exos.forEach((e, j) => {
 		for (let k = 0; k < (exoCounts[j] ?? 0); k++) units.push({ exo: e, key: exoKindKey(e) });
 	});
+	for (const [room, count] of pct?.counts ?? []) for (let k = 0; k < count; k++) units.push({ room, key: pctKindKey(room) });
 	const transUnits: Unit[] = [];
 	runes.forEach((r, j) => {
 		for (let k = 0; k < (runeCounts[j] ?? 0); k++) transUnits.push({ rune: r, key: transKindKey(r) });
@@ -261,7 +270,10 @@ export function placeFinalities(
 	transUnits.sort((a, b) => a.rune!.cap - b.rune!.cap);
 	units.push(...transUnits);
 	if (!units.length) return { variants };
-	const fits = (u: Unit, v: ItemVariant) => (u.exo ? !v.exo && !v.trans && exoEligible(v.item, u.exo.stat) : transEligible(v, u.rune!));
+	const fits = (u: Unit, v: ItemVariant) => {
+		if (u.exo) return !v.exo && !v.trans && exoEligible(v.item, u.exo.stat);
+		return u.room !== undefined ? pctRoom(v, pct!.max) === u.room : transEligible(v, u.rune!);
+	};
 	const owner: Array<number | undefined> = variants.map(() => undefined);
 	let visited: Set<number>;
 	const tryUnit = (u: number, seen: Set<number>): boolean => {
@@ -286,6 +298,7 @@ export function placeFinalities(
 		const u = owner[i] === undefined ? undefined : units[owner[i]!];
 		if (!u) return v;
 		if (u.rune) return withTrans(v, u.rune);
+		if (u.room !== undefined) return withPct(v, { [pct!.stat]: u.room });
 		const e = u.exo!;
 		return {
 			...v,

@@ -14,6 +14,7 @@ import {
 } from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
+import { MAX_PCT_PER_ITEM } from './pctOver';
 
 export type TargetOp = '>=' | '<=' | '=';
 /** Pseudo-stats expanded into one target per element. */
@@ -87,6 +88,10 @@ export interface SolveQuery {
 	exos?: ExoOffer[];
 	/** Let the solver add a rune de transcendance to items (one per item, not on an exo/over item). */
 	allowTrans?: boolean;
+	/** Highest total of % Dommages per item the solver may reach with overs (0 or unset: none, see pctOver.ts). */
+	pctPerItem?: number;
+	/** Count the % Dommages passives of items at their maximum (see passives.ts). */
+	maxPassives?: boolean;
 	/** Finer crit search: try a crit level every `critStep` % (slower; default: 25 % steps, at most 6 levels). */
 	critStep?: number;
 	/** Total time budget in seconds (the best build found so far is returned when it runs out). */
@@ -228,6 +233,8 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
 			.map((e) => ({ stat: e.stat, value: Number(e.value), count: int(e.count, 1, 1, 15) })),
 		allowTrans: bool(q.allowTrans, false),
+		pctPerItem: int(q.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
+		maxPassives: bool(q.maxPassives, false),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,
 		timeLimit: int(q.timeLimit, DEFAULT_TIME_LIMIT, 3, 3600)

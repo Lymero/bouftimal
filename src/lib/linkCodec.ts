@@ -22,7 +22,8 @@ const STATS = [
 	'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct', 'spellResPct', 'weaponResPct', 'rangedResPct', 'meleeResPct',
 	'weaponPower', 'trapDamage', 'trapPower', 'reflect',
 	// target-only pseudo-stats
-	'resPctAll', 'resFixedAll'
+	'resPctAll', 'resFixedAll',
+	'finalDmgPct'
 ]; // prettier-ignore
 const CHARACTERISTICS = ['vitality', 'wisdom', 'strength', 'intelligence', 'chance', 'agility'];
 /** '' first: no element (an Ébène has no from/to; a weapon hit without forgemagie). */
@@ -43,7 +44,7 @@ const RANGES = ['', 'ranged', 'melee'];
 export const LINKED_QUERY_FIELDS = [
 	'character', 'targets', 'weights', 'spellId', 'combo', 'damageWeight', 'range', 'targetRes', 'critMode',
 	'rollMode', 'allowDracorunes', 'lockedItems', 'excludedItems', 'alternatives', 'minSetItemLevel',
-	'setLevelGap', 'exos', 'allowTrans', 'critStep', 'timeLimit'
+	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'maxPassives', 'critStep', 'timeLimit'
 ]; // prettier-ignore
 
 class Writer {
@@ -172,7 +173,10 @@ function writeQuery(w: Writer, q: SolveQuery) {
 			(q.allowTrans ? 8 : 0) |
 			(q.range === 'melee' ? 16 : 0) |
 			(Math.max(0, CRIT_MODES.indexOf(q.critMode)) << 5) |
-			(Math.max(0, ROLL_MODES.indexOf(q.rollMode)) << 7)
+			(Math.max(0, ROLL_MODES.indexOf(q.rollMode)) << 7) |
+			// (links older than these two options have 0 here: off)
+			((q.pctPerItem ?? 0) << 9) |
+			(q.maxPassives ? 1 << 13 : 0)
 	);
 	w.points(ch.allocation);
 	w.uint(q.targets.length);
@@ -287,6 +291,8 @@ function readQuery(r: Reader): SolveQuery {
 		rollMode: ROLL_MODES[(flags >> 7) & 3],
 		allowDracorunes: !!(flags & 4),
 		allowTrans: !!(flags & 8),
+		pctPerItem: (flags >> 9) & 15,
+		maxPassives: !!(flags & (1 << 13)),
 		lockedItems,
 		excludedItems,
 		alternatives,
@@ -298,25 +304,54 @@ function readQuery(r: Reader): SolveQuery {
 	} as Partial<SolveQuery>);
 }
 
-/** Item flags: a Dracorune, a trans rune, an exo, or a key this format can't split (written whole). */
+/**
+ * Item flags: a Dracorune, a trans rune, an exo, or a key this format can't split (written whole).
+ * A trans and an exo never share an item: the two flags together mean a % Dommages over instead.
+ */
 const RUNE = 1,
 	TRANS = 2,
 	EXO = 4,
-	RAW = 8;
+	RAW = 8,
+	PCT = TRANS | EXO;
+/** The stats of a % Dommages over, each value one digit in base 16. */
+const PCT_STATS = ['spellDmgPct', 'rangedDmgPct', 'meleeDmgPct', 'weaponDmgPct'];
+/** Their order in a variant's key (PCT_STATS of core/pctOver.ts). */
+const PCT_KEY_ORDER = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct'];
+
+/** "stat:value:stat:value" as one number; undefined when it doesn't fit. */
+function pctDigits(text: string): number | undefined {
+	const parts = text.split(':');
+	let n = 0;
+	for (let i = 0; i < parts.length; i += 2) {
+		const s = PCT_STATS.indexOf(parts[i]);
+		const x = Number(parts[i + 1]);
+		if (s < 0 || !Number.isInteger(x) || x < 1 || x > 15) return undefined;
+		n += x * 16 ** s;
+	}
+	return n;
+}
 
 /** One item: its id gap from the item before and its flags, then what the flags announce. */
 function writeItem(w: Writer, [key, exoStat, exoValue]: LinkedItem, prevId: number) {
-	const m = /^(\d+)(?::([a-z]+):([a-z]*):([a-z]*))?(?:\+trans:([A-Za-z]+):([a-z]+))?$/.exec(key);
+	const m = /^(\d+)(?::([a-z]+):([a-z]*):([a-z]*))?(?:\+trans:([A-Za-z]+):([a-z]+)|\+pct:([A-Za-z0-9:]+))?$/.exec(key);
 	const rune = m?.[2] !== undefined ? [RUNES.indexOf(m[2]), ELEMENTS.indexOf(m[3]), ELEMENTS.indexOf(m[4])] : undefined;
 	const trans = m?.[5] !== undefined ? [STATS.indexOf(m[5]), TRANS_RANKS.indexOf(m[6])] : undefined;
-	const raw = !m || rune?.some((i) => i < 0) || trans?.some((i) => i < 0);
+	const pct = m?.[7] !== undefined && exoStat === undefined ? pctDigits(m[7]) : undefined;
+	// a trans and an exo on one item (no build has both) would read as an over: whole too
+	const raw =
+		!m ||
+		rune?.some((i) => i < 0) ||
+		trans?.some((i) => i < 0) ||
+		(trans && exoStat !== undefined) ||
+		(m[7] !== undefined && pct === undefined);
 	const id = Number(m?.[1] ?? key.split(/\D/)[0]) || 0;
-	const flags = raw ? RAW : (rune ? RUNE : 0) | (trans ? TRANS : 0);
+	const flags = raw ? RAW : (rune ? RUNE : 0) | (trans ? TRANS : 0) | (pct !== undefined ? PCT : 0);
 	w.int(((id - prevId) * 16) + (flags | (exoStat !== undefined ? EXO : 0))); // prettier-ignore
 	if (raw) w.str(key);
 	else {
 		if (rune) w.uint(rune[0] * 36 + rune[1] * 6 + rune[2]);
 		if (trans) w.uint(trans[0] * 3 + trans[1]);
+		if (pct !== undefined) w.uint(pct);
 	}
 	if (exoStat !== undefined) {
 		w.name(STATS, exoStat);
@@ -337,6 +372,11 @@ function readItem(r: Reader, prevId: number): [LinkedItem, number] {
 			const kind = RUNES[Math.floor(x / 36)];
 			if (kind === undefined) throw new Error('unknown rune');
 			key += `:${kind}:${ELEMENTS[Math.floor(x / 6) % 6]}:${ELEMENTS[x % 6]}`;
+		}
+		if ((flags & PCT) === PCT) {
+			const x = r.uint();
+			const lines = PCT_KEY_ORDER.map((s) => [s, Math.floor(x / 16 ** PCT_STATS.indexOf(s)) % 16] as const).filter(([, n]) => n);
+			return [[`${key}+pct:${lines.flat().join(':')}`], id];
 		}
 		if (flags & TRANS) {
 			const x = r.uint();

@@ -3,8 +3,9 @@
  * characteristic points, the item kept with its exo or trans), and all of them at once. Evaluated exactly,
  * like the "À la place" swaps.
  */
-import { resolveItemStats } from './core/items';
 import { resolveCombo } from './core/prepare';
+import { plainVariant } from './core/passives';
+import { withPct } from './core/pctOver';
 import { withTrans } from './core/trans';
 import type { SolveQuery } from './core/query';
 import type { SolvedBuild } from './core/solve';
@@ -25,11 +26,11 @@ export interface RuneValue {
 	stripped: SolvedBuild & { valid: boolean };
 }
 
-/** The same item without its Dracorune, keeping its exo or trans. */
+/** The same item without its Dracorune, keeping its exo, trans or % Dommages over. */
 export function withoutRune(v: ItemVariant, query: SolveQuery): ItemVariant {
 	if (!v.rune) return v;
-	const plain: ItemVariant = { item: v.item, key: String(v.item.id), stats: resolveItemStats(v.item, query.rollMode) };
-	const t = v.trans ? withTrans(plain, v.trans) : plain;
+	const plain = plainVariant(v.item, query);
+	const t = v.trans ? withTrans(plain, v.trans) : v.pctOver ? withPct(plain, v.pctOver) : plain;
 	if (!v.exo) return t;
 	return {
 		...t,

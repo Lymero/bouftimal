@@ -28,6 +28,7 @@ export const STAT_GROUPS: Array<{ group: 'characteristics' | 'damage' | 'resista
 			'weaponDmgPct',
 			'rangedDmgPct',
 			'meleeDmgPct',
+			'finalDmgPct',
 			'weaponPower',
 			'trapDamage',
 			'trapPower',

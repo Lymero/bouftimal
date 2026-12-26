@@ -4,6 +4,8 @@ import { buildsFromLink, decodeBuilds, encodeBuilds, linkedBuilds } from './buil
 import { decodeLink, encodeLink } from './linkCodec';
 import { dracoruneVariants } from './core/dracorune';
 import { resolveItemStats } from './core/items';
+import { plainVariant } from './core/passives';
+import { withPct } from './core/pctOver';
 import { resolveCombo } from './core/prepare';
 import { defaultQuery } from './core/query';
 import type { SolvedBuild } from './core/solve';
@@ -53,6 +55,24 @@ describe('builds in the share link', () => {
 		expect(r.builds[0].variants.map((v) => v.key).sort()).toEqual([hat.key, withExo.key].sort());
 		expect(r.builds[0].allocation).toEqual(build.allocation);
 		expect(r.builds[0].score).toBeCloseTo(build.score, 6);
+	});
+
+	it('round-trips % Dommages overs and passives, scored the same; refuses an impossible over', () => {
+		const q = { ...query, pctPerItem: 3, maxPassives: true };
+		const vulbis = plainVariant(
+			data.items.find((i) => i.id === 6980)!,
+			q
+		);
+		const variants = [withPct(hat, { spellDmgPct: 2, rangedDmgPct: 1 }), withPct(cloak, { rangedDmgPct: 3 }), vulbis];
+		const b = { variants, allocation, ...evaluateVariants({ ...ctx, query: q }, variants, allocation) };
+		const link = decodeLink(encodeLink(q, linkedBuilds([b])))!;
+		const r = buildsFromLink(link.builds, data, link.query)!.builds[0];
+		const byKey = (vs: ItemVariant[]) => [...vs].sort((x, y) => x.key.localeCompare(y.key));
+		expect(byKey(r.variants)).toEqual(byKey(variants));
+		expect(r.evaluation.total.finalDmgPct).toBe(10);
+		expect(r.score).toBeCloseTo(b.score, 6);
+		for (const key of [`${cloak.key}+pct:ap:1`, `${cloak.key}+pct:spellDmgPct:99`, '6980+pct:spellDmgPct:1'])
+			expect(buildsFromLink([{ i: [[key]], a: {} }], data, q)).toBeNull();
 	});
 
 	it('round-trips trans runes, also on a Dracorune variant', () => {

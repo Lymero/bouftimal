@@ -5,8 +5,10 @@
 import { DERIVED_STATS, baseLife } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
 import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
-import { dracoruneVariants, type VariantFilter } from './dracorune';
-import { maxCopies, resolveItemStats } from './items';
+import { type VariantFilter } from './dracorune';
+import { maxCopies } from './items';
+import { plainVariant, runeVariants } from './passives';
+import { pctRoom } from './pctOver';
 import { bestTransRunes } from './trans';
 import { spellAtLevel, weaponHitSpell } from './spells';
 import {
@@ -79,6 +81,7 @@ export function computeDirections(
 	}
 	if (combo && (query.damageWeight ?? 1) !== 0) {
 		for (const k of comboDamageStats(combo, query.range, fixedCritOf(query.critMode))) mergeDir(dirs, k, 1);
+		if (query.maxPassives) mergeDir(dirs, 'finalDmgPct', 1);
 	}
 	for (const t of targets) mergeDir(dirs, t.stat, t.op === '>=' ? 1 : t.op === '<=' ? -1 : 0);
 	// Item conditions: "more" helps satisfy ">" conditions. "<" conditions are only common for
@@ -144,6 +147,7 @@ export function dominanceSpec(
 		mergeDir(dims, 'spellDmgPct', 1);
 		if (combo.some(({ spell }) => spell.weapon)) mergeDir(dims, 'weaponDmgPct', 1);
 		for (const g of RANGES) if (comboAt(combo, g, query.range).length) mergeDir(dims, rangeStat(g), 1);
+		if (query.maxPassives) mergeDir(dims, 'finalDmgPct', 1);
 	}
 	if (levels.some((l) => (l.critMin ?? 0) > 0)) mergeDir(dims, 'crit', 1);
 	return { objectives, dims };
@@ -258,10 +262,20 @@ function transSafe(spec: DominanceSpec, wanted: StatKey[]) {
 	};
 }
 
-export function pruneDominated(cands: Candidate[], spec: DominanceSpec, locked: Set<number>, transStats: StatKey[] = []): Candidate[] {
+export function pruneDominated(
+	cands: Candidate[],
+	spec: DominanceSpec,
+	locked: Set<number>,
+	transStats: StatKey[] = [],
+	pctPerItem = 0
+): Candidate[] {
 	const sigs = new Map<Candidate, Signature>(cands.map((c) => [c, signature(c, spec)]));
 	const safe = transStats.length ? transSafe(spec, transStats) : undefined;
-	const dominates = (a: Candidate, b: Candidate) => isDominated(sigs.get(a)!, sigs.get(b)!, true) && (!safe || safe(a, b));
+	const dominates = (a: Candidate, b: Candidate) =>
+		isDominated(sigs.get(a)!, sigs.get(b)!, true) &&
+		(!safe || safe(a, b)) &&
+		// an item with more room for a % Dommages over may end up the better one
+		(!pctPerItem || pctRoom(a.variant, pctPerItem) >= pctRoom(b.variant, pctPerItem));
 	const bySlot = new Map<string, Candidate[]>();
 	for (const c of cands) {
 		const s = c.variant.item.slot;
@@ -410,11 +424,11 @@ export function prepare(data: GameData, query: SolveQuery, bestElement?: MainEle
 
 	const all: Candidate[] = [];
 	for (const { item, dnf, maxSetBonus } of base) {
-		const stats = resolveItemStats(item, query.rollMode);
+		const plain = plainVariant(item, query);
 		const copies = maxCopies(item);
-		all.push({ variant: { item, key: String(item.id), stats }, dnf, copies, maxSetBonus });
+		all.push({ variant: plain, dnf, copies, maxSetBonus });
 		if (query.allowDracorunes) {
-			for (const v of dracoruneVariants(item, stats, filter)) all.push({ variant: v, dnf, copies, maxSetBonus });
+			for (const v of runeVariants(plain, filter)) all.push({ variant: v, dnf, copies, maxSetBonus });
 		}
 	}
 	// Critique a target already requires: crit chances are estimated from at least that.
@@ -430,7 +444,8 @@ export function prepare(data: GameData, query: SolveQuery, bestElement?: MainEle
 			base.map((b) => b.dnf)
 		),
 		locked,
-		query.allowTrans ? [...dirs].filter(([, d]) => d === 1).map(([k]) => k) : []
+		query.allowTrans ? [...dirs].filter(([, d]) => d === 1).map(([k]) => k) : [],
+		query.pctPerItem
 	);
 	const sets = new Map(data.sets.map((s) => [s.id, s]));
 	return {

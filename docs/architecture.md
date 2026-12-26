@@ -54,7 +54,7 @@ All of these are constraints of the integer program:
 | "Bonus de panoplies < 2" | Counts n − 1 per set worn with n ≥ 2 items, so a trophy with it allows at most one set of 2 items |
 | Spell damage per hit | `base × (100 + carac + puissance) / 100 + dommages + dommages élément (+ dommages critiques)`, linear in item stats |
 | Crit chance | It multiplies damage, so the solver runs once per crit level (base, 25 %, 50 %, 75 %, 100 %) with "Critique ≥ level" as a constraint, and keeps the best |
-| `% dommages sorts` (spells), `% dommages d'armes` (weapon hits), `% distance / mêlée` | Linearized around the previous solution, then re-solved. Poisons and life-based lines get none of them |
+| `% dommages sorts` (spells), `% dommages d'armes` (weapon hits), `% distance / mêlée`, `% dommages finaux` (item passives) | Linearized around the previous solution, then re-solved. Poisons and life-based lines only get the last one |
 | Final score | Every final build is re-scored with the exact formula, with the in-game rounding |
 
 What characteristics add (totals checked against DofusBook; floors modelled exactly with one
@@ -99,6 +99,8 @@ and [search.md](search.md) (how the search spends its time).
 | `conditions.ts` | Item conditions parser (`CA>100&CP<12`, `PG=8`, `PL>50`, `pk<2`…) |
 | `dracorune.ts` | Dracorune rules (Ocre/Pourpre/Turquoise/Émeraude, Ivoire, Ébène) |
 | `exo.ts` | Exos and overs: which items can take them, placement by matching |
+| `pctOver.ts` | % Dommages overs: room on an item, sharing between the stats |
+| `passives.ts` | Passives counted at their maximum; an item as worn without forgemagie |
 | `trans.ts` | Runes de transcendance: the runes and their caps, trans variants |
 | `damage.ts` | Spell damage formula, target resistances, crit levels, linear form |
 | `query.ts` | The search query, its defaults, and sanitizing (links, old versions) |

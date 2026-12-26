@@ -179,6 +179,16 @@ const t: Messages = {
 	allowTransHelp:
 		'O solver pode adicionar uma runa de transcendência (Ta, Pata, Rata: +2% Crítico, +8 Danos críticos, +1% Danos de feitiços…) aos itens: uma por item, nunca num item com exo ou over, e abaixo do limite da característica (a linha do item não pode passar do máximo da runa: 2% Crítico para Pata Cri, 6% para Ta Cri, 301 Vitalidade para Ta Vi…).',
 	transTag: 'Trans a fazer',
+	pctPerItem: '% Danos por item',
+	pctPerItemHelp:
+		'O solver pode adicionar um over de % Danos aos itens, dividido entre feitiços e distância, corpo a corpo ou armas. O total por item, incluindo a própria linha, não passa deste máximo. Ele ocupa o lugar do exo, over ou trans do item. Não em Dofus, troféus, mascotes, montarias e escudos.',
+	pctNone: 'Nenhum',
+	pctUpTo: (n) => `até ${n}%`,
+	pctTag: 'Over a fazer',
+	maxPassives: 'Passivos no máximo',
+	maxPassivesHelp:
+		'Conta os passivos que aumentam os danos como se estivessem ativos, no máximo: Dofus Turquesa, Púrpura e Vulbis, Dofzzbz e Coroa de Bram Barba-Mundo (+10% finais), Dofus Ébano (+10% distância e corpo a corpo), Engana-a-Morte (+7% finais), Ímpeto de Oto Mustam (+4% finais), Coragem de Lady Jhéssica (+4% feitiços).',
+	passiveTag: 'Passivo contado',
 	searchItem: 'Buscar um item…',
 	itemsHint: 'Procure um item para impô-lo ou excluí-lo.',
 	solve: 'Otimizar',
@@ -301,7 +311,8 @@ export const ptDict: Dict = {
 		weaponPower: 'Domínio de arma',
 		trapDamage: 'Danos de armadilhas',
 		trapPower: 'Potência de armadilhas',
-		reflect: 'Reflexo de danos'
+		reflect: 'Reflexo de danos',
+		finalDmgPct: 'Danos finais (%)'
 	},
 	slotLabels: {
 		amulet: 'Amuleto',

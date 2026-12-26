@@ -55,7 +55,8 @@ export const statLabels: Record<StatKey, string> = {
 	weaponPower: "Maîtrise d'arme",
 	trapDamage: 'Dommages pièges',
 	trapPower: 'Puissance pièges',
-	reflect: 'Renvoi de dommages'
+	reflect: 'Renvoi de dommages',
+	finalDmgPct: 'Dommages finaux (%)'
 };
 
 export const slotLabels: Record<SlotKind, string> = {
@@ -267,6 +268,16 @@ export const fr = {
 	allowTransHelp:
 		'Le solveur peut ajouter une rune de transcendance (Ta, Pata, Rata : +2 % Critique, +8 Dommages Critiques, +1 % Dommages aux sorts…) aux objets : une par objet, jamais sur un objet qui a un exo ou un over, et sous le seuil de la caractéristique (la ligne de l’objet ne doit pas dépasser le maximum de la rune : 2 % Critique pour Pata Cri, 6 % pour Ta Cri, 301 Vitalité pour Ta Vi…).',
 	transTag: 'Trans à faire',
+	pctPerItem: '% Dommages par objet',
+	pctPerItemHelp:
+		'Le solveur peut ajouter un over de % Dommages aux objets, réparti entre sorts et distance, mêlée ou armes. Le total par objet, sa propre ligne comprise, ne dépasse pas ce maximum. Il prend la place de l’exo, de l’over ou de la trans de l’objet. Pas sur les Dofus, trophées, familiers, montures et boucliers.',
+	pctNone: 'Aucun',
+	pctUpTo: (n: number) => `jusqu’à ${n} %`,
+	pctTag: 'Over à faire',
+	maxPassives: 'Passifs au maximum',
+	maxPassivesHelp:
+		'Compte les passifs qui augmentent les dommages comme s’ils étaient actifs, à leur maximum : Turquoise, Pourpre, Vulbis, Dofoozbz et Brâm Barbe-Monde (+10 % finaux), Dofus Ébène (+10 % distance et mêlée), Trompe-la-Mort (+7 % finaux), Oto Mustam (+4 % finaux), Dame Jhessica (+4 % sorts).',
+	passiveTag: 'Passif compté',
 	searchItem: 'Chercher un objet…',
 	itemsHint: 'Cherchez un objet pour l’imposer ou l’exclure.',
 	solve: 'Optimiser',
