@@ -15,6 +15,7 @@ import {
 	damageCandidates,
 	resolveDamage,
 	resolveOptions,
+	subSpellLookups,
 	DAMAGE_EFFECTS,
 	type DamageCandidate,
 	type RawSpellEffect,
@@ -39,13 +40,13 @@ interface DetailSpell {
 }
 interface Details {
 	classSpells: DetailSpell[];
-	subSpells: Record<string, { level: { effects: RawSpellEffect[] } }>;
+	subSpells: Record<string, { level: { effects: RawSpellEffect[]; criticalEffect: RawSpellEffect[] } }>;
 }
 
 const GAME = 'static/data/game.json';
 const details: Details = JSON.parse(readFileSync(process.argv[2], 'utf8'));
 const game = JSON.parse(readFileSync(GAME, 'utf8')) as { spells: SpellData[] };
-const sub: SubSpellEffects = (id, grade) => details.subSpells[`${id}-${grade}`]?.level.effects;
+const subs = subSpellLookups((id, grade) => details.subSpells[`${id}-${grade}`]?.level);
 
 /** The lines the previous import kept: direct damage/steal, no duration, no sub-spells. */
 function oldLine(e: RawSpellEffect): SpellDamageLine | null {
@@ -62,7 +63,7 @@ const sig = (l: SpellDamageLine) => `${l.element}|${l.kind}`;
 const avg = (l: SpellDamageLine) => (l.min + l.max) / 2;
 
 /** Candidates of one effect list, each tagged with the position of its old line (if any). */
-function tagged(effects: RawSpellEffect[]) {
+function tagged(effects: RawSpellEffect[], sub: SubSpellEffects) {
 	const out: Array<{ cand: DamageCandidate; old?: number; direct: boolean }> = [];
 	let pos = 0;
 	effects.forEach((e, i) => {
@@ -107,9 +108,9 @@ let added = 0;
 let removed = 0;
 const stats: string[] = [];
 for (const d of details.classSpells) {
-	const opts = resolveOptions({ description: { fr: d.description ?? '' } }, d.breedId);
-	const tn = tagged(d.maxGrade.effects);
-	const tc = tagged(d.maxGrade.criticalEffect ?? []);
+	const opts = resolveOptions({ id: d.id, description: { fr: d.description ?? '' } }, d.breedId);
+	const tn = tagged(d.maxGrade.effects, subs.normal);
+	const tc = tagged(d.maxGrade.criticalEffect ?? [], subs.critical);
 	const existing = byId.get(d.id);
 	if (existing) {
 		const top = existing.grades.length - 1;

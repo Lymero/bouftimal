@@ -44,7 +44,15 @@
 
 - Left out: lines that need an in-fight state, a counter or a set-up. Torrent Arcanique, for
   example, is computed without its combination bonuses.
-- Counted: lines in the best, worst or a random element, and poisons (ticks × turns).
+- Left out too: the higher line on shielded targets (Flèche Perforante, Flèche d'Abolition), the
+  delayed hit of Flèche Persécutrice (target out of sight), and Concentration de Chakra, which
+  only hurts when a trap does: it is not in the spell list.
+- Lines that are alternatives count once, at the highest: Jormun (up to the Lance), Pyrolyse
+  (smallest Bellaura), Mot Alchimique (one element, the caster's best). See `SPELL_RULES` in
+  `scripts/normalize.ts`.
+- Counted: lines in the best, worst or a random element, and poisons.
+- **Poisons count one tick per cast**, however long they last (the owner's call). They can crit when
+  the spell can: the tick then uses the spell's critical roll.
 
 **Weapon hits**
 

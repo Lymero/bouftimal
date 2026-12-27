@@ -53,6 +53,10 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   to the general range).
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
+- Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by
+  another spell (Flèche Tyrannique, Flèche Fulminante, Vertèbre, Aiguille, Harmattan, Cryothérapie),
+  lines that are alternatives (Flèche Perforante, Flèche d'Abolition, Jormun, Pyrolyse, Mot
+  Alchimique), and conditional damage (Flèche Persécutrice, Concentration de Chakra).
 
 ### Features
 
@@ -141,6 +145,10 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   Neutral line); check in game.
 - % Dommages finaux: check in game that several bonuses add up (rather than multiply each other)
   and that they apply to poisons.
+- Poisons: check in game whether a tick takes fixed Dommages, Dommages critiques and % Dommages (the
+  solver gives it none). No reliable source: one player's forum post says fixed Dommages count.
+- Pandawa throws (Propulsion, Pandikulation, Eau-de-vie, Brancard, Cascade) and Moulin Rouge: check
+  in game that one target takes the hit once. The solver counts 2 (Cascade 3).
 - 42 · Hosting on Cloudflare: the repository is ready (`wrangler.jsonc`, `static/_headers`, build
   settings in `docs/development.md#deploy`); connect it in the Cloudflare dashboard.
 

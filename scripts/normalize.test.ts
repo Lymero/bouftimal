@@ -6,6 +6,7 @@ import {
 	normalizeItem,
 	normalizeSet,
 	normalizeSpell,
+	subSpellLookups,
 	spellDamageLines,
 	resolveOptions,
 	maskTokens,
@@ -309,6 +310,48 @@ describe('spell conditions (target masks, random, tooltip-only lines)', () => {
 					? [fx(98, 31, 'A,e5309')]
 					: undefined;
 		expect(spellDamageLines([fx(1160, 2, 'a,A', { diceSide: 1 })], sub)).toEqual([{ element: 'air', min: 31, max: 34, kind: 'damage' }]);
+	});
+
+	it('a critical hit casts sub-spells with their own critical effects (Flèche Tyrannique, Harmattan)', () => {
+		const level = (id: number) =>
+			id === 2
+				? { effects: [fx(99, 20, 'a,A', { triggers: 'TE' })], criticalEffect: [fx(99, 24, 'a,A', { triggers: 'TE' })] }
+				: { effects: [fx(98, 31, 'A')], criticalEffect: [] };
+		const cast = (id: number) => [fx(1160, id, 'a,A', { diceSide: 1 })];
+		const subs = subSpellLookups(level);
+		expect(spellDamageLines(cast(2), subs.normal)[0].min).toBe(20);
+		expect(spellDamageLines(cast(2), subs.critical)[0].min).toBe(24);
+		// no critical effects of its own: the normal ones
+		expect(spellDamageLines(cast(3), subs.critical)[0].min).toBe(31);
+	});
+
+	it('the higher line on a shielded target is left out (Flèche Perforante)', () => {
+		expect(spellDamageLines([fx(98, 38, 'A,pb'), fx(98, 44, 'A,PB')])).toEqual([{ element: 'air', min: 38, max: 41, kind: 'damage' }]);
+	});
+
+	it('rules for conditions only the description tells (SPELL_RULES)', () => {
+		const lines = (id: number, effects: RawSpellEffect[]) => spellDamageLines(effects, undefined, resolveOptions({ id }, 1));
+		// Pyrolyse: one line per size of the Bellaura, the highest counts
+		expect(lines(33311, [fx(94, 18, 'A'), fx(94, 29, 'A'), fx(94, 23, 'A')])).toEqual([
+			{ element: 'fire', min: 29, max: 32, kind: 'steal' }
+		]);
+		// Flèche Persécutrice: the delayed hit needs a target out of sight
+		expect(lines(32433, [fx(93, 34, 'a,A'), fx(98, 34, 'a,A', { delay: 1 })])).toEqual([
+			{ element: 'air', min: 34, max: 37, kind: 'steal' }
+		]);
+		// Concentration de Chakra: only when a trap damages the target
+		expect(lines(12903, [fx(2828, 12, 'A')])).toEqual([]);
+	});
+
+	it('"selon son contenu": one element (Mot Alchimique)', () => {
+		const opts = resolveOptions({ description: { fr: 'Elle occasionne des dommages selon son contenu aux ennemis.' } }, 7);
+		expect(
+			spellDamageLines(
+				[97, 99, 96, 98].map((id) => fx(id, 20, 'A')),
+				undefined,
+				opts
+			)
+		).toEqual([{ element: 'earth', min: 20, max: 23, kind: 'damage', pick: 'best', alts: ['earth', 'fire', 'water', 'air'] }]);
 	});
 });
 

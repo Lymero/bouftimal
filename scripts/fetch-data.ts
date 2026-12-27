@@ -19,6 +19,7 @@ import {
 	passiveSpellIds,
 	normalizeSet,
 	normalizeSpell,
+	subSpellLookups,
 	CAST_SPELL_EFFECT,
 	type EffectInfo,
 	type EffectOperators,
@@ -290,7 +291,7 @@ async function main() {
 		).flat();
 		for (const l of frontier) subLevels.set(`${l.spellId}:${l.grade}`, l);
 	}
-	const sub = (spellId: number, grade: number) => subLevels.get(`${spellId}:${grade}`)?.effects;
+	const sub = subSpellLookups((spellId, grade) => subLevels.get(`${spellId}:${grade}`));
 	// Item effects that name a class spell need the spell names: fill them in now.
 	const spellNames = new Map(rawSpells.map((sp) => [sp.id, sp.name]));
 	const rawById = new Map(rawItems.map((r) => [r.id, r]));
