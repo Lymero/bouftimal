@@ -45,7 +45,8 @@ flowchart LR
     R3 --> F["Floored at 0"]
 ```
 
-- Poison ticks and life-based lines take the element's resistances only.
+- Poison ticks take the element's resistances, and Rés. critiques on a crit; life-based lines the
+  element's only.
 - In the model, the % resistances scale each element's coefficients and the fixed ones are a
   constant after the multipliers, so the solver stays linear.
 

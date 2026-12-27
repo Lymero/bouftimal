@@ -54,7 +54,7 @@ All of these are constraints of the integer program:
 | "Bonus de panoplies < 2" | Counts n − 1 per set worn with n ≥ 2 items, so a trophy with it allows at most one set of 2 items |
 | Spell damage per hit | `base × (100 + carac + puissance) / 100 + dommages + dommages élément (+ dommages critiques)`, linear in item stats |
 | Crit chance | It multiplies damage, so the solver runs once per crit level (base, 25 %, 50 %, 75 %, 100 %) with "Critique ≥ level" as a constraint, and keeps the best |
-| `% dommages sorts` (spells), `% dommages d'armes` (weapon hits), `% distance / mêlée`, `% dommages finaux` (item passives) | Linearized around the previous solution, then re-solved. Poisons and life-based lines only get the last one (poisons also take fixed damage, see [limits.md](limits.md)) |
+| `% dommages sorts` (spells), `% dommages d'armes` (weapon hits), `% distance / mêlée`, `% dommages finaux` (item passives) | Linearized around the previous solution, then re-solved. Poisons get the first and the last, not distance / mêlée; life-based lines only the last (see [limits.md](limits.md)) |
 | Final score | Every final build is re-scored with the exact formula, with the in-game rounding |
 
 What characteristics add (totals checked against DofusBook; floors modelled exactly with one

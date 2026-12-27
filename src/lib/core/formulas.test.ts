@@ -58,9 +58,9 @@ describe('target resistances', () => {
 	});
 	it('reduces poisons and life-based lines by the element only', () => {
 		const poison = { element: 'fire' as const, min: 20, max: 20, kind: 'poison' as const, turns: 2 };
-		// tick floor(20 * 5) + 50 = 150, (150 - 10) * 0.5 = 70, twice
+		// tick floor(20 * 5) + 50 = 150, × 1.1 = 165, floor((165 - 10) * 0.5) = 77, twice
 		const res = { pct: { fire: 50 }, fixed: { fire: 10 }, ranged: 50 };
-		expect(lineHit(poison, 20, stats, false, { range: 'ranged', res })).toBe(140);
+		expect(lineHit(poison, 20, stats, false, { range: 'ranged', res })).toBe(154);
 		const hp = { element: 'fire' as const, min: 10, max: 10, kind: 'hp' as const };
 		// 10 % of 1050 = 105, (105 - 10) * 0.5 = 47
 		expect(lineHit(hp, 10, {}, false, { range: 'ranged', res })).toBe(47);
@@ -106,18 +106,26 @@ describe('poisons', () => {
 		critical: []
 	};
 	const stats: StatVec = { agility: 100, power: 50, damage: 30, airDamage: 20, spellDmgPct: 15, critDamage: 40 };
-	it('take characteristic, Puissance and fixed damage on every tick, no % and no crit damage', () => {
-		// tick = floor(20 * (100 + 100 + 50) / 100) + 30 + 20 = 100, over 3 turns
-		expect(spellDamage(poison, stats, { range: 'ranged' }).expected).toBe(300);
-		expect(lineHit(poison.normal[0], 20, stats, true, { range: 'ranged' })).toBe(300);
+	it('take characteristic, Puissance, fixed damage and spell % on every tick, crit damage on a crit, no range %', () => {
+		// tick = floor(20 * (100 + 100 + 50) / 100) + 30 + 20 = 100, × 1.15 = 115, over 3 turns
+		const more = { ...stats, rangedDmgPct: 30, meleeDmgPct: 30 };
+		expect(spellDamage(poison, more, { range: 'ranged' }).expected).toBe(345);
+		// crit: 100 + 40 = 140, × 1.15 = 161
+		expect(lineHit(poison.normal[0], 20, more, true, { range: 'melee' })).toBe(483);
+		// Rés. critiques on the crit, no Rés. distance: 161 - 11 = 150
+		expect(lineHit(poison.normal[0], 20, more, true, { range: 'ranged', res: { crit: 11, ranged: 50 } })).toBe(450);
+		// before the % multipliers
+		expect(evalLinear(expectedDamageLinear(poison, 0, undefined, 'poison'), stats)).toBeCloseTo(300);
+		expect(expectedDamageLinear(poison, 0, undefined, 'flat').coef).toEqual({});
 		expect(evalLinear(expectedDamageLinear(poison, 0), stats)).toBeCloseTo(300);
 		const st = comboDamageStats([{ spell: poison, casts: 1 }], 'ranged');
 		expect(st).toContain('agility');
 		expect(st).toContain('airDamage');
 	});
-	it('marked noFixed take no fixed damage (Chardons Ardents)', () => {
+	it('marked noFixed take no fixed damage, but spell % (Chardons Ardents)', () => {
 		const sp = { ...poison, normal: [{ ...poison.normal[0], noFixed: true as const }] };
-		expect(spellDamage(sp, stats, { range: 'ranged' }).expected).toBe(150);
+		// 50 × 1.15 = 57.5 -> 57, over 3 turns
+		expect(spellDamage(sp, stats, { range: 'ranged' }).expected).toBe(171);
 		expect(evalLinear(expectedDamageLinear(sp, 0), stats)).toBeCloseTo(150);
 		expect(comboDamageStats([{ spell: sp, casts: 1 }], 'ranged')).not.toContain('airDamage');
 	});

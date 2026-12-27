@@ -289,7 +289,8 @@ describe('passives at their maximum', () => {
 		const stats = { spellDmgPct: 10, rangedDmgPct: 10, finalDmgPct: 20 };
 		expect(spellDamage(hit, stats, { range: 'ranged' }).normal.avg).toBe(145); // 100 → 110 → 121 → 145.2
 		const poison = { ...hit, normal: [{ ...hit.normal[0], kind: 'poison' as const, turns: 2 }] };
-		expect(spellDamage(poison, stats, { range: 'ranged' }).normal.avg).toBe(240);
+		// no % distance: 100 → 110 → 132, twice
+		expect(spellDamage(poison, stats, { range: 'ranged' }).normal.avg).toBe(264);
 	});
 
 	it('solver finds the best build with them (vs brute force)', async () => {

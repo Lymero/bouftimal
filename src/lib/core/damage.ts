@@ -9,9 +9,10 @@
  * Life-based lines ('hp', e.g. Châtiment): floor( pct * (base life + Vitalité) / 100 ), at full
  * life, with no other bonus.
  * Poison lines (damage over time, e.g. Sadida infections) count each turn of their duration:
- *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 + Dommages + Dommages_e ), total = tick * turns
- * with no crit damage and no % multipliers. Fixed damage counts on every tick (the owner's word),
- * except on lines marked `noFixed` (Chardons Ardents).
+ *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 + Dommages + Dommages_e [+ Dommages critiques] )
+ *   tick = floor( tick * (100 + %Dommages sorts) / 100 ), total = tick * turns
+ * with no % distance / mêlée. Fixed damage counts on every tick (the owner's word), except on lines
+ * marked `noFixed` (Chardons Ardents). % sorts and Dommages critiques: likely, not tested in game.
  * Lines of random outcomes (share < 1) count as share × hit.
  * Crit chance = base crit of the spell + Critique, capped to [0, 100] %. Spells with 0 base crit
  * cannot crit.
@@ -23,7 +24,8 @@
  *   hit = floor( hit * (100 - %Rés. distance | %Rés. mêlée) / 100 )
  *   hit = max(0, floor( (hit - Rés. fixe_e [- Rés. critiques]) * (100 - %Rés_e) / 100 ))
  * Fixed resistances come before % resistances; Rés. critiques only on critical hits (it offsets
- * Dommages critiques). Poison ticks and life-based lines take the element's resistances only.
+ * Dommages critiques). Poison ticks do not take the % resistance of the range; life-based lines take
+ * the element's resistances only.
  *
  * Everything before the % multipliers is linear in item stats, which is what lets the solver
  * maximize damage exactly (see model.ts for how crit chance and % multipliers are handled).
@@ -166,9 +168,10 @@ export function lineHit(line: SpellDamageLine, base: number, stats: StatVec, cri
 	const carac = g(stats, ELEMENT_STAT[element]);
 	const scale = Math.max(0, 100 + carac + g(stats, 'power') + (weapon ? g(stats, 'weaponPower') : 0));
 	if (line.kind === 'poison') {
-		const fixed = line.noFixed ? 0 : g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]);
-		const tick = finish(Math.max(0, Math.floor((base * scale) / 100 + fixed + 1e-9)));
-		return (res ? resist(tick, res, element, false) : tick) * (line.turns ?? 1);
+		const fixed = line.noFixed ? 0 : g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]) + (crit ? g(stats, 'critDamage') : 0);
+		let tick = Math.max(0, Math.floor((base * scale) / 100 + fixed + 1e-9));
+		tick = finish(Math.floor((tick * Math.max(0, 100 + g(stats, 'spellDmgPct'))) / 100 + 1e-9));
+		return (res ? resist(tick, res, element, crit) : tick) * (line.turns ?? 1);
 	}
 	const flat = g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]) + (crit ? g(stats, 'critDamage') : 0);
 	let hit = Math.floor((base * scale) / 100 + flat + 1e-9);
@@ -222,10 +225,13 @@ function addCoef(e: LinearExpr, k: StatKey, v: number) {
 }
 
 /**
- * Which % multiplier a line gets: spell %, weapon %, or none ('flat': poisons and life-based
- * lines, which the range's % does not touch either).
+ * Which % multipliers a line gets: spell % and the range's, weapon % and the range's, spell % only
+ * ('poison'), or none ('flat': life-based lines).
  */
-export type LineClass = 'spell' | 'weapon' | 'flat';
+export type LineClass = 'spell' | 'weapon' | 'poison' | 'flat';
+
+const lineClass = (l: SpellDamageLine, weapon: boolean): LineClass =>
+	l.kind === 'hp' ? 'flat' : l.kind === 'poison' ? 'poison' : weapon ? 'weapon' : 'spell';
 
 function linesLinear(
 	lines: SpellDamageLine[],
@@ -237,7 +243,7 @@ function linesLinear(
 	only?: LineClass
 ) {
 	for (const l of lines) {
-		if (only && only !== (l.kind === 'hp' || l.kind === 'poison' ? 'flat' : weapon ? 'weapon' : 'spell')) continue;
+		if (only && only !== lineClass(l, weapon)) continue;
 		if (l.share !== undefined && l.share !== 1) {
 			linesLinear([{ ...l, share: undefined }], crit, weight * l.share, e, weapon, res, only);
 			continue;
@@ -266,7 +272,7 @@ function linesLinear(
 			continue;
 		}
 		if (l.kind === 'poison') {
-			// Over its whole duration: characteristic, Puissance and fixed damage only.
+			// Over its whole duration, without the resistance of the range.
 			const w = weight * (l.turns ?? 1) * kept;
 			e.constant += w * avg;
 			addCoef(e, ELEMENT_STAT[l.element], (w * avg) / 100);
@@ -274,8 +280,9 @@ function linesLinear(
 			if (!l.noFixed) {
 				addCoef(e, 'damage', w);
 				addCoef(e, ELEMENT_DAMAGE[l.element], w);
+				if (crit) addCoef(e, 'critDamage', w);
 			}
-			e.post = (e.post ?? 0) - w * res.fixed[l.element];
+			e.post = (e.post ?? 0) - w * (res.fixed[l.element] + (crit ? res.crit : 0));
 			continue;
 		}
 		const w = weight * kept * res.range;

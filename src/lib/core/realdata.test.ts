@@ -47,6 +47,14 @@ describe('real spells, damage worked by hand', () => {
 		expect(spellDamage(spell(13517), stats, { range: 'ranged' }).normal.avg).toBe(104);
 	});
 
+	it('poisons take % Dommages aux sorts and, on a crit, Dommages critiques, but no % distance (Arsenic, crit 19-22)', () => {
+		const stats: StatVec = { agility: 1000, power: 200, damage: 20, airDamage: 80, rangedDmgPct: 30 };
+		// floor(308 × 1.2) = 369, floor(334 × 1.2) = 400
+		expect(spellDamage(spell(12907), { ...stats, spellDmgPct: 20 }, { range: 'ranged' }).normal).toMatchObject({ min: 369, max: 400 });
+		// 19 × 13 + 100 + 100 = 447, 22 × 13 + 200 = 486
+		expect(spellDamage(spell(12907), { ...stats, critDamage: 100 }, { range: 'ranged' }).critical).toMatchObject({ min: 447, max: 486 });
+	});
+
 	it('Concentration de Chakra (12 per trap, best element) is a life steal: fixed and % damage count', () => {
 		const stats: StatVec = { agility: 1000, power: 200, damage: 20, airDamage: 80, spellDmgPct: 10 };
 		// 12 × 13 + 100 = 256, × 1.1 = 281.6 -> 281

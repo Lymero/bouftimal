@@ -44,19 +44,20 @@ export interface TaylorPoint {
 	mf: number;
 	/**
 	 * Per range (the spells cast at range, those cast in melee), at the point: their expected
-	 * damage before multipliers (E0: spells, W0: weapon hits, P0: poisons and life-based lines,
-	 * which only take % Dommages finaux), and % Dommages distance or mêlée.
+	 * damage before multipliers (E0: spells, W0: weapon hits, D0: poisons, which take spell % but not
+	 * the range's, P0: life-based lines, which only take % Dommages finaux), and % Dommages distance
+	 * or mêlée.
 	 */
-	ranged: { E0: number; W0: number; P0: number; m: number };
-	melee: { E0: number; W0: number; P0: number; m: number };
+	ranged: { E0: number; W0: number; D0: number; P0: number; m: number };
+	melee: { E0: number; W0: number; D0: number; P0: number; m: number };
 }
 
 export const ZERO_TAYLOR: TaylorPoint = {
 	m1: 0,
 	mw: 0,
 	mf: 0,
-	ranged: { E0: 0, W0: 0, P0: 0, m: 0 },
-	melee: { E0: 0, W0: 0, P0: 0, m: 0 }
+	ranged: { E0: 0, W0: 0, D0: 0, P0: 0, m: 0 },
+	melee: { E0: 0, W0: 0, D0: 0, P0: 0, m: 0 }
 };
 
 export interface ModelOptions {
@@ -732,11 +733,12 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			const objectiveFor = (level: CritLevel): LinearExpr => {
 				const out: LinearExpr = { constant: 0, coef: {} };
 				const add = (k: StatKey, v: number) => (out.coef[k] = (out.coef[k] ?? 0) + v);
-				for (const { g, sub, E0, W0, P0, m } of groups) {
+				for (const { g, sub, E0, W0, D0, P0, m } of groups) {
 					const B0 = 1 + m / 100;
 					for (const [cls, mult] of [
 						['spell', A0 * B0 * F0],
 						['weapon', Aw * B0 * F0],
+						['poison', A0 * F0],
 						['flat', F0]
 					] as const) {
 						const e = comboLinear(sub, level, query.targetRes, g, cls);
@@ -753,8 +755,12 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 						add(rangeStat(g), (dw * E0 * A0 * F0) / 100);
 						out.constant -= (dw * E0 * B0 * F0 * m1) / 100 + (dw * E0 * A0 * F0 * m) / 100;
 					}
+					if (D0 > 0) {
+						add('spellDmgPct', (dw * D0 * F0) / 100);
+						out.constant -= (dw * D0 * F0 * m1) / 100;
+					}
 					if (statSet.has('finalDmgPct')) {
-						const S0 = E0 * A0 * B0 + W0 * Aw * B0 + P0;
+						const S0 = E0 * A0 * B0 + W0 * Aw * B0 + D0 * A0 + P0;
 						add('finalDmgPct', (dw * S0) / 100);
 						out.constant -= (dw * S0 * mf) / 100;
 					}

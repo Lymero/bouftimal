@@ -702,7 +702,7 @@ async function search(
 		const at = (g: RangeKind) => {
 			const pre = (cls: LineClass) =>
 				comboPreMultiplier(comboAt(combo, g, query.range), tot, query.targetRes, g, cls, fixedCritOf(query.critMode));
-			return { E0: pre('spell'), W0: pre('weapon'), P0: pre('flat'), m: tot[rangeStat(g)] ?? 0 };
+			return { E0: pre('spell'), W0: pre('weapon'), D0: pre('poison'), P0: pre('flat'), m: tot[rangeStat(g)] ?? 0 };
 		};
 		return { m1: tot.spellDmgPct ?? 0, mw: tot.weaponDmgPct ?? 0, mf: tot.finalDmgPct ?? 0, ranged: at('ranged'), melee: at('melee') };
 	};
@@ -727,8 +727,11 @@ async function search(
 				const at = (c: number) => {
 					const f = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), 'flat');
 					const w = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), spell.weapon ? 'weapon' : 'spell');
+					const d = expectedDamageLinear(spell, c, resFactors(query.targetRes, range), 'poison');
 					const mul = spell.weapon ? Aw : A;
-					return (evalLinear(f, tot) * F + (f.post ?? 0) + (evalLinear(w, tot) * mul * B * F + (w.post ?? 0))) / (A * B || 1);
+					const hits = evalLinear(w, tot) * mul * B * F + (w.post ?? 0);
+					const poison = evalLinear(d, tot) * A * F + (d.post ?? 0);
+					return (evalLinear(f, tot) * F + (f.post ?? 0) + hits + poison) / (A * B || 1);
 				};
 				return { cap: 100 - spell.critChance, gain: (casts * (at(1) - at(0))) / 100, mult: B };
 			});

@@ -57,9 +57,10 @@
 - Counted: lines in the best, worst or a random element, and poisons.
 - **Poisons count one tick per cast**, however long they last (the owner's call). They can crit when
   the spell can: the tick then uses the spell's critical roll.
-- **Fixed damage counts on poisons** (the owner's word): Dommages and the element's Dommages are added
-  to the tick. Dommages critiques and % Dommages (sorts, distance, mêlée) are not. Chardons Ardents
-  takes no fixed damage (`noFixed`): its damage depends on the MP the target uses.
+- **Bonuses on poisons**: Dommages and the element's Dommages are added to the tick (the owner's word),
+  then Dommages critiques on a crit and % Dommages aux sorts (likely, not checked in game: no source
+  states it). % distance and % mêlée are left out. Chardons Ardents takes no fixed damage (`noFixed`),
+  its damage depending on the MP the target uses, but it does take % Dommages aux sorts.
 
 **Weapon hits**
 
