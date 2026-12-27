@@ -91,7 +91,7 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   their maximum, through `MAX_PASSIVES` in passives.ts and a new stat, % Dommages finaux.
   Once on, each item can be unticked: it then counts for its normal stats only.
 - "Exclure un type" (Objets card): a search without any Dofus, trophée, prysmaradite, bouclier,
-  familier, montilier or monture. An imposed item of an excluded type is kept.
+  familier, montilier, monture or arme (to build around a free weapon slot). An imposed item of an excluded type is kept.
 - When the comparison search without Dracorunes finds a better build, it becomes Stuff 1 (it is
   a valid answer with Dracorunes too).
 

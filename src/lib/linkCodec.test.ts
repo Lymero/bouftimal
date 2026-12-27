@@ -33,7 +33,7 @@ const full = (): SolveQuery =>
 		allowDracorunes: false,
 		lockedItems: [7754, 739, 6980],
 		excludedItems: [32121, 5, 30000],
-		excludedClasses: ['trophy', 'mount'],
+		excludedClasses: ['trophy', 'mount', 'weapon'],
 		alternatives: 5,
 		minSetItemLevel: 0,
 		setLevelGap: 0,

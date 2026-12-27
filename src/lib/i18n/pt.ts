@@ -314,7 +314,8 @@ export const ptDict: Dict = {
 		shield: 'Escudos',
 		pet: 'Mascotes',
 		petsmount: 'Montascotes',
-		mount: 'Montarias'
+		mount: 'Montarias',
+		weapon: 'Armas'
 	},
 	runeLabels: {
 		ocre: 'Dracorruna Ocre',

@@ -314,7 +314,8 @@ export const enDict: Dict = {
 		shield: 'Shields',
 		pet: 'Pets',
 		petsmount: 'Petsmounts',
-		mount: 'Mounts'
+		mount: 'Mounts',
+		weapon: 'Weapons'
 	},
 	runeLabels: {
 		ocre: 'Ochre Dracorune',

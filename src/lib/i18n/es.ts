@@ -314,7 +314,8 @@ export const esDict: Dict = {
 		shield: 'Escudos',
 		pet: 'Mascotas',
 		petsmount: 'Mascoturas',
-		mount: 'Monturas'
+		mount: 'Monturas',
+		weapon: 'Armas'
 	},
 	runeLabels: {
 		ocre: 'Dracorruna ocre',

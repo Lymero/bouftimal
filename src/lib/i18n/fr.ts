@@ -80,7 +80,8 @@ export const classLabels: Record<ItemClass, string> = {
 	shield: 'Boucliers',
 	pet: 'Familiers',
 	petsmount: 'Montiliers',
-	mount: 'Montures'
+	mount: 'Montures',
+	weapon: 'Armes'
 };
 
 export const runeLabels: Record<DracoruneKind, string> = {

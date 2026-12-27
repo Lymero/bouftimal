@@ -2,10 +2,10 @@ import type { StatVec } from './stats';
 import type { Item, ItemSet, RollMode, StatLine } from './types';
 
 /**
- * Classes of items a search can do without ("Exclure un type"), by DofusDB item type. Share links
+ * Classes of items a search can do without ("Exclure un type"), by DofusDB item type; all weapon types are one class. Share links
  * write a class as its place here: new ones go at the end.
  */
-export const ITEM_CLASSES = ['dofus', 'trophy', 'prysmaradite', 'shield', 'pet', 'petsmount', 'mount'] as const;
+export const ITEM_CLASSES = ['dofus', 'trophy', 'prysmaradite', 'shield', 'pet', 'petsmount', 'mount', 'weapon'] as const;
 export type ItemClass = (typeof ITEM_CLASSES)[number];
 
 const CLASS_OF_TYPE: Partial<Record<number, ItemClass>> = {
@@ -21,7 +21,7 @@ const CLASS_OF_TYPE: Partial<Record<number, ItemClass>> = {
 };
 
 /** The class an item belongs to; undefined for the ones that can only be excluded one by one. */
-export const itemClass = (item: Item): ItemClass | undefined => CLASS_OF_TYPE[item.typeId];
+export const itemClass = (item: Item): ItemClass | undefined => (item.slot === 'weapon' ? 'weapon' : CLASS_OF_TYPE[item.typeId]);
 
 /** Items left out of a search, one by one or with their class. */
 export function exclusionFilter(query: { excludedItems: number[]; excludedClasses?: ItemClass[] }): (item: Item) => boolean {

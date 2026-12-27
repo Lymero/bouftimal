@@ -31,8 +31,8 @@ const item = (id: number) => data.items.find((i) => i.id === id)!;
 const sets = new Map<number, ItemSet>(data.sets.map((s) => [s.id, s]));
 
 describe('classes of items', () => {
-	it('every Dofus slot, shield, pet and mount item has one (a new DofusDB type must be added to items.ts)', () => {
-		const slots = new Set(['dofus', 'shield', 'pet']);
+	it('every Dofus slot, shield, pet, mount and weapon item has one (a new DofusDB type must be added to items.ts)', () => {
+		const slots = new Set(['dofus', 'shield', 'pet', 'weapon']);
 		expect(data.items.filter((i) => slots.has(i.slot) !== (itemClass(i) !== undefined)).map((i) => i.name.fr)).toEqual([]);
 		expect(data.items.filter((i) => !!i.prysmaradite !== (itemClass(i) === 'prysmaradite'))).toEqual([]);
 		expect([7754, 16333].map((id) => itemClass(item(id)))).toEqual(['dofus', 'trophy']); // Ocre, Remueur

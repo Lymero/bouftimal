@@ -52,11 +52,12 @@ flowchart LR
 ## Excluding whole types of items
 
 "Exclure un type" (Objets card) leaves out every Dofus, trophée, prysmaradite, bouclier, familier,
-montilier or monture (Dragodindes, Muldos, Volkornes), one chip each.
+montilier, monture (Dragodindes, Muldos, Volkornes) or arme, one chip each.
 
 - Excluded items are in no build, no alternative and not in "À la place".
 - An imposed item stays, even when its type is excluded.
-- The types come from the DofusDB item type (`CLASS_OF_TYPE` in `src/lib/core/items.ts`), and the
+- Without weapons, the weapon slot stays free: the build is made to stand without one.
+- The types come from the DofusDB item type (weapons: from the slot; `CLASS_OF_TYPE` in `src/lib/core/items.ts`), and the
   choice is part of the share link.
 
 ## Item effects at their maximum
