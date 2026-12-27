@@ -15,6 +15,7 @@ import {
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
 import { maxLine } from './weight';
+import { MAX_PASSIVES } from './passives';
 import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from './pctOver';
 
 export type TargetOp = '>=' | '<=' | '=';
@@ -95,6 +96,8 @@ export interface SolveQuery {
 	resPerItem?: number;
 	/** Count the % Dommages passives of items at their maximum (see passives.ts). */
 	maxPassives?: boolean;
+	/** Items left out of `maxPassives`: they can be worn, for their normal stats only. */
+	passivesOff?: number[];
 	/** Finer crit search: try a crit level every `critStep` % (slower; default: 25 % steps, at most 6 levels). */
 	critStep?: number;
 	/** Total time budget in seconds (the best build found so far is returned when it runs out). */
@@ -240,6 +243,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		pctPerItem: int(raw?.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
 		resPerItem: int(q.resPerItem, 0, 0, MAX_RES_PER_ITEM),
 		maxPassives: bool(q.maxPassives, false),
+		passivesOff: [...new Set(list<number>(q.passivesOff).map(Number))].filter((id) => id in MAX_PASSIVES).sort((a, b) => a - b),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,
 		timeLimit: int(q.timeLimit, DEFAULT_TIME_LIMIT, 3, 3600)

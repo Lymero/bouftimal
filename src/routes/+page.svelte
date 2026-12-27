@@ -21,6 +21,7 @@
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from '#lib/core/pctOver.ts';
+	import { MAX_PASSIVES } from '#lib/core/passives.ts';
 	import { maxLine } from '#lib/core/weight.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
@@ -60,6 +61,24 @@
 	/** A stat menu without the stats other rows already use (`keep`: the row's own stat). */
 	const unused = <T extends { value: string }>(options: T[], used: readonly string[], keep?: string) =>
 		options.filter((o) => o.value === keep || !used.includes(o.value));
+
+	/** "Effets d'objets au max": the items it is about, at the character's level, and which ones count. */
+	const passiveItems = $derived(
+		(data?.items ?? [])
+			.filter((i) => i.id in MAX_PASSIVES && i.level <= query.character.level)
+			.sort((a, b) => Number(b.slot === 'dofus') - Number(a.slot === 'dofus') || tr(a.name).localeCompare(tr(b.name)))
+	);
+	const passiveOn = (id: number) => !query.passivesOff?.includes(id);
+	function setPassive(id: number, on: boolean) {
+		const off = (query.passivesOff ?? []).filter((x) => x !== id);
+		// in id order, as in a link: ticking an item back is no change of settings
+		query.passivesOff = on ? off : [...off, id].sort((a, b) => a - b);
+	}
+	/** "+10 % distance, mêlée" */
+	const passiveText = (id: number) => {
+		const lines = Object.entries(MAX_PASSIVES[id]) as Array<[StatKey, number]>;
+		return `+${t.pct(lines[0][1])} ${lines.map(([k]) => t.passiveOn[k] ?? statLabels[k]).join(', ')}`;
+	};
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
 	/** Main element of a spell, for grouping the grid: Terre, Feu, Eau, Air, Neutre, then several. */
@@ -749,10 +768,31 @@
 						<ItemsBox items={data.items} bind:locked={query.lockedItems} bind:excluded={query.excludedItems} />
 						<!-- item effects (Turquoise, Vulbis…) counted at their maximum -->
 						<div class="opts card-opts">
-							<label class="opt" title={t.maxPassivesHelp}>
-								<span>{t.maxPassives}<small class="opt-sub">{t.maxPassivesItems}</small></span>
+							<label class="opt" title={query.maxPassives ? undefined : t.maxPassivesHelp}>
+								<span>
+									{t.maxPassives}
+									<small class="opt-sub">
+										{query.maxPassives
+											? t.maxPassivesCount(passiveItems.filter((i) => passiveOn(i.id)).length, passiveItems.length)
+											: t.maxPassivesItems}
+									</small>
+								</span>
 								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
 							</label>
+							{#if query.maxPassives && passiveItems.length}
+								<div class="passives" role="group" aria-label={t.maxPassives} title={t.maxPassivesOff}>
+									{#each passiveItems as it (it.id)}
+										<label class:off={!passiveOn(it.id)}>
+											<ItemImg iconId={it.iconId} slot={it.slot} size={28} />
+											<span class="p-text">
+												<span class="p-name">{tr(it.name)}</span>
+												<small>{passiveText(it.id)}</small>
+											</span>
+											<input type="checkbox" bind:checked={() => passiveOn(it.id), (v) => setPassive(it.id, v)} />
+										</label>
+									{/each}
+								</div>
+							{/if}
 						</div>
 					</fieldset>
 
@@ -2363,6 +2403,59 @@
 		display: block;
 		font-size: 0.75rem;
 		color: var(--muted);
+	}
+	/* The items of "Effets d'objets au max", each with its tick. */
+	.passives {
+		display: grid;
+		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+		gap: 2px 6px;
+		padding: 6px;
+	}
+	.passives label {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 8px;
+		min-width: 0;
+		min-height: 40px;
+		padding: 3px 8px 3px 6px;
+		border-radius: 8px;
+		cursor: pointer;
+		color: var(--text);
+	}
+	.passives label:hover {
+		background: color-mix(in srgb, var(--chip) 45%, transparent);
+	}
+	.passives .p-text {
+		flex: 1;
+		min-width: 0;
+		line-height: 1.25;
+	}
+	.passives .p-name {
+		display: block;
+		font-size: 0.84rem;
+		overflow-wrap: anywhere;
+	}
+	.passives small {
+		font-size: 0.75rem;
+		color: var(--muted);
+	}
+	.passives input {
+		flex: none;
+		width: 16px;
+		height: 16px;
+		margin: 0;
+		accent-color: var(--accent);
+	}
+	.passives .off .p-name {
+		color: var(--muted);
+	}
+	.passives .off small {
+		text-decoration: line-through;
+	}
+	.passives .off :global(img) {
+		opacity: 0.45;
+		filter: grayscale(0.7);
 	}
 	.card-opts {
 		margin-top: 0.6rem;

@@ -172,6 +172,10 @@ const t: Messages = {
 	maxPassives: 'Item effects at max',
 	maxPassivesItems: 'Turquoise, Vulbis, Ebony…',
 	maxPassivesHelp: "Turquoise, Crimson, Vulbis, Ebony, Dofzzbz, Bram Worldbeard's Crown, Death-Defying, Oto Mustam, Lady Jhessica",
+	maxPassivesCount: (n: number, total: number) => `${n} of ${total} items`,
+	maxPassivesOff: 'Unticked: the item only counts for its stats',
+	/** What a % of a passive is on ("+10 % finaux"). */
+	passiveOn: { finalDmgPct: 'final', rangedDmgPct: 'ranged', meleeDmgPct: 'melee', spellDmgPct: 'spells' },
 	passiveTag: 'Effect counted at max',
 	searchItem: 'Impose or exclude an item…',
 	solve: 'Optimize',

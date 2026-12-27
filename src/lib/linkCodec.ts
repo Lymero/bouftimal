@@ -44,7 +44,8 @@ const RANGES = ['', 'ranged', 'melee'];
 export const LINKED_QUERY_FIELDS = [
 	'character', 'targets', 'weights', 'spellId', 'combo', 'damageWeight', 'range', 'targetRes', 'critMode',
 	'rollMode', 'allowDracorunes', 'lockedItems', 'excludedItems', 'alternatives', 'minSetItemLevel',
-	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'resPerItem', 'maxPassives', 'critStep', 'timeLimit'
+	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'resPerItem', 'maxPassives', 'passivesOff',
+	'critStep', 'timeLimit'
 ]; // prettier-ignore
 
 class Writer {
@@ -177,7 +178,9 @@ function writeQuery(w: Writer, q: SolveQuery) {
 			// (links older than these options have 0 here: off)
 			((q.pctPerItem ?? 0) << 9) |
 			(q.maxPassives ? 1 << 13 : 0) |
-			((q.resPerItem ?? 0) << 14)
+			((q.resPerItem ?? 0) << 14) |
+			// (the list itself is at the end of the settings, only when there is one)
+			(q.passivesOff?.length ? 1 << 18 : 0)
 	);
 	w.points(ch.allocation);
 	w.uint(q.targets.length);
@@ -223,6 +226,7 @@ function writeQuery(w: Writer, q: SolveQuery) {
 	}
 	w.uint(q.critStep === undefined ? 0 : q.critStep);
 	w.uint(q.timeLimit ?? 0);
+	if (q.passivesOff?.length) w.ids(q.passivesOff);
 }
 
 function readQuery(r: Reader): SolveQuery {
@@ -280,6 +284,7 @@ function readQuery(r: Reader): SolveQuery {
 	for (let n = r.count(); n > 0; n--) exos.push({ stat: r.name(STATS), value: r.num(), count: r.uint() });
 	const critStep = r.uint();
 	const timeLimit = r.uint();
+	const passivesOff = flags & (1 << 18) ? r.ids() : [];
 	return sanitizeQuery({
 		character: { level, breedId, scrolls: !!(flags & 1), autoAllocate: !!(flags & 2), allocation },
 		targets,
@@ -295,6 +300,7 @@ function readQuery(r: Reader): SolveQuery {
 		pctPerItem: (flags >> 9) & 15,
 		resPerItem: (flags >> 14) & 7,
 		maxPassives: !!(flags & (1 << 13)),
+		passivesOff,
 		lockedItems,
 		excludedItems,
 		alternatives,

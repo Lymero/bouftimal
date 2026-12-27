@@ -45,6 +45,7 @@ const full = (): SolveQuery =>
 		pctPerItem: 3,
 		resPerItem: 5,
 		maxPassives: true,
+		passivesOff: [6980, 739],
 		critStep: 5,
 		timeLimit: 3600
 	});

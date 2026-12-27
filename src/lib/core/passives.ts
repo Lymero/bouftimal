@@ -27,12 +27,14 @@ export const MAX_PASSIVES: Readonly<Record<number, StatVec>> = {
 export interface VariantOptions {
 	rollMode: RollMode;
 	maxPassives?: boolean;
+	/** Items whose passive is left out all the same. */
+	passivesOff?: readonly number[];
 }
 
 /** An item as worn without any forgemagie: its rolls, and its passive when the option counts it. */
-export function plainVariant(item: Item, { rollMode, maxPassives }: VariantOptions): ItemVariant {
+export function plainVariant(item: Item, { rollMode, maxPassives, passivesOff }: VariantOptions): ItemVariant {
 	const stats = resolveItemStats(item, rollMode);
-	const passive = maxPassives ? MAX_PASSIVES[item.id] : undefined;
+	const passive = maxPassives && !passivesOff?.includes(item.id) ? MAX_PASSIVES[item.id] : undefined;
 	if (!passive) return { item, key: String(item.id), stats };
 	for (const [k, v] of Object.entries(passive) as Array<[keyof StatVec, number]>) stats[k] = (stats[k] ?? 0) + v;
 	return { item, key: String(item.id), stats, passive };

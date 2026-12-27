@@ -172,6 +172,10 @@ const t: Messages = {
 	maxPassives: 'Efeitos de itens no máx.',
 	maxPassivesItems: 'Turquesa, Vulbis, Ébano…',
 	maxPassivesHelp: 'Turquesa, Púrpura, Vulbis, Ébano, Dofzzbz, Bram Barba-Mundo, Engana-a-Morte, Oto Mustam, Lady Jhéssica',
+	maxPassivesCount: (n: number, total: number) => `${n} de ${total} itens`,
+	maxPassivesOff: 'Desmarcado: o item só conta pelas suas características',
+	/** What a % of a passive is on ("+10 % finaux"). */
+	passiveOn: { finalDmgPct: 'finais', rangedDmgPct: 'distância', meleeDmgPct: 'corpo a corpo', spellDmgPct: 'feitiços' },
 	passiveTag: 'Efeito contado no máx.',
 	searchItem: 'Impor ou excluir um item…',
 	solve: 'Otimizar',

@@ -262,6 +262,12 @@ export const fr = {
 	maxPassives: 'Effets d’objets au max',
 	maxPassivesItems: 'Turquoise, Vulbis, Ébène…',
 	maxPassivesHelp: 'Turquoise, Pourpre, Vulbis, Ébène, Dofoozbz, Brâm Barbe-Monde, Trompe-la-Mort, Oto Mustam, Dame Jhessica',
+	maxPassivesCount: (n: number, total: number) => `${n} objet${n > 1 ? 's' : ''} sur ${total}`,
+	maxPassivesOff: 'Décoché : l’objet ne compte que pour ses stats',
+	/** What a % of a passive is on ("+10 % finaux"). */
+	passiveOn: { finalDmgPct: 'finaux', rangedDmgPct: 'distance', meleeDmgPct: 'mêlée', spellDmgPct: 'sorts' } as Partial<
+		Record<StatKey, string>
+	>,
 	passiveTag: 'Effet compté au max',
 	searchItem: 'Imposer ou exclure un objet…',
 	solve: 'Optimiser',

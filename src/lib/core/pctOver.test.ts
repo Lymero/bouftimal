@@ -299,13 +299,19 @@ describe('passives at their maximum', () => {
 			expect(res.builds[0].score).toBeCloseTo(bruteForce(q), 6);
 			expect(res.builds[0].evaluation.total.finalDmgPct).toBe(17); // Turquoise and Trompe-la-Mort
 		}
+		// an item left out: it may still be worn, without its bonus
+		const part = query({ maxPassives: true, passivesOff: [739] });
+		const res = await solveQuery(data, part, getHighs);
+		expect(res.builds[0].score).toBeCloseTo(bruteForce(part), 6);
+		expect(res.builds[0].evaluation.total.finalDmgPct).toBe(7);
 		const off = await solveQuery(data, query({}), getHighs);
 		expect(off.builds[0].evaluation.total.finalDmgPct).toBeUndefined();
 	});
 });
 
 it('old links and odd values leave the options off or in range', () => {
-	expect(sanitizeQuery({})).toMatchObject({ pctPerItem: 0, resPerItem: 0, maxPassives: false });
+	expect(sanitizeQuery({})).toMatchObject({ pctPerItem: 0, resPerItem: 0, maxPassives: false, passivesOff: [] });
+	expect(sanitizeQuery({ passivesOff: [6980, 1, 739, 739, 'x' as unknown as number] }).passivesOff).toEqual([739, 6980]);
 	expect(sanitizeQuery({ resPerItem: 99 }).resPerItem).toBe(5);
 	expect(defaultQuery().pctPerItem).toBe(1);
 	expect(sanitizeQuery({ pctPerItem: 99 }).pctPerItem).toBe(3);

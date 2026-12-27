@@ -87,6 +87,7 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Exos and overs, listed or not, never take a line past the game's limit (a weight of 101, weight.ts).
 - "Effets d’objets au max" (Objets card): Turquoise, Pourpre, Vulbis, Ébène and the like counted at
   their maximum, through `MAX_PASSIVES` in passives.ts and a new stat, % Dommages finaux.
+  Once on, each item can be unticked: it then counts for its normal stats only.
 - When the comparison search without Dracorunes finds a better build, it becomes Stuff 1 (it is
   a valid answer with Dracorunes too).
 
