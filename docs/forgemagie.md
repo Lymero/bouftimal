@@ -62,7 +62,8 @@ the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sor
 - It takes the place of the item's exo, over or trans, and goes on the items an exo can go on, plus shields.
 - The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
   2 % already gets 1 %, one that has 4 % gets nothing.
-- The game's own limit on overs is not checked: the player picks what they can make.
+- **The game's limit**: a line can't weigh more than 101 after forgemagie, nor can an item's overs all
+  together. 1 % Dommages weighs 15, so a line stops at 6 %: a total of 3 % never gets there.
 
 **In the model**
 
@@ -85,11 +86,15 @@ Feu, Eau and Air: up to 5 % per item, shared between the elements as the constra
 
 - It takes the place of the item's exo, over or trans, a % Dommages over included, on the same items.
 - The total is what the over **adds**: the item's own lines don't count, since nearly every high-level
-  item with % résistances has 5 % or more already. The game's own limit on overs is not checked.
-- **In the model**: one integer counts these overs, one per element holds what they add to it, at most
-  the chosen total times the count.
-- **Afterwards** they are laid out on the items (`spreadRes`), each element where the item's own line is
-  lowest, and those the constraints don't need are taken off (`trimRes`).
+  item with % résistances has 5 % or more already.
+- **The game's limit**: 1 % résistance weighs 6 and a line at most 101, so an over never takes a line past
+  **16 %** (`MAX_RES_LINE`). An item with 15 % Feu can get +1 % Feu, or +5 % of another element. The
+  weights come from community rune tables, which agree.
+- **In the model**: items with the same room for each element form a class (about 25 of them, most items
+  being in the one with room for 5 % everywhere). Per class, one integer counts the overs and one per
+  element holds what they add to it, at most the class's room times the count.
+- **Afterwards** they are laid out on the items (`spreadRes`), each element first where the item's own line
+  is lowest, and those the constraints don't need are taken off (`trimRes`).
 
 For 12 PA, 6 PM and 30 % everywhere, at 45 s on four solves at a time: Huppermage 1 434 → 1 545.
 

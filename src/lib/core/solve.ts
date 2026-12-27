@@ -41,6 +41,7 @@ import {
 	hasResOver,
 	pctRoom,
 	pctTotals,
+	resClass,
 	resRoom,
 	spreadPct,
 	spreadRes,
@@ -164,14 +165,19 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared, overMax = { pct: 0
 				counts: model.pctVars.map((p) => [p.room, Math.round(r.values.get(p.name) ?? 0)] as [number, number])
 			}
 		: undefined;
-	const resOvers = model.resStatVars.map((p) => [p.stat, Math.round(r.values.get(p.name) ?? 0)] as const);
-	const res = resOvers.length
-		? { max: overMax.res, stat: resOvers[0][0], count: Math.round(r.values.get(model.resVars[0].name) ?? 0) }
+	const resTotals: StatVec = {};
+	for (const p of model.resStatVars) resTotals[p.stat] = (resTotals[p.stat] ?? 0) + Math.round(r.values.get(p.name) ?? 0);
+	const res = model.resVars.length
+		? {
+				max: overMax.res,
+				stats: model.resOverStats,
+				counts: model.resVars.map((p) => [p.cls, Math.round(r.values.get(p.name) ?? 0)] as [string, number])
+			}
 		: undefined;
 	const placed = placeFinalities(variants, exos, exoCounts, runes, runeCounts, pct, res);
 	let out = placed.variants;
 	if (pct) out = spreadPct(out, Object.fromEntries(overs));
-	if (res) out = spreadRes(out, Object.fromEntries(resOvers), overMax.res);
+	if (res) out = spreadRes(out, resTotals, overMax.res);
 	return { variants: out, allocation, counts, hall: placed.hall };
 }
 
@@ -235,9 +241,9 @@ function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltM
 	for (const { name, room } of model.pctVars) start.set(name, sizes.filter((n) => n === room).length);
 	for (const { name, stat } of model.pctStatVars) start.set(name, pct[stat] ?? 0);
 	// and its % résistances overs
-	const res = pctTotals(build.variants, RES_STATS);
-	for (const { name } of model.resVars) start.set(name, build.variants.filter(hasResOver).length);
-	for (const { name, stat } of model.resStatVars) start.set(name, res[stat] ?? 0);
+	const resOf = Map.groupBy(build.variants.filter(hasResOver), (v) => resClass(v, model.resMax, model.resOverStats));
+	for (const { name, cls } of model.resVars) start.set(name, resOf.get(cls)?.length ?? 0);
+	for (const { name, stat, cls } of model.resStatVars) start.set(name, pctTotals(resOf.get(cls) ?? [], RES_STATS)[stat] ?? 0);
 	// floor(characteristic / 10) helpers
 	for (const { name, from, div } of model.derivedVars) start.set(name, Math.floor((build.evaluation.total[from] ?? 0) / div));
 	// characteristic points, cheapest tiers first
@@ -867,7 +873,7 @@ async function search(
 				const options = [bare];
 				if (query.allowTrans) options.push(...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r)));
 				if (overStats.length && !hasDmgOver(v)) options.push(withPct(bare, { [overStats[0]]: pctRoom(bare, pctMax) }));
-				if (resRoom(bare, resMax)) options.push(...resOverStats.map((k) => withPct(bare, { [k]: resMax })));
+				for (const k of resOverStats) options.push(withPct(bare, { [k]: resRoom(bare, resMax, k) }));
 				for (const w of options) {
 					if (w.key === v.key) continue;
 					const variants = cur.variants.map((x) => (x === v ? w : x));

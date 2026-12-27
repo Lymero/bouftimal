@@ -76,7 +76,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - "% Dommages par objet" (Exos et overs card): the solver may bring items to a total of 1 to 3 %
   Dommages (1 % by default) with an over, shared between sorts and distance, mêlée or armes, in place of the item's
   exo or trans. At 45 s with 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 → 4 015.
-- "% Résistances par objet" (same card): the same with % résistances in the five elements, up to +5 % per item.
+- "% Résistances par objet" (same card): the same with % résistances in the five elements, up to +5 % per item,
+  never past the game's limit of 16 % on a line.
 - "Effets d’objets au max" (Objets card): Turquoise, Pourpre, Vulbis, Ébène and the like counted at
   their maximum, through `MAX_PASSIVES` in passives.ts and a new stat, % Dommages finaux.
 - When the comparison search without Dracorunes finds a better build, it becomes Stuff 1 (it is

@@ -17,7 +17,7 @@
  */
 import { ELEMENT_DAMAGE, ELEMENT_RES_FIXED, ELEMENT_RES_PCT, ELEMENT_STAT, ELEMENTS, type StatKey } from './stats';
 import { exoEligible, type ExoOffer } from './exo';
-import { pctRoom, resRoom, withPct } from './pctOver';
+import { pctRoom, resClass, withPct } from './pctOver';
 import type { Item, ItemVariant } from './types';
 
 export type TransRank = 'ta' | 'pata' | 'rata';
@@ -231,8 +231,8 @@ export const exoKindKey = (e: { stat: StatKey; value: number }) => `e:${e.stat}:
 export const transKindKey = (r: TransRune) => `t:${r.stat}:${r.rank}`;
 /** Key of the % Dommages overs on items with `room` left for one (see pctOver.ts). */
 export const pctKindKey = (room: number) => `p:${room}`;
-/** Key of the % résistances overs. */
-export const RES_KIND_KEY = 'r';
+/** Key of the % résistances overs on items of one class (see resClass in pctOver.ts). */
+export const resKindKey = (cls: string) => `r:${cls}`;
 
 export interface Placement {
 	variants: ItemVariant[];
@@ -248,8 +248,8 @@ export interface Placement {
  * Places the exos (exoCounts[j] of exos[j]) and the trans runes (runeCounts[j] of runes[j]) on the
  * worn items, at most one per item, by bipartite matching, exos first. Units that can't be placed
  * are left out, and `hall` says why. `pct`: % Dommages overs too, `counts` of them per room left on
- * the item, all in `stat` (the caller shares them between the stats, see spreadPct). `res`: `count`
- * % résistances overs, each `max` in `stat` (shared out by spreadRes).
+ * the item, all in `stat` (the caller shares them between the stats, see spreadPct). `res`: %
+ * résistances overs too, `counts` of them per class of item (shared out by spreadRes).
  */
 export function placeFinalities(
 	variants: ItemVariant[],
@@ -258,15 +258,15 @@ export function placeFinalities(
 	runes: readonly TransRune[],
 	runeCounts: number[],
 	pct?: { max: number; stat: StatKey; counts: Array<[room: number, count: number]> },
-	res?: { max: number; stat: StatKey; count: number }
+	res?: { max: number; stats: readonly StatKey[]; counts: Array<[cls: string, count: number]> }
 ): Placement {
-	type Unit = { exo?: ExoOffer; rune?: TransRune; room?: number; res?: true; key: string };
+	type Unit = { exo?: ExoOffer; rune?: TransRune; room?: number; res?: string; key: string };
 	const units: Unit[] = [];
 	exos.forEach((e, j) => {
 		for (let k = 0; k < (exoCounts[j] ?? 0); k++) units.push({ exo: e, key: exoKindKey(e) });
 	});
 	for (const [room, count] of pct?.counts ?? []) for (let k = 0; k < count; k++) units.push({ room, key: pctKindKey(room) });
-	for (let k = 0; k < (res?.count ?? 0); k++) units.push({ res: true, key: RES_KIND_KEY });
+	for (const [cls, count] of res?.counts ?? []) for (let k = 0; k < count; k++) units.push({ res: cls, key: resKindKey(cls) });
 	const transUnits: Unit[] = [];
 	runes.forEach((r, j) => {
 		for (let k = 0; k < (runeCounts[j] ?? 0); k++) transUnits.push({ rune: r, key: transKindKey(r) });
@@ -277,7 +277,7 @@ export function placeFinalities(
 	if (!units.length) return { variants };
 	const fits = (u: Unit, v: ItemVariant) => {
 		if (u.exo) return !v.exo && !v.trans && exoEligible(v.item, u.exo.stat);
-		if (u.res) return resRoom(v, res!.max) > 0;
+		if (u.res) return resClass(v, res!.max, res!.stats) === u.res;
 		return u.room !== undefined ? pctRoom(v, pct!.max) === u.room : transEligible(v, u.rune!);
 	};
 	const owner: Array<number | undefined> = variants.map(() => undefined);
@@ -304,7 +304,8 @@ export function placeFinalities(
 		const u = owner[i] === undefined ? undefined : units[owner[i]!];
 		if (!u) return v;
 		if (u.rune) return withTrans(v, u.rune);
-		if (u.res) return withPct(v, { [res!.stat]: res!.max });
+		// a mark only: spreadRes sets what goes in it
+		if (u.res) return withPct(v, { [res!.stats[0]]: 1 });
 		if (u.room !== undefined) return withPct(v, { [pct!.stat]: u.room });
 		const e = u.exo!;
 		return {

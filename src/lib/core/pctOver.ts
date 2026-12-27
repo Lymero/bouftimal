@@ -15,6 +15,11 @@
  * "% Résistances par objet": overs of % Rés. Neutre, Terre, Feu, Eau and Air, up to a total per item
  * chosen by the player, on the same items. Here the item's own lines don't count (nearly every
  * high-level item has 5 % or more already): the total is what the over adds.
+ *
+ * The game's limit: forgemagie can't take a line past a weight of 101 (nor an item's overs all
+ * together). 1 % résistance weighs 6 and 1 % Dommages 15, so a line stops at 16 % résistance or
+ * 6 % Dommages. The totals above never get near 101 for the item, nor 6 % Dommages for a line; only
+ * the 16 % matters here.
  */
 import { canExo } from './exo';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey, type StatVec } from './stats';
@@ -29,6 +34,9 @@ export const RES_STATS: readonly StatKey[] = ELEMENTS.map((e) => ELEMENT_RES_PCT
 
 /** Most % résistances an over may add to an item, in the form and links. */
 export const MAX_RES_PER_ITEM = 5;
+
+/** Highest % résistance line forgemagie can reach: 16 × 6 = 96 of the 101 a line may weigh. */
+export const MAX_RES_LINE = 16;
 
 /** Every stat an over of this file can hold, in the order of a variant's key. */
 export const OVER_STATS: readonly StatKey[] = [...PCT_STATS, ...RES_STATS];
@@ -69,8 +77,18 @@ export function pctRoom(v: ItemVariant, max: number): number {
 	return Math.max(0, max - own);
 }
 
-/** % résistances an over can still add to the item (0: none fits). */
-export const resRoom = (v: ItemVariant, max: number): number => (v.exo || v.trans || !canPctOver(v.item) ? 0 : max);
+/** % résistance `stat` an over of at most `max` can add to the item (0: none fits), whether it has one now or not. */
+export function resRoom(v: ItemVariant, max: number, stat: StatKey): number {
+	if (v.exo || v.trans || !canPctOver(v.item)) return 0;
+	const line = (v.stats[stat] ?? 0) - (v.pctOver?.[stat] ?? 0) - (v.passive?.[stat] ?? 0);
+	return Math.max(0, Math.min(max, MAX_RES_LINE - line));
+}
+
+/** Items with the same room for each of `stats` are alike for the model: "5,5,1,5,5", or "" when nothing fits. */
+export function resClass(v: ItemVariant, max: number, stats: readonly StatKey[]): string {
+	const rooms = stats.map((k) => Math.floor(resRoom(v, max, k)));
+	return rooms.some((n) => n > 0) ? rooms.join() : '';
+}
 
 /** Whether the variant's over is one of % résistances. */
 export const hasResOver = (v: ItemVariant) => RES_STATS.some((k) => v.pctOver?.[k]);
@@ -85,25 +103,43 @@ export function pctTotals(variants: readonly ItemVariant[], stats: readonly Stat
 }
 
 /**
- * The build's % résistances overs laid out again to add up to `totals`, at most `max` on each item that
- * has one now. An item left with nothing loses its over. Each stat goes first where the item's own
- * line is lowest: the easiest overs to make.
+ * The build's % résistances overs laid out again to add up to `totals`, on the items that have one now:
+ * at most `max` on each, and no line past the game's limit. An item left with nothing loses its over.
+ * Each point goes first where the item's own line is lowest; when those items are full, points of
+ * another stat move to make room (bipartite matching). What fits nowhere is left out.
  */
 export function spreadRes(variants: ItemVariant[], totals: StatVec, max: number): ItemVariant[] {
-	const slots = variants.flatMap((v, i) => (hasResOver(v) ? [{ i, bare: withoutPct(v), room: max, over: {} as StatVec }] : []));
-	if (!slots.length) return variants;
-	for (const k of RES_STATS.filter((s) => (totals[s] ?? 0) > 0).sort((a, b) => totals[b]! - totals[a]!)) {
-		let left = totals[k]!;
-		for (const s of [...slots].sort((a, b) => (a.bare.stats[k] ?? 0) - (b.bare.stats[k] ?? 0))) {
-			const n = Math.min(left, s.room);
-			if (n <= 0) continue;
-			s.over[k] = n;
-			s.room -= n;
-			left -= n;
+	const hosts = variants.flatMap((v, i) => (hasResOver(v) ? [{ i, bare: withoutPct(v), used: 0, over: {} as StatVec }] : []));
+	if (!hosts.length) return variants;
+	type Host = (typeof hosts)[number];
+	const wanted = RES_STATS.filter((k) => (totals[k] ?? 0) > 0).sort((a, b) => totals[b]! - totals[a]!);
+	const order = new Map(wanted.map((k) => [k, [...hosts].sort((a, b) => (a.bare.stats[k] ?? 0) - (b.bare.stats[k] ?? 0))]));
+	const add = (h: Host, k: StatKey, n: number) => {
+		h.over[k] = (h.over[k] ?? 0) + n;
+		h.used += n;
+	};
+	/** Places one point of `k`, moving points of other stats off full items if need be. */
+	const place = (k: StatKey, seen: Set<Host>): boolean => {
+		const open = order.get(k)!.filter((h) => !seen.has(h) && (h.over[k] ?? 0) + 1 <= resRoom(h.bare, max, k));
+		const free = open.find((h) => h.used + 1 <= max);
+		if (free) {
+			add(free, k, 1);
+			return true;
 		}
-	}
+		for (const h of open) {
+			seen.add(h);
+			for (const j of wanted) {
+				if (j === k || !h.over[j] || !place(j, seen)) continue;
+				add(h, j, -1);
+				add(h, k, 1);
+				return true;
+			}
+		}
+		return false;
+	};
+	for (const k of wanted) for (let n = 0; n < totals[k]! && place(k, new Set()); n++);
 	const out = [...variants];
-	for (const s of slots) out[s.i] = withPct(s.bare, s.over);
+	for (const h of hosts) out[h.i] = withPct(h.bare, h.over);
 	return out;
 }
 

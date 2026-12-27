@@ -4,7 +4,7 @@
  * results show at once, without a new search.
  */
 import { plainVariant, runeVariants } from './core/passives';
-import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM, PCT_STATS, RES_STATS, canPctOver, withPct } from './core/pctOver';
+import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM, PCT_STATS, RES_STATS, canPctOver, resRoom, withPct } from './core/pctOver';
 import { TRANS_RUNES, transEligible, withTrans } from './core/trans';
 import { resolveCombo } from './core/prepare';
 import type { SolveQuery } from './core/query';
@@ -70,6 +70,8 @@ function variantOf(data: GameData, query: SolveQuery, [key, stat, value]: Linked
 			over[parts[i] as StatKey] = n;
 		}
 		if (transPart !== undefined || stat !== undefined || !canPctOver(item)) return undefined;
+		// past the game's limit on a line (a link from before the solver knew it)
+		if (RES_STATS.some((k) => (over[k] ?? 0) > resRoom(plain, MAX_RES_PER_ITEM, k))) return undefined;
 		return withPct(plain, over);
 	}
 	if (stat === undefined) return v;

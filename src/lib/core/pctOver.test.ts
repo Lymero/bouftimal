@@ -12,6 +12,7 @@ import {
 	hasResOver,
 	pctRoom,
 	pctTotals,
+	resClass,
 	resRoom,
 	spreadPct,
 	spreadRes,
@@ -73,7 +74,9 @@ function bruteForce(q: SolveQuery): number {
 			0
 		);
 		const res = q.resPerItem ?? 0;
-		const hosts = vs.filter((v) => resRoom(v, res)).sort((a, b) => pctRoom(a, q.pctPerItem ?? 0) - pctRoom(b, q.pctPerItem ?? 0));
+		const hosts = vs
+			.filter((v) => resRoom(v, res, 'fireResPct'))
+			.sort((a, b) => pctRoom(a, q.pctPerItem ?? 0) - pctRoom(b, q.pctPerItem ?? 0));
 		const need = short ? Math.ceil(short / (res || Infinity)) : 0;
 		if (short && (!res || need > hosts.length)) return;
 		const taken = new Set(hosts.slice(0, need));
@@ -179,10 +182,10 @@ describe('% Dommages overs', () => {
 
 describe('% résistances overs', () => {
 	it('fit on the same items, whatever lines these have, and never with a % Dommages over', () => {
-		expect(resRoom(V(1, 'hat', [L('fireResPct', 15)]), 5)).toBe(5);
-		expect(resRoom(V(1, 'shield', []), 5)).toBe(5);
-		for (const slot of ['dofus', 'pet'] as const) expect(resRoom(V(1, slot, []), 5)).toBe(0);
-		expect(resRoom({ ...V(1, 'hat', []), exo: { stat: 'ap', value: 1 } }, 5)).toBe(0);
+		expect(resRoom(V(1, 'hat', [L('fireResPct', 9)]), 5, 'fireResPct')).toBe(5);
+		expect(resRoom(V(1, 'shield', []), 5, 'fireResPct')).toBe(5);
+		for (const slot of ['dofus', 'pet'] as const) expect(resRoom(V(1, slot, []), 5, 'fireResPct')).toBe(0);
+		expect(resRoom({ ...V(1, 'hat', []), exo: { stat: 'ap', value: 1 } }, 5, 'fireResPct')).toBe(0);
 		const dmg = withPct(V(1, 'hat', []), { spellDmgPct: 2 });
 		const res = withPct(dmg, { airResPct: 2, fireResPct: 3 });
 		expect(res.key).toBe('1+pct:fireResPct:3:airResPct:2');
@@ -204,6 +207,37 @@ describe('% résistances overs', () => {
 		const mixed = [vs[0], withPct(V(4, 'boots', []), { spellDmgPct: 3 })];
 		expect(spreadRes(mixed, { fireResPct: 5 }, 5)[1]).toBe(mixed[1]);
 		expect(spreadPct(mixed, { rangedDmgPct: 3 })[0]).toBe(mixed[0]);
+	});
+
+	it("never take a line past the game's limit (16 %)", async () => {
+		const hat = V(1, 'hat', [L('fireResPct', 15)]);
+		expect(resRoom(hat, 5, 'fireResPct')).toBe(1);
+		expect(resRoom(hat, 5, 'airResPct')).toBe(5);
+		expect(resRoom(withPct(hat, { fireResPct: 1 }), 5, 'fireResPct')).toBe(1);
+		expect(resClass(hat, 5, ['fireResPct', 'airResPct'])).toBe('1,5');
+		expect(resClass(V(1, 'hat', [L('fireResPct', 16)]), 5, ['fireResPct'])).toBe('');
+		// the air points fill the only item with room for fire: they move to the hat
+		const two = [withPct(hat, { airResPct: 5 }), withPct(V(2, 'cape', []), { airResPct: 5 })];
+		const out = spreadRes(two, { airResPct: 5, fireResPct: 5 }, 5);
+		expect(pctTotals(out, RES_STATS)).toEqual({ fireResPct: 5, airResPct: 5 });
+		for (const v of out) expect(v.stats.fireResPct ?? 0).toBeLessThanOrEqual(16);
+
+		// worn: 15 + 13 % of their own, and room for 1 + 3 + 5
+		const worn = [
+			item(1, 'hat', [L('fireResPct', 15)]),
+			item(2, 'boots', [L('fireResPct', 13)]),
+			item(3, 'cape', [L('agility', 10)]),
+			item(4, 'cape', [L('agility', 50)])
+		];
+		const small: GameData = { ...data, items: worn };
+		const reach = (value: number) =>
+			solveQuery(small, query({ resPerItem: 5, pctPerItem: 1, targets: [{ stat: 'fireResPct', op: '>=', value }] }), getHighs);
+		const met = await reach(37);
+		expect(met.status).toBe('met');
+		expect(met.builds[0].variants.map((v) => v.key).sort()).toEqual(['1+pct:fireResPct:1', '2+pct:fireResPct:3', '4+pct:fireResPct:5']);
+		const past = await reach(38);
+		expect(past.status).toBe('closest');
+		expect(past.builds[0].evaluation.total.fireResPct).toBe(37);
 	});
 
 	for (const [fire, air, resPerItem] of [
