@@ -16,6 +16,7 @@ import { solveQuery } from './solve';
 import { evaluateVariants } from './swaps';
 import { BENCH_POOL, PINNED, benchmarkQuery, gameData, variantFromKey, withItems } from './test-realdata';
 import type { ItemSet } from './types';
+import { withinLimit } from './weight';
 
 const data = gameData();
 const pool = withItems(data, BENCH_POOL);
@@ -50,6 +51,7 @@ describe('solver on the benchmark queries (real data, small item pool)', () => {
 			for (const id of query.lockedItems) expect(keys.some((k) => k.split(/[:+]/)[0] === String(id))).toBe(true);
 			// exos: at most what the query offers, one per item
 			const exos = best.variants.filter((v) => v.exo);
+			expect(best.variants.every(withinLimit)).toBe(true);
 			for (const offer of query.exos ?? [])
 				expect(exos.filter((v) => v.exo!.stat === offer.stat && v.exo!.value === offer.value).length).toBeLessThanOrEqual(offer.count);
 			if (!query.allowDracorunes) expect(best.variants.filter((v) => v.rune)).toEqual([]);

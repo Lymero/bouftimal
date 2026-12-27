@@ -17,8 +17,9 @@ import { DEFAULT_SET_LEVEL_GAP, KEEP_LOW_SET_ITEMS, defaultQuery, minSetLevel, s
 import { spellAtLevel } from './spells';
 import { evaluateVariants } from './swaps';
 import { BENCH_POOL, PINNED, RESISTANT_TARGET, benchmarkQuery, gameData, variantFromKey, type PinnedCase } from './test-realdata';
-import type { StatVec } from './stats';
-import type { ItemSet, Spell } from './types';
+import type { StatKey, StatVec } from './stats';
+import { plainVariant } from './passives';
+import type { Item, ItemSet, Spell } from './types';
 
 const data = gameData();
 const spell = (id: number): Spell => {
@@ -162,8 +163,9 @@ describe('Dracorunes and exos on real items', () => {
 
 	it('exos go only on items without a line of that stat, never on a Dofus', () => {
 		const padgref = item(13642); // has PO and Invocations lines
-		expect([exoEligible(padgref, 'ap'), exoEligible(padgref, 'mp'), exoEligible(padgref, 'range')]).toEqual([true, true, false]);
-		expect(exoEligible(item(7754), 'ap')).toBe(false); // Dofus Ocre
+		const fits = (i: Item, stat: StatKey) => exoEligible(plainVariant(i, { rollMode: 'max' }), { stat, value: 1 });
+		expect([fits(padgref, 'ap'), fits(padgref, 'mp'), fits(padgref, 'range')]).toEqual([true, true, false]);
+		expect(fits(item(7754), 'ap')).toBe(false); // Dofus Ocre
 		const v = variantFromKey(data, '15190:pourpre:earth:fire+exo:ap:1');
 		expect([v.stats.ap, v.stats.fireDamage, v.exo]).toEqual([1, 10, { stat: 'ap', value: 1 }]);
 	});

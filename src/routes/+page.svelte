@@ -21,6 +21,7 @@
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
 	import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from '#lib/core/pctOver.ts';
+	import { maxLine } from '#lib/core/weight.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
 	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
@@ -262,6 +263,10 @@
 	$effect(() => {
 		for (const x of query.exos ?? []) if (FIXED_EXO.has(x.stat) && x.value !== 1) x.value = 1;
 	});
+	/** The game's limit on a line (see weight.ts): no value past it. */
+	const capExo = (ex: ExoOffer) => {
+		if (ex.value > maxLine(ex.stat)) ex.value = maxLine(ex.stat);
+	};
 	const exoPresets = $derived(EXO_PRESETS.filter((p) => !(query.exos ?? []).some((x) => x.stat === p.exo.stat)));
 
 	/**
@@ -820,9 +825,22 @@
 						<div class="exo-rows">
 							{#each query.exos ?? [] as ex, i (i)}
 								<div class="target" data-row="exos">
-									<StatPicker options={statOptions} bind:value={() => ex.stat, (v) => (ex.stat = v as StatKey)} label={t.colStat} />
+									<StatPicker
+										options={statOptions}
+										bind:value={() => ex.stat, (v) => ((ex.stat = v as StatKey), capExo(ex))}
+										label={t.colStat}
+									/>
 									{#if !FIXED_EXO.has(ex.stat)}
-										<input type="number" bind:value={ex.value} aria-label={t.exoValue} title={t.exoValue} placeholder="—" class="num" />
+										<input
+											type="number"
+											bind:value={ex.value}
+											max={maxLine(ex.stat)}
+											onchange={() => capExo(ex)}
+											aria-label={t.exoValue}
+											title={t.exoValue}
+											placeholder="—"
+											class="num"
+										/>
 									{/if}
 									<label class="pre-input" title={t.exoCountHelp}>
 										<span aria-hidden="true">×</span>

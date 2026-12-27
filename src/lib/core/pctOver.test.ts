@@ -99,7 +99,7 @@ function bruteForce(q: SolveQuery): number {
 		const [e, ...rest] = units;
 		exos(vs, rest);
 		vs.forEach((v, i) => {
-			if (v.exo || !exoEligible(v.item, e.stat)) return;
+			if (v.exo || !exoEligible(v, e)) return;
 			const w = { ...v, exo: { stat: e.stat, value: e.value }, stats: { ...v.stats, [e.stat]: (v.stats[e.stat] ?? 0) + e.value } };
 			exos(vs.with(i, w), rest);
 		});

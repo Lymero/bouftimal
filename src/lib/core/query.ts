@@ -14,6 +14,7 @@ import {
 } from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
+import { maxLine } from './weight';
 import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from './pctOver';
 
 export type TargetOp = '>=' | '<=' | '=';
@@ -233,7 +234,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		excludedItems: list<number>(q.excludedItems, 2000).filter(isNum).map(Number),
 		exos: list<ExoOffer>(q.exos)
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
-			.map((e) => ({ stat: e.stat, value: Number(e.value), count: int(e.count, 1, 1, 15) })),
+			.map((e) => ({ stat: e.stat, value: Math.min(Number(e.value), maxLine(e.stat)), count: int(e.count, 1, 1, 15) })),
 		allowTrans: bool(q.allowTrans, false),
 		// Not the default of a new search: old links must find the builds they were shared with
 		pctPerItem: int(raw?.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),

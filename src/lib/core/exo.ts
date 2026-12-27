@@ -4,6 +4,7 @@
  */
 import type { StatKey } from './stats';
 import type { Item, ItemVariant } from './types';
+import { lineRoom } from './weight';
 
 export interface ExoOffer {
 	stat: StatKey;
@@ -23,10 +24,11 @@ export function canExo(item: Item): boolean {
 	return item.slot !== 'dofus' && item.slot !== 'pet' && item.slot !== 'shield' && !item.prysmaradite;
 }
 
-export function exoEligible(item: Item, stat: StatKey): boolean {
-	if (!canExo(item)) return false;
-	if (EXO_ONLY_STATS.includes(stat)) return !item.lines.some((l) => l.stat === stat);
-	return true;
+/** Whether this exo or over can go on the item, within the game's limit on a line (see weight.ts). */
+export function exoEligible(v: ItemVariant, { stat, value }: { stat: StatKey; value: number }): boolean {
+	if (!canExo(v.item)) return false;
+	if (EXO_ONLY_STATS.includes(stat) && v.item.lines.some((l) => l.stat === stat)) return false;
+	return value <= 0 || value <= lineRoom(v, stat);
 }
 
 /** Merges duplicates, drops empty lines and keeps at most MAX_EXO_KINDS kinds. */
@@ -57,7 +59,7 @@ export function assignExos(variants: ItemVariant[], exos: ExoOffer[], counts: nu
 	const tryUnit = (u: number, seen: Set<number>): boolean => {
 		const e = exos[units[u]];
 		for (let i = 0; i < variants.length; i++) {
-			if (seen.has(i) || variants[i].exo || variants[i].trans || !exoEligible(variants[i].item, e.stat)) continue;
+			if (seen.has(i) || variants[i].exo || variants[i].trans || !exoEligible(variants[i], e)) continue;
 			seen.add(i);
 			const prev = owner[i];
 			if (prev === undefined || tryUnit(prev, seen)) {

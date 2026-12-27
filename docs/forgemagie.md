@@ -43,6 +43,24 @@ You list the exos and overs you can make in "Exos et overs disponibles" (`+1 PA 
 - PA, PM, PO and summons only on an item that has no line of that stat.
 - Never on Dofus, trophies, pets, mounts or shields.
 - An exo only counts if its stat is in a constraint or the objective.
+- **The game's limit** (`src/lib/core/weight.ts`): each point of a stat has a weight, and a line can't weigh
+  more than 101 after an exo or over. The item's own line counts, once a Dracorune has moved it. A line
+  whose natural maximum weighs more already stops at that maximum.
+
+  | Stat | Weight of 1 | Highest line |
+  | --- | --- | --- |
+  | Force, Intelligence, Chance, Agilité | 1 | 101 |
+  | Vitalité | 0.2 | 505 |
+  | Puissance, fixed résistances | 2 | 50 |
+  | Critique, Soins | 10 | 10 |
+  | Dommages | 20 | 5 |
+  | Elemental, critical and pushback damage | 5 | 20 |
+  | % résistance of an element | 6 | 16 |
+  | % Dommages | 15 | 6 |
+
+  So "+4 % Critique" only goes on items with 6 % Critique or less. The form lowers a value that is past
+  the limit on its own. The weights come from community rune tables, which agree but for Vitalité (0.25
+  in some) and Renvoi (5 in one).
 
 **In the model**
 
@@ -88,7 +106,7 @@ Feu, Eau and Air: up to 5 % per item, shared between the elements as the constra
 - The total is what the over **adds**: the item's own lines don't count, since nearly every high-level
   item with % résistances has 5 % or more already.
 - **The game's limit**: 1 % résistance weighs 6 and a line at most 101, so an over never takes a line past
-  **16 %** (`MAX_RES_LINE`). An item with 15 % Feu can get +1 % Feu, or +5 % of another element. The
+  **16 %**. An item with 15 % Feu can get +1 % Feu, or +5 % of another element. The
   weights come from community rune tables, which agree.
 - **In the model**: items with the same room for each element form a class (about 25 of them, most items
   being in the one with room for 5 % everywhere). Per class, one integer counts the overs and one per

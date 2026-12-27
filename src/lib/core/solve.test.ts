@@ -15,7 +15,9 @@ import { fixtureData, item } from './test-fixtures';
 import { slotSwaps } from './swaps';
 import { TRANS_RUNES, bestTransRunes, transFits, withTrans } from './trans';
 import { resolveCombo } from './prepare';
-import { SLOT_CAPACITY, type ItemVariant, type SlotKind } from './types';
+import { SLOT_CAPACITY, type Item, type ItemVariant, type SlotKind } from './types';
+import { plainVariant } from './passives';
+import { withinLimit } from './weight';
 import type { StatKey } from './stats';
 
 const getHighs = localRunner(() => highsLoader() as unknown as Promise<HighsInstance>);
@@ -71,7 +73,7 @@ function exoPlacements(build: ItemVariant[], exos: ExoOffer[]): ItemVariant[][] 
 		rec(u + 1, cur);
 		const e = units[u];
 		cur.forEach((v, i) => {
-			if (v.exo || v.trans || !exoEligible(v.item, e.stat)) return;
+			if (v.exo || v.trans || !exoEligible(v, e)) return;
 			const next = [...cur];
 			next[i] = { ...v, exo: { stat: e.stat, value: e.value }, stats: { ...v.stats, [e.stat]: (v.stats[e.stat] ?? 0) + e.value } };
 			rec(u + 1, next);
@@ -399,12 +401,13 @@ describe('characteristic allocation', () => {
 describe('exos and overs', () => {
 	it('only on items without a line of that stat, never on Dofus', () => {
 		const [amuAp, , , , , ringAp, bootsMp] = fixtureData.items;
-		expect(exoEligible(amuAp, 'ap')).toBe(false);
-		expect(exoEligible(amuAp, 'mp')).toBe(true);
-		expect(exoEligible(ringAp, 'crit')).toBe(true);
-		expect(exoEligible(bootsMp, 'mp')).toBe(false);
+		const fits = (i: Item, stat: StatKey, value = 1) => exoEligible(plainVariant(i, { rollMode: 'max' }), { stat, value });
+		expect(fits(amuAp, 'ap')).toBe(false);
+		expect(fits(amuAp, 'mp')).toBe(true);
+		expect(fits(ringAp, 'crit')).toBe(true);
+		expect(fits(bootsMp, 'mp')).toBe(false);
 		expect(
-			exoEligible(
+			fits(
 				fixtureData.items.find((i) => i.slot === 'dofus')!,
 				'range'
 			)
@@ -424,7 +427,7 @@ describe('exos and overs', () => {
 			[1, 2]
 		);
 		expect(out.filter((v) => v.exo).length).toBe(3);
-		for (const v of out) if (v.exo) expect(exoEligible(v.item, v.exo.stat)).toBe(true);
+		for (const v of out) if (v.exo) expect(v.item.lines.some((l) => l.stat === v.exo!.stat)).toBe(false);
 	});
 
 	it('solver places exos optimally (vs brute force)', async () => {
@@ -447,9 +450,26 @@ describe('exos and overs', () => {
 		expect(res.status).toBe('met');
 		expect(res.builds[0].score).toBeCloseTo(bf.best, 6);
 		const placed = res.builds[0].variants.filter((v) => v.exo);
-		for (const v of placed) expect(exoEligible(v.item, v.exo!.stat)).toBe(true);
+		for (const v of placed) expect(withinLimit(v)).toBe(true);
 		// at most what was offered (two copies of the same ring are two items, each may get one)
 		for (const e of q.exos!) expect(placed.filter((v) => v.exo!.stat === e.stat).length).toBeLessThanOrEqual(e.count);
+	});
+
+	it("respects the game's limit on a line (vs brute force)", async () => {
+		// +62 Agilité fits on boots 21 (40) and not on ring 10 (50); +8 Critique not on ring 10 (4 %)
+		const q = baseQuery({
+			allowDracorunes: false,
+			weights: { agility: 1, crit: 4 },
+			exos: [
+				{ stat: 'agility', value: 62, count: 2 },
+				{ stat: 'crit', value: 8, count: 1 }
+			]
+		});
+		const res = await solveQuery(fixtureData, q, getHighs);
+		expect(res.builds[0].score).toBeCloseTo(bruteForce(q).best, 6);
+		const vs = res.builds[0].variants;
+		expect(vs.some((v) => v.exo)).toBe(true);
+		for (const v of vs) if (v.exo) expect(v.stats[v.exo.stat]).toBeLessThanOrEqual(v.exo.stat === 'crit' ? 10 : 101);
 	});
 });
 

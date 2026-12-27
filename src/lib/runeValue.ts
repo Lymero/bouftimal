@@ -6,6 +6,7 @@
 import { resolveCombo } from './core/prepare';
 import { plainVariant } from './core/passives';
 import { withPct } from './core/pctOver';
+import { withinLimit } from './core/weight';
 import { withTrans } from './core/trans';
 import type { SolveQuery } from './core/query';
 import type { SolvedBuild } from './core/solve';
@@ -22,7 +23,7 @@ export interface RuneGain {
 
 export interface RuneValue {
 	runes: RuneGain[];
-	/** Same build with no rune at all, and whether it still meets every constraint. */
+	/** Same build with no rune at all, and whether it still meets every constraint (and the game's limit on overs). */
 	stripped: SolvedBuild & { valid: boolean };
 }
 
@@ -64,5 +65,8 @@ export function runeValue(data: GameData, query: SolveQuery, build: SolvedBuild)
 		.sort((a, b) => b.gain - a.gain);
 	const variants = build.variants.map((x) => withoutRune(x, query));
 	const all = evaluateVariants(ctx, variants, build.allocation);
-	return { runes, stripped: { variants, allocation: build.allocation, ...all, valid: valid(all.evaluation) } };
+	return {
+		runes,
+		stripped: { variants, allocation: build.allocation, ...all, valid: valid(all.evaluation) && variants.every(withinLimit) }
+	};
 }

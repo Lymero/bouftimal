@@ -8,6 +8,7 @@ import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, 
 import { type VariantFilter } from './dracorune';
 import { maxCopies } from './items';
 import { plainVariant, runeVariants } from './passives';
+import { EXO_ONLY_STATS, exoEligible, normalizeExos, type ExoOffer } from './exo';
 import { pctRoom } from './pctOver';
 import { bestTransRunes } from './trans';
 import { spellAtLevel, weaponHitSpell } from './spells';
@@ -267,7 +268,8 @@ export function pruneDominated(
 	spec: DominanceSpec,
 	locked: Set<number>,
 	transStats: StatKey[] = [],
-	pctPerItem = 0
+	pctPerItem = 0,
+	overs: readonly ExoOffer[] = []
 ): Candidate[] {
 	const sigs = new Map<Candidate, Signature>(cands.map((c) => [c, signature(c, spec)]));
 	const safe = transStats.length ? transSafe(spec, transStats) : undefined;
@@ -275,7 +277,9 @@ export function pruneDominated(
 		isDominated(sigs.get(a)!, sigs.get(b)!, true) &&
 		(!safe || safe(a, b)) &&
 		// an item with more room for a % Dommages over may end up the better one
-		(!pctPerItem || pctRoom(a.variant, pctPerItem) >= pctRoom(b.variant, pctPerItem));
+		(!pctPerItem || pctRoom(a.variant, pctPerItem) >= pctRoom(b.variant, pctPerItem)) &&
+		// nor does one with a line too high for an over the other could take
+		overs.every((e) => exoEligible(a.variant, e) || !exoEligible(b.variant, e));
 	const bySlot = new Map<string, Candidate[]>();
 	for (const c of cands) {
 		const s = c.variant.item.slot;
@@ -445,7 +449,9 @@ export function prepare(data: GameData, query: SolveQuery, bestElement?: MainEle
 		),
 		locked,
 		query.allowTrans ? [...dirs].filter(([, d]) => d === 1).map(([k]) => k) : [],
-		query.pctPerItem
+		query.pctPerItem,
+		// (true exos are left to chance: see docs/limits.md)
+		normalizeExos(query.exos).filter((e) => !EXO_ONLY_STATS.includes(e.stat) && dirs.get(e.stat) === 1)
 	);
 	const sets = new Map(data.sets.map((s) => [s.id, s]));
 	return {

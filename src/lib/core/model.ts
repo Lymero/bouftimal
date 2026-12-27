@@ -335,7 +335,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const terms: Term[] = kinds.map((k) => [1, k.name] as Term);
 		if (mask & withOvers) terms.push(...pctVars.map((p) => [1, p.name] as Term));
 		prep.candidates.forEach((c, i) => {
-			const fits = kinds.some((k) => exoEligible(c.variant.item, k.offer.stat)) || (mask & withOvers && pctRoom(c.variant, pctMax) > 0);
+			const fits = kinds.some((k) => exoEligible(c.variant, k.offer)) || (mask & withOvers && pctRoom(c.variant, pctMax) > 0);
 			if (!c.variant.trans && fits) terms.push([-1, `x${i}`]);
 		});
 		lp.addConstraint(terms, '<=', 0, 'exo');
@@ -385,7 +385,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	const kindVars = new Map<string, { name: string; fits: (c: (typeof prep.candidates)[number]) => boolean }>();
 	for (const t of transVars) kindVars.set(transKindKey(t.rune), { name: t.name, fits: (c) => transEligible(c.variant, t.rune) });
 	for (const e of exoVars)
-		kindVars.set(exoKindKey(e.offer), { name: e.name, fits: (c) => !c.variant.trans && exoEligible(c.variant.item, e.offer.stat) });
+		kindVars.set(exoKindKey(e.offer), { name: e.name, fits: (c) => !c.variant.trans && exoEligible(c.variant, e.offer) });
 	for (const p of pctVars) kindVars.set(pctKindKey(p.room), { name: p.name, fits: (c) => pctRoom(c.variant, pctMax) === p.room });
 	for (const v of resVars) kindVars.set(resKindKey(v.cls), { name: v.name, fits: (c) => resClass(c.variant, resMax, resOvers) === v.cls });
 	for (const cut of opts.hallCuts ?? []) {

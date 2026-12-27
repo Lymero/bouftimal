@@ -276,7 +276,7 @@ export function placeFinalities(
 	units.push(...transUnits);
 	if (!units.length) return { variants };
 	const fits = (u: Unit, v: ItemVariant) => {
-		if (u.exo) return !v.exo && !v.trans && exoEligible(v.item, u.exo.stat);
+		if (u.exo) return !v.exo && !v.trans && exoEligible(v, u.exo);
 		if (u.res) return resClass(v, res!.max, res!.stats) === u.res;
 		return u.room !== undefined ? pctRoom(v, pct!.max) === u.room : transEligible(v, u.rune!);
 	};

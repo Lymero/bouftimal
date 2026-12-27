@@ -16,14 +16,13 @@
  * chosen by the player, on the same items. Here the item's own lines don't count (nearly every
  * high-level item has 5 % or more already): the total is what the over adds.
  *
- * The game's limit: forgemagie can't take a line past a weight of 101 (nor an item's overs all
- * together). 1 % résistance weighs 6 and 1 % Dommages 15, so a line stops at 16 % résistance or
- * 6 % Dommages. The totals above never get near 101 for the item, nor 6 % Dommages for a line; only
+ * The game's limit (weight.ts): a line stops at 16 % résistance or 6 % Dommages. The totals above never get near 101 for the item, nor 6 % Dommages for a line; only
  * the 16 % matters here.
  */
 import { canExo } from './exo';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey, type StatVec } from './stats';
 import type { Item, ItemVariant } from './types';
+import { lineRoom } from './weight';
 
 export const PCT_STATS: readonly StatKey[] = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct'];
 
@@ -34,9 +33,6 @@ export const RES_STATS: readonly StatKey[] = ELEMENTS.map((e) => ELEMENT_RES_PCT
 
 /** Most % résistances an over may add to an item, in the form and links. */
 export const MAX_RES_PER_ITEM = 5;
-
-/** Highest % résistance line forgemagie can reach: 16 × 6 = 96 of the 101 a line may weigh. */
-export const MAX_RES_LINE = 16;
 
 /** Every stat an over of this file can hold, in the order of a variant's key. */
 export const OVER_STATS: readonly StatKey[] = [...PCT_STATS, ...RES_STATS];
@@ -80,8 +76,7 @@ export function pctRoom(v: ItemVariant, max: number): number {
 /** % résistance `stat` an over of at most `max` can add to the item (0: none fits), whether it has one now or not. */
 export function resRoom(v: ItemVariant, max: number, stat: StatKey): number {
 	if (v.exo || v.trans || !canPctOver(v.item)) return 0;
-	const line = (v.stats[stat] ?? 0) - (v.pctOver?.[stat] ?? 0) - (v.passive?.[stat] ?? 0);
-	return Math.max(0, Math.min(max, MAX_RES_LINE - line));
+	return Math.min(max, lineRoom(v, stat));
 }
 
 /** Items with the same room for each of `stats` are alike for the model: "5,5,1,5,5", or "" when nothing fits. */
