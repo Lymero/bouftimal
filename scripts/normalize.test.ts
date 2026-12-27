@@ -339,8 +339,14 @@ describe('spell conditions (target masks, random, tooltip-only lines)', () => {
 		expect(lines(32433, [fx(93, 34, 'a,A'), fx(98, 34, 'a,A', { delay: 1 })])).toEqual([
 			{ element: 'air', min: 34, max: 37, kind: 'steal' }
 		]);
-		// Concentration de Chakra: only when a trap damages the target
-		expect(lines(12903, [fx(2828, 12, 'A')])).toEqual([]);
+		// Concentration de Chakra: a life steal per trap that hits, not a poison
+		expect(lines(12903, [fx(2828, 12, 'A', { duration: 1 })])).toEqual([
+			{ element: 'neutral', min: 12, max: 15, kind: 'steal', pick: 'best', perTrap: true }
+		]);
+		// Chardons Ardents: a poison without fixed damage
+		expect(lines(13517, [fx(99, 8, 'A', { triggers: 'TE' })])).toEqual([
+			{ element: 'fire', min: 8, max: 11, kind: 'poison', turns: 1, noFixed: true }
+		]);
 	});
 
 	it('"selon son contenu": one element (Mot Alchimique)', () => {

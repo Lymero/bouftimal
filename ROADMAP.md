@@ -57,6 +57,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   another spell (Flèche Tyrannique, Flèche Fulminante, Vertèbre, Aiguille, Harmattan, Cryothérapie),
   lines that are alternatives (Flèche Perforante, Flèche d'Abolition, Jormun, Pyrolyse, Mot
   Alchimique), and conditional damage (Flèche Persécutrice, Concentration de Chakra).
+- Fixed damage counts on poisons (all but Chardons Ardents), in the model and the exact score.
+  Concentration de Chakra counts once per trap (one cast = one trap).
 
 ### Features
 
@@ -150,8 +152,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   Neutral line); check in game.
 - % Dommages finaux: check in game that several bonuses add up (rather than multiply each other)
   and that they apply to poisons.
-- Poisons: check in game whether a tick takes fixed Dommages, Dommages critiques and % Dommages (the
-  solver gives it none). No reliable source: one player's forum post says fixed Dommages count.
+- Poisons: check in game whether a tick takes Dommages critiques and % Dommages (the solver gives it
+  neither), and whether Chardons Ardents takes fixed damage like the others. No reliable source.
 - Pandawa throws (Propulsion, Pandikulation, Eau-de-vie, Brancard, Cascade) and Moulin Rouge: check
   in game that one target takes the hit once. The solver counts 2 (Cascade 3).
 - 42 · Hosting on Cloudflare: the repository is ready (`wrangler.jsonc`, `static/_headers`, build

@@ -172,7 +172,7 @@
 		const el = l.pick ? { best: t.bestElement, worst: t.worstElement, random: t.randomElement }[l.pick] : elementLabels[l.element];
 		const chance = l.share !== undefined && l.share < 1 ? ` (${t.pct(Math.round(l.share * 100))})` : '';
 		const kind = l.kind === 'poison' ? ` ${t.poisonTurns(l.turns ?? 1)}` : l.kind === 'steal' ? ` ${t.steal}` : '';
-		return `${roll} ${l.pick ? `(${el})` : el}${kind}${chance}`;
+		return `${roll} ${l.pick ? `(${el})` : el}${kind}${l.perTrap ? ` ${t.perTrap}` : ''}${chance}`;
 	};
 	/** Identical lines in a row (a spell that hits twice) shown once, as "12–14 Air ×2". */
 	const groupedText = (lines: SpellDamageLine[]) => {
@@ -360,7 +360,9 @@
 			? (query.combo ?? []).reduce((sum, e) => {
 					const sd = spellById.get(e.spellId);
 					const g = sd ? spellAtLevel(sd, query.character.level) : undefined;
-					return sum + (g?.apCost ?? 0) * (Number(e.casts) || 0);
+					// "per trap" spells are cast once: their casts count the traps
+					const casts = Number(e.casts) || 0;
+					return sum + (g?.apCost ?? 0) * (g?.normal.some((l) => l.perTrap) ? Math.min(1, casts) : casts);
 				}, 0)
 			: 0
 	);

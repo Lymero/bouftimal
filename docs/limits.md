@@ -44,15 +44,20 @@
 
 - Left out: lines that need an in-fight state, a counter or a set-up. Torrent Arcanique, for
   example, is computed without its combination bonuses.
-- Left out too: the higher line on shielded targets (Flèche Perforante, Flèche d'Abolition), the
-  delayed hit of Flèche Persécutrice (target out of sight), and Concentration de Chakra, which
-  only hurts when a trap does: it is not in the spell list.
+- Left out too: the higher line on shielded targets (Flèche Perforante, Flèche d'Abolition) and the
+  delayed hit of Flèche Persécutrice (target out of sight).
+- **Concentration de Chakra** counts once per trap that hits the target: its number of casts is the
+  number of traps, and its PA are counted once. It hits as an ordinary life steal (fixed damage and
+  % Dommages included), as the game data describes it.
 - Lines that are alternatives count once, at the highest: Jormun (up to the Lance), Pyrolyse
   (smallest Bellaura), Mot Alchimique (one element, the caster's best). See `SPELL_RULES` in
   `scripts/normalize.ts`.
 - Counted: lines in the best, worst or a random element, and poisons.
 - **Poisons count one tick per cast**, however long they last (the owner's call). They can crit when
   the spell can: the tick then uses the spell's critical roll.
+- **Fixed damage counts on poisons** (the owner's word): Dommages and the element's Dommages are added
+  to the tick. Dommages critiques and % Dommages (sorts, distance, mêlée) are not. Chardons Ardents
+  takes no fixed damage (`noFixed`): its damage depends on the MP the target uses.
 
 **Weapon hits**
 

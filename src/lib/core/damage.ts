@@ -9,8 +9,9 @@
  * Life-based lines ('hp', e.g. Châtiment): floor( pct * (base life + Vitalité) / 100 ), at full
  * life, with no other bonus.
  * Poison lines (damage over time, e.g. Sadida infections) count each turn of their duration:
- *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 ), total = tick * turns
- * with no fixed damage, no crit damage and no % multipliers.
+ *   tick = floor( b * max(0, 100 + Carac_e + Puissance) / 100 + Dommages + Dommages_e ), total = tick * turns
+ * with no crit damage and no % multipliers. Fixed damage counts on every tick (the owner's word),
+ * except on lines marked `noFixed` (Chardons Ardents).
  * Lines of random outcomes (share < 1) count as share × hit.
  * Crit chance = base crit of the spell + Critique, capped to [0, 100] %. Spells with 0 base crit
  * cannot crit.
@@ -165,7 +166,8 @@ export function lineHit(line: SpellDamageLine, base: number, stats: StatVec, cri
 	const carac = g(stats, ELEMENT_STAT[element]);
 	const scale = Math.max(0, 100 + carac + g(stats, 'power') + (weapon ? g(stats, 'weaponPower') : 0));
 	if (line.kind === 'poison') {
-		const tick = finish(Math.floor((base * scale) / 100 + 1e-9));
+		const fixed = line.noFixed ? 0 : g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]);
+		const tick = finish(Math.max(0, Math.floor((base * scale) / 100 + fixed + 1e-9)));
 		return (res ? resist(tick, res, element, false) : tick) * (line.turns ?? 1);
 	}
 	const flat = g(stats, 'damage') + g(stats, ELEMENT_DAMAGE[element]) + (crit ? g(stats, 'critDamage') : 0);
@@ -264,11 +266,15 @@ function linesLinear(
 			continue;
 		}
 		if (l.kind === 'poison') {
-			// Over its whole duration, scaled by characteristic and Puissance only.
+			// Over its whole duration: characteristic, Puissance and fixed damage only.
 			const w = weight * (l.turns ?? 1) * kept;
 			e.constant += w * avg;
 			addCoef(e, ELEMENT_STAT[l.element], (w * avg) / 100);
 			addCoef(e, 'power', (w * avg) / 100);
+			if (!l.noFixed) {
+				addCoef(e, 'damage', w);
+				addCoef(e, ELEMENT_DAMAGE[l.element], w);
+			}
 			e.post = (e.post ?? 0) - w * res.fixed[l.element];
 			continue;
 		}
@@ -322,7 +328,7 @@ export function damageStats(spell: Spell, range: RangeKind, stats?: StatVec): St
 		const els = !l.pick ? [l.element] : stats && l.pick !== 'random' ? [elementOf(l, stats)] : (l.alts ?? MAIN_ELEMENTS);
 		for (const el of els) {
 			set.add(ELEMENT_STAT[el]);
-			if (l.kind !== 'poison') set.add(ELEMENT_DAMAGE[el]);
+			if (!l.noFixed) set.add(ELEMENT_DAMAGE[el]);
 		}
 	}
 	if (spell.critChance > 0 && spell.critical.length) {

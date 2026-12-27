@@ -488,9 +488,11 @@ export interface ResolveOptions {
 /**
  * - 'oneLine': the lines are alternatives, one of them hits: the highest counts;
  * - 'noDelayed': the delayed lines need a condition, so they are left out;
- * - 'skip': all the damage needs a set-up the solver can't assume: not a damage spell.
+ * - 'noFixed': its poison takes no fixed damage;
+ * - 'perTrap': an ordinary life steal each time a trap hits the target (the tooltip line it is read
+ *   from has a duration, which is not a poison's).
  */
-export type SpellRule = 'oneLine' | 'noDelayed' | 'skip';
+export type SpellRule = 'oneLine' | 'noDelayed' | 'perTrap' | 'noFixed';
 
 /**
  * Spells whose condition is only told by their description: the effect data has nothing to tell
@@ -500,7 +502,8 @@ export const SPELL_RULES: Readonly<Record<number, SpellRule>> = {
 	23268: 'oneLine', // Jormun: up to the Lance, or weaker when cast on oneself
 	33311: 'oneLine', // Pyrolyse: one line per size of the Bellaura
 	32433: 'noDelayed', // Flèche Persécutrice: the second hit needs a target out of sight
-	12903: 'skip' // Concentration de Chakra: only when a trap damages the target
+	13517: 'noFixed', // Chardons Ardents: damage per MP the target uses, fixed damage not confirmed
+	12903: 'perTrap' // Concentration de Chakra
 };
 
 const avgRoll = (l: SpellDamageLine) => ((l.min + l.max) / 2) * (l.share ?? 1) * (l.kind === 'poison' ? (l.turns ?? 1) : 1);
@@ -521,7 +524,6 @@ const shape = (l: SpellDamageLine) => `${l.kind}|${l.min}|${l.max}|${l.turns ?? 
  * - random lines (Topkaj, Boomerang Perfide) count with their chance.
  */
 export function resolveDamage(cands: DamageCandidate[], opts: ResolveOptions = {}): SpellDamageLine[] {
-	if (opts.rule === 'skip') return [];
 	if (opts.rule === 'noDelayed') cands = cands.filter((c) => !c.delayed);
 	const real = cands.filter((c) => !c.client);
 	// No applied line (damage hidden in effects not read here): fall back to the tooltip lines,
@@ -543,6 +545,13 @@ export function resolveDamage(cands: DamageCandidate[], opts: ResolveOptions = {
 	}
 	if (opts.oneElement) lines = oneOfElements(lines, opts.random ?? false);
 	if (opts.rule === 'oneLine' && lines.length) lines = [lines.reduce((best, l) => (avgRoll(l) > avgRoll(best) ? l : best))];
+	if (opts.rule === 'perTrap')
+		lines = lines.map((l) => {
+			const hit: SpellDamageLine = { ...l, kind: 'steal', perTrap: true };
+			delete hit.turns;
+			return hit;
+		});
+	if (opts.rule === 'noFixed') lines = lines.map((l) => (l.kind === 'poison' ? { ...l, noFixed: true } : l));
 	return compact(lines);
 }
 

@@ -218,6 +218,7 @@ export const fr = {
 	worstElement: 'pire élément',
 	randomElement: 'élément aléatoire',
 	steal: '(vol)',
+	perTrap: 'par piège',
 	poisonTurns: (n: number) => `(poison, ${n} tour${n > 1 ? 's' : ''})`,
 	advanced: 'Avancé',
 	itemsCard: 'Objets',

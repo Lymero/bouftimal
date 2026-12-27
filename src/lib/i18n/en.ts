@@ -116,6 +116,7 @@ const t: Messages = {
 	worstElement: 'worst element',
 	randomElement: 'random element',
 	steal: '(steal)',
+	perTrap: 'per trap',
 	poisonTurns: (n) => `(poison, ${n} turn${n > 1 ? 's' : ''})`,
 	advanced: 'Advanced',
 	itemsCard: 'Items',

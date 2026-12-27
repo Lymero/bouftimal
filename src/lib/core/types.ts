@@ -72,6 +72,10 @@ export interface SpellDamageLine {
 	kind: DamageEffectKind;
 	/** Poison: number of turns it deals its damage. */
 	turns?: number;
+	/** Poison that takes no fixed damage (Dommages, Dommages of the element). */
+	noFixed?: true;
+	/** Dealt each time a trap hits the target: one cast in the combo is one trap. */
+	perTrap?: true;
 	/**
 	 * "Best element" / "worst element" spells: the element is the caster's highest (lowest)
 	 * characteristic among Force, Intelligence, Chance, Agilité. `element` is then only a guess

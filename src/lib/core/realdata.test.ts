@@ -40,6 +40,19 @@ describe('classes of items', () => {
 });
 
 describe('real spells, damage worked by hand', () => {
+	it('poisons take fixed damage (Arsenic 16-18), except Chardons Ardents (8)', () => {
+		const stats: StatVec = { agility: 1000, intelligence: 1000, power: 200, damage: 20, airDamage: 80, fireDamage: 80 };
+		// 16 × 13 + 100 = 308, 18 × 13 + 100 = 334
+		expect(spellDamage(spell(12907), stats, { range: 'ranged' }).normal).toEqual({ min: 308, max: 334, avg: 321 });
+		expect(spellDamage(spell(13517), stats, { range: 'ranged' }).normal.avg).toBe(104);
+	});
+
+	it('Concentration de Chakra (12 per trap, best element) is a life steal: fixed and % damage count', () => {
+		const stats: StatVec = { agility: 1000, power: 200, damage: 20, airDamage: 80, spellDmgPct: 10 };
+		// 12 × 13 + 100 = 256, × 1.1 = 281.6 -> 281
+		expect(spellDamage(spell(12903), stats, { range: 'ranged' }).normal.avg).toBe(281);
+	});
+
 	it('Chœur Strident (fire 40-44, crit 48-53, 25 % crit): multipliers, crits, expected damage', () => {
 		const s = spell(25861);
 		expect([s.apCost, s.critChance, s.normal[0].min, s.normal[0].max, s.critical[0].min, s.critical[0].max]).toEqual([
