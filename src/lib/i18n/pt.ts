@@ -312,7 +312,7 @@ export const ptDict: Dict = {
 		prysmaradite: 'Prismaraditas',
 		shield: 'Escudos',
 		pet: 'Mascotes',
-		petsmount: 'Mascotarias',
+		petsmount: 'Montascotes',
 		mount: 'Montarias'
 	},
 	runeLabels: {
