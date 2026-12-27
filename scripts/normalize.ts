@@ -501,6 +501,13 @@ export type SpellRule = 'oneLine' | 'noDelayed' | 'perTrap' | 'noFixed';
 export const SPELL_RULES: Readonly<Record<number, SpellRule>> = {
 	23268: 'oneLine', // Jormun: up to the Lance, or weaker when cast on oneself
 	33311: 'oneLine', // Pyrolyse: one line per size of the Bellaura
+	// The same line once per zone (the thrown target, the cells around it…): a target takes one.
+	12788: 'oneLine', // Propulsion
+	12793: 'oneLine', // Pandikulation
+	12808: 'oneLine', // Eau-de-vie
+	12811: 'oneLine', // Brancard
+	12823: 'oneLine', // Cascade
+	23755: 'oneLine', // Moulin Rouge
 	32433: 'noDelayed', // Flèche Persécutrice: the second hit needs a target out of sight
 	13517: 'noFixed', // Chardons Ardents: damage per MP the target uses, fixed damage not confirmed
 	12903: 'perTrap' // Concentration de Chakra

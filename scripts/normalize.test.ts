@@ -335,6 +335,10 @@ describe('spell conditions (target masks, random, tooltip-only lines)', () => {
 		expect(lines(33311, [fx(94, 18, 'A'), fx(94, 29, 'A'), fx(94, 23, 'A')])).toEqual([
 			{ element: 'fire', min: 29, max: 32, kind: 'steal' }
 		]);
+		// Cascade: the same line in three zones, one hit per target
+		expect(lines(12823, [fx(96, 24, 'A,K'), fx(96, 24, 'A'), fx(96, 24, 'A')])).toEqual([
+			{ element: 'water', min: 24, max: 27, kind: 'damage' }
+		]);
 		// Flèche Persécutrice: the delayed hit needs a target out of sight
 		expect(lines(32433, [fx(93, 34, 'a,A'), fx(98, 34, 'a,A', { delay: 1 })])).toEqual([
 			{ element: 'air', min: 34, max: 37, kind: 'steal' }

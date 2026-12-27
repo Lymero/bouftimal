@@ -154,8 +154,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   and that they apply to poisons.
 - Poisons: check in game whether a tick takes Dommages critiques and % Dommages (the solver gives it
   neither), and whether Chardons Ardents takes fixed damage like the others. No reliable source.
-- Pandawa throws (Propulsion, Pandikulation, Eau-de-vie, Brancard, Cascade) and Moulin Rouge: check
-  in game that one target takes the hit once. The solver counts 2 (Cascade 3).
+- Pandawa throws (Propulsion, Pandikulation, Eau-de-vie, Brancard, Cascade) and Moulin Rouge count one
+  hit per target, as their damage would be too high otherwise; not tested in game.
 - 42 · Hosting on Cloudflare: the repository is ready (`wrangler.jsonc`, `static/_headers`, build
   settings in `docs/development.md#deploy`); connect it in the Cloudflare dashboard.
 

@@ -52,6 +52,8 @@
 - Lines that are alternatives count once, at the highest: Jormun (up to the Lance), Pyrolyse
   (smallest Bellaura), Mot Alchimique (one element, the caster's best). See `SPELL_RULES` in
   `scripts/normalize.ts`.
+- Pandawa throws (Propulsion, Pandikulation, Eau-de-vie, Brancard, Cascade) and Moulin Rouge count one
+  hit per target: the game data has the same line two or three times, once per zone.
 - Counted: lines in the best, worst or a random element, and poisons.
 - **Poisons count one tick per cast**, however long they last (the owner's call). They can crit when
   the spell can: the tick then uses the spell's critical roll.
