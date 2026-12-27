@@ -299,11 +299,8 @@
 			>
 				<ItemImg iconId={v.item.iconId} slot={c.slot} size={side === 'bottom' ? 40 : 46} />
 				{#if rg}
-					<span class="rgain" class:needed={rg.needed} title="{signed(rg.gain)} {t.runeAlone}">{signed(rg.gain)}</span>
-				{:else if v.rune || v.exo || v.trans || v.pctOver}<span
-						class="mark"
-						title={v.rune ? t.dracorune : v.trans ? t.transTag : addedLines(v).some((l) => l.kind === 'exo') ? t.exoTag : t.overTag}
-					></span>{/if}
+					<span class="rgain" class:needed={rg.needed}>{signed(rg.gain)}</span>
+				{:else if v.rune || v.exo || v.trans || v.pctOver}<span class="mark"></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
 			<span class="cap">
@@ -311,7 +308,9 @@
 				{#if side !== 'bottom'}<span class="cap-lvl">{t.lvl(v.item.level)}</span>{/if}
 			</span>
 		{:else}
-			<span class="slot empty" title={slotName(c.slot)}><SlotIcon slot={c.slot} size={side === 'bottom' ? 24 : 26} /></span>
+			<span class="slot empty" title={side === 'bottom' ? slotName(c.slot) : undefined}>
+				<SlotIcon slot={c.slot} size={side === 'bottom' ? 24 : 26} />
+			</span>
 			{#if side !== 'bottom'}<span class="cap muted">{slotName(c.slot)}</span>{/if}
 		{/if}
 	</li>
@@ -402,7 +401,7 @@
 					<strong>{fmt(val)}</strong>
 					<span>{statLabels[k]}</span>
 					{#if tg}
-						<em class="goal" class:ok={tg.met} class:ko={!tg.met} title="{statLabels[k]} {opSign(tg.op)} {tg.value}">
+						<em class="goal" class:ok={tg.met} class:ko={!tg.met}>
 							{@render check(tg.met)}{opSign(tg.op)}
 							{fmt(tg.value)}
 						</em>
@@ -426,7 +425,7 @@
 							class:missed={goal && !goal.met}
 							data-impact={impactText(k)}
 						>
-							<span>{statLabels[k]}</span><strong title={goal ? `${statLabels[k]} ${goal.text}` : undefined}>
+							<span>{statLabels[k]}</span><strong>
 								{#if goal}{@render check(goal.met)}{/if}{fmt(val)}{#if goal}<small class="row-goal">
 										{goal.text}
 									</small>{/if}{#if STAT_CAP[k] !== undefined && val > STAT_CAP[k]!}<small

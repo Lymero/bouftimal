@@ -69,7 +69,7 @@
 		aria-haspopup="listbox"
 		aria-expanded={open}
 		aria-label="{label} : {current?.label ?? ''}"
-		title={label}
+		title={look === 'chip' ? label : undefined}
 		onclick={() => (open ? (open = false) : show())}
 		onkeydown={onKey}
 	>

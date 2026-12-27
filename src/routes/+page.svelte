@@ -546,9 +546,9 @@
 		<path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 	</svg>
 {/snippet}
-{#snippet title(label: string, hint?: string)}
+{#snippet title(label: string)}
 	<legend>
-		<span class="window-title" title={hint}>{label}</span>
+		<span class="window-title">{label}</span>
 	</legend>
 {/snippet}
 
@@ -663,7 +663,7 @@
 							</label>
 						</div>
 						<div class="opts">
-							<label class="opt" title={t.scrolls}>
+							<label class="opt" title={t.scrollsHelp}>
 								<span>{t.scrollsShort}</span>
 								<input type="checkbox" class="switch" bind:checked={query.character.scrolls} />
 							</label>
@@ -791,7 +791,7 @@
 									step="0.5"
 									bind:value={tg.weight}
 									placeholder="1"
-									title={t.importance}
+									title={t.importanceHelp}
 									aria-label={t.importance}
 									class="num small-num"
 								/>
@@ -820,7 +820,7 @@
 						</div>
 					</fieldset>
 					<fieldset class="card a-exos">
-						{@render title(t.exos, t.hintExos)}
+						{@render title(t.exos)}
 						<!-- rows in two columns on a wide card; "×n" is how many items may get the exo -->
 						<div class="exo-rows">
 							{#each query.exos ?? [] as ex, i (i)}
@@ -837,12 +837,12 @@
 											max={maxLine(ex.stat)}
 											onchange={() => capExo(ex)}
 											aria-label={t.exoValue}
-											title={t.exoValue}
+											title={Number.isFinite(maxLine(ex.stat)) ? t.exoValueHelp(maxLine(ex.stat)) : t.exoValue}
 											placeholder="—"
 											class="num"
 										/>
 									{/if}
-									<label class="pre-input" title={t.exoCountHelp}>
+									<label class="pre-input" title={t.exoCountHelp(ex.count || 1)}>
 										<span aria-hidden="true">×</span>
 										<input type="number" min="1" max="15" bind:value={ex.count} aria-label={t.exoCount} />
 									</label>
@@ -857,7 +857,7 @@
 								</div>
 							{/each}
 						</div>
-						<div class="add-line">
+						<div class="add-line" title={t.hintExos}>
 							{@render addPicker(t.addExo, statOptions, pickExo)}
 							{#each exoPresets as p (p.label)}
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
@@ -894,7 +894,7 @@
 				</div>
 
 				<fieldset class="card a-obj">
-					{@render title(t.objective, t.hintObjective)}
+					{@render title(t.objective)}
 					{#each weaponHits as w (w.id)}
 						{@const n = castsOf(w.id)}
 						{@const entry = entryOf(w.id)}
@@ -944,7 +944,7 @@
 							</div>
 						</div>
 					{/each}
-					<div class="sub-line">
+					<div class="sub-line" title={weaponHits.length ? undefined : t.hintObjective}>
 						<span class="sub">{t.spellCombo}</span>
 						{#if hasCombo}
 							<span class="ap-cost parts" title={t.comboAp}>
@@ -1110,7 +1110,6 @@
 												max="100"
 												placeholder="0"
 												aria-label={statLabels[`${el}ResPct`]}
-												title={statLabels[`${el}ResPct`]}
 												bind:value={() => query.targetRes?.pct?.[el], (v) => setRes('pct', el, v)}
 											/>
 										{/each}
@@ -1120,7 +1119,6 @@
 												type="number"
 												placeholder="0"
 												aria-label={statLabels[`${el}Res`]}
-												title={statLabels[`${el}Res`]}
 												bind:value={() => query.targetRes?.fixed?.[el], (v) => setRes('fixed', el, v)}
 											/>
 										{/each}
