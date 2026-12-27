@@ -7,7 +7,8 @@ import { sanitizeQuery } from './query';
 import { STAT_KEYS, type StatKey } from './stats';
 import { item } from './test-fixtures';
 import type { ItemVariant, RollMode } from './types';
-import { lineRoom, maxLine, withinLimit } from './weight';
+import { withPct } from './pctOver';
+import { addedLines, lineRoom, maxLine, withinLimit } from './weight';
 
 const hat = (lines: Array<[StatKey, number, number?]>, rollMode: RollMode = 'max') =>
 	plainVariant(
@@ -56,6 +57,17 @@ describe("the game's limit on a line", () => {
 		expect(exoEligible(v, { stat: 'agility', value: 20 })).toBe(true);
 		expect(exoEligible(moved, { stat: 'agility', value: 20 })).toBe(false);
 		expect(exoEligible(moved, { stat: 'agility', value: 11 })).toBe(true);
+	});
+
+	it('calls a new line an exo, and a raised one an over', () => {
+		const v = hat([['spellDmgPct', 1]]);
+		expect(addedLines(v)).toEqual([]);
+		expect(addedLines(withPct(v, { spellDmgPct: 1, rangedDmgPct: 1 }))).toEqual([
+			{ stat: 'spellDmgPct', value: 1, kind: 'over' },
+			{ stat: 'rangedDmgPct', value: 1, kind: 'exo' }
+		]);
+		expect(addedLines(withExo(v, 'ap', 1))).toEqual([{ stat: 'ap', value: 1, kind: 'exo' }]);
+		expect(addedLines(withExo(hat([['crit', 3]]), 'crit', 4))).toEqual([{ stat: 'crit', value: 4, kind: 'over' }]);
 	});
 
 	it('caps the values of the form and of links; a penalty has no limit', () => {

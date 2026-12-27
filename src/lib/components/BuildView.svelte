@@ -21,6 +21,7 @@
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
 	import type { ItemVariant, SlotKind } from '#lib/core/types.ts';
+	import { addedLines } from '#lib/core/weight.ts';
 	import { transRankLabel } from '#lib/core/trans.ts';
 	import {
 		elementLabels,
@@ -301,7 +302,7 @@
 					<span class="rgain" class:needed={rg.needed} title="{signed(rg.gain)} {t.runeAlone}">{signed(rg.gain)}</span>
 				{:else if v.rune || v.exo || v.trans || v.pctOver}<span
 						class="mark"
-						title={v.rune ? t.dracorune : v.exo ? t.exoTag : v.trans ? t.transTag : t.pctTag}
+						title={v.rune ? t.dracorune : v.trans ? t.transTag : addedLines(v).some((l) => l.kind === 'exo') ? t.exoTag : t.overTag}
 					></span>{/if}
 				{#if imposed.has(v.item.id)}{@render lockBadge()}{/if}
 			</button>
@@ -509,8 +510,8 @@
 			{/if}
 		</div>
 		{#if v.rune || v.exo || v.trans || v.pctOver || v.passive}
-			<!-- What to add to the item: the trans, the Dracorune (what it converts, what it's worth), the exo
-			     or the % Dommages over; and its passive when the search counted it. -->
+			<!-- What to add to the item: the trans, the Dracorune (what it converts, what it's worth), its exos
+			     and overs; and its passive when the search counted it. -->
 			<div class="mods">
 				{#if v.rune}
 					{@const rg = runeGains?.get(v.key)}
@@ -529,24 +530,25 @@
 						<span>{transRankLabel(v.trans.rank)} · {fmtSigned(v.trans.value)} {statLabels[v.trans.stat]}</span>
 					</div>
 				{/if}
-				{#if v.exo}
-					<div class="mod">
-						<b>{t.exoTag}</b>
-						<span>{fmtSigned(v.exo.value)} {statLabels[v.exo.stat]}</span>
-					</div>
-				{/if}
-				{#each [[t.pctTag, v.pctOver], [t.passiveTag, v.passive]] as const as [tag, lines] (tag)}
-					{#if lines}
+				{#each ['exo', 'over'] as const as kind (kind)}
+					{@const lines = addedLines(v).filter((l) => l.kind === kind)}
+					{#if lines.length}
 						<div class="mod">
-							<b>{tag}</b>
-							<span>
-								{statList(lines)
-									.map(([k, val]) => `${fmtSigned(val)} ${statLabels[k]}`)
-									.join(', ')}
-							</span>
+							<b>{kind === 'exo' ? t.exoTag : t.overTag}</b>
+							<span>{lines.map((l) => `${fmtSigned(l.value)} ${statLabels[l.stat]}`).join(', ')}</span>
 						</div>
 					{/if}
 				{/each}
+				{#if v.passive}
+					<div class="mod">
+						<b>{t.passiveTag}</b>
+						<span>
+							{statList(v.passive)
+								.map(([k, val]) => `${fmtSigned(val)} ${statLabels[k]}`)
+								.join(', ')}
+						</span>
+					</div>
+				{/if}
 			</div>
 		{/if}
 		<ul class="tip-stats">

@@ -6,7 +6,7 @@ import { shownTotal } from '#lib/core/evaluate.ts';
 import type { SolvedBuild } from '#lib/core/solve.ts';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey } from '#lib/core/stats.ts';
 import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
-import { OVER_STATS } from '#lib/core/pctOver.ts';
+import { addedLines } from '#lib/core/weight.ts';
 import { transRankLabel } from '#lib/core/trans.ts';
 import { elementLabels, fmtNum, runeLabels, slotLabels, spellTitle, statLabels, t, tr } from '#lib/i18n/index.ts';
 
@@ -30,13 +30,8 @@ export function buildToText(build: SolvedBuild, opts: { title: string; link?: st
 	for (const v of sorted) {
 		const extra = [
 			runeText(v),
-			v.exo ? `${t.exoTag} ${signed(v.exo.value)} ${statLabels[v.exo.stat]}` : undefined,
 			v.trans ? `${t.transTag} ${transRankLabel(v.trans.rank)} ${signed(v.trans.value)} ${statLabels[v.trans.stat]}` : undefined,
-			v.pctOver
-				? `${t.pctTag} ${OVER_STATS.filter((k) => v.pctOver![k])
-						.map((k) => `${signed(v.pctOver![k]!)} ${statLabels[k]}`)
-						.join(', ')}`
-				: undefined
+			...addedLines(v).map((l) => `${l.kind === 'exo' ? t.exoTag : t.overTag} ${signed(l.value)} ${statLabels[l.stat]}`)
 		].filter(Boolean);
 		lines.push(
 			`${slotLabels[v.item.slot]}${t.sep}${tr(v.item.name)} (${t.lvl(v.item.level)})${extra.length ? ' — ' + extra.join(' — ') : ''}`

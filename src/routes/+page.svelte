@@ -863,7 +863,7 @@
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
 							{/each}
 						</div>
-						<!-- runes de transcendance, % Dommages and % résistances overs: one per item, on items without an exo/over -->
+						<!-- runes de transcendance, % Dommages and % résistances (exos or overs): one of them per item, without a listed exo/over -->
 						<div class="opts card-opts">
 							<label class="opt" title={t.allowTransHelp}>
 								<span>{t.allowTrans}</span>

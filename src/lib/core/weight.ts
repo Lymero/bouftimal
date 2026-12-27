@@ -7,7 +7,7 @@
  * The weights are the community's rune tables (Dofus Fashionista, Sigilos, Forgemaj, Tofus, Dafous),
  * which agree on all of them but two: Vitalité (0.2 here, 0.25 in two of them) and Renvoi (10, 5 in one).
  */
-import type { StatKey } from './stats';
+import { STAT_KEYS, type StatKey } from './stats';
 import type { ItemVariant } from './types';
 
 const MAX_WEIGHT = 101;
@@ -86,6 +86,15 @@ export function lineRoom(v: ItemVariant, stat: StatKey): number {
 	// (a Dracorune moves or merges lines: the item's natural maximum no longer says anything)
 	const natural = v.rune ? 0 : Math.max(0, ...v.item.lines.filter((l) => l.stat === stat).map((l) => l.max));
 	return Math.max(0, Math.max(maxLine(stat), natural) - ownLine(v, stat));
+}
+
+/**
+ * What forgemagie adds to the item, in the players' words: an exo is a line the item doesn't have, an
+ * over raises one it has.
+ */
+export function addedLines(v: ItemVariant): Array<{ stat: StatKey; value: number; kind: 'exo' | 'over' }> {
+	const added = STAT_KEYS.map((stat) => ({ stat, value: (v.pctOver?.[stat] ?? 0) + (v.exo?.stat === stat ? v.exo.value : 0) }));
+	return added.filter((l) => l.value).map((l) => ({ ...l, kind: ownLine(v, l.stat) ? 'over' : 'exo' }));
 }
 
 /** Whether the exo or over the variant has is one the game allows. */

@@ -1,4 +1,6 @@
 /**
+ * ("Over" here stands for both: on an item without the line, it is an exo. See addedLines in weight.ts.)
+ *
  * Overs the solver may put on any item, in place of its exo, over or trans. Two families, never both
  * on one item (`pctOver` of the variant holds either).
  *

@@ -69,10 +69,11 @@ You list the exos and overs you can make in "Exos et overs disponibles" (`+1 PA 
   (Hall's condition), so a placement always exists.
 - The placement itself is computed afterwards by bipartite matching.
 
-## % Dommages overs
+## % Dommages exos and overs
 
-The "% Dommages par objet" menu (same card, "jusqu’à 1 %" by default) lets the solver put a % Dommages over
-on any item without listing it as an exo. The player picks the highest total per item (1 to 3 %);
+The "% Dommages par objet" menu (same card, "jusqu’à 1 %" by default) lets the solver add % Dommages
+to any item without listing them. On an item without that line it is an exo, else an over: the build says
+which (`addedLines` in `weight.ts`); below, "over" stands for both. The player picks the highest total per item (1 to 3 %);
 the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sorts and +1 % distance.
 
 **Rules** (`src/lib/core/pctOver.ts`)
@@ -97,7 +98,7 @@ the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sor
 At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 →
 4 015.
 
-## % Résistances overs
+## % Résistances exos and overs
 
 The "% Résistances par objet" menu (same card, "Aucun" by default) does the same for % Rés. Neutre, Terre,
 Feu, Eau and Air: up to 5 % per item, shared between the elements as the constraints or weights need.
