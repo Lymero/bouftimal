@@ -765,7 +765,12 @@
 					</fieldset>
 					<fieldset class="card a-items">
 						{@render title(t.itemsCard)}
-						<ItemsBox items={data.items} bind:locked={query.lockedItems} bind:excluded={query.excludedItems} />
+						<ItemsBox
+							items={data.items}
+							bind:locked={query.lockedItems}
+							bind:excluded={query.excludedItems}
+							bind:excludedClasses={() => query.excludedClasses ?? [], (v) => (query.excludedClasses = v)}
+						/>
 						<!-- item effects (Turquoise, Vulbis…) counted at their maximum -->
 						<div class="opts card-opts">
 							<label class="opt" title={query.maxPassives ? undefined : t.maxPassivesHelp}>

@@ -114,6 +114,7 @@ function live<K extends keyof Dict>(part: K): Dict[K] {
 export const t = live('t');
 export const statLabels = live('statLabels');
 export const slotLabels = live('slotLabels');
+export const classLabels = live('classLabels');
 export const runeLabels = live('runeLabels');
 export const elementLabels = live('elementLabels');
 export const groupLabels = live('groupLabels');

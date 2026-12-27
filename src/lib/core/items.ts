@@ -1,6 +1,35 @@
 import type { StatVec } from './stats';
 import type { Item, ItemSet, RollMode, StatLine } from './types';
 
+/**
+ * Classes of items a search can do without ("Exclure un type"), by DofusDB item type. Share links
+ * write a class as its place here: new ones go at the end.
+ */
+export const ITEM_CLASSES = ['dofus', 'trophy', 'prysmaradite', 'shield', 'pet', 'petsmount', 'mount'] as const;
+export type ItemClass = (typeof ITEM_CLASSES)[number];
+
+const CLASS_OF_TYPE: Partial<Record<number, ItemClass>> = {
+	23: 'dofus',
+	151: 'trophy',
+	217: 'prysmaradite',
+	82: 'shield',
+	18: 'pet',
+	121: 'petsmount',
+	331: 'mount', // Dragodindes
+	332: 'mount', // Muldos
+	333: 'mount' // Volkornes
+};
+
+/** The class an item belongs to; undefined for the ones that can only be excluded one by one. */
+export const itemClass = (item: Item): ItemClass | undefined => CLASS_OF_TYPE[item.typeId];
+
+/** Items left out of a search, one by one or with their class. */
+export function exclusionFilter(query: { excludedItems: number[]; excludedClasses?: ItemClass[] }): (item: Item) => boolean {
+	const ids = new Set(query.excludedItems);
+	const classes = new Set<ItemClass | undefined>(query.excludedClasses);
+	return (item) => ids.has(item.id) || classes.has(itemClass(item));
+}
+
 export function rollLine(line: StatLine, mode: RollMode): number {
 	const lo = Math.min(line.min, line.max);
 	const hi = Math.max(line.min, line.max);

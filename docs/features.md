@@ -49,6 +49,16 @@ flowchart LR
 - In the model, the % resistances scale each element's coefficients and the fixed ones are a
   constant after the multipliers, so the solver stays linear.
 
+## Excluding whole types of items
+
+"Exclure un type" (Objets card) leaves out every Dofus, trophée, prysmaradite, bouclier, familier,
+montilier or monture (Dragodindes, Muldos, Volkornes), one chip each.
+
+- Excluded items are in no build, no alternative and not in "À la place".
+- An imposed item stays, even when its type is excluded.
+- The types come from the DofusDB item type (`CLASS_OF_TYPE` in `src/lib/core/items.ts`), and the
+  choice is part of the share link.
+
 ## Item effects at their maximum
 
 "Effets d’objets au max" (Objets card, off by default) counts the passives that raise the bearer's

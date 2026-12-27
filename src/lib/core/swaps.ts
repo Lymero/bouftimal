@@ -5,7 +5,7 @@
  * "À la place" panel (so both always agree).
  */
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
-import { maxCopies } from './items';
+import { exclusionFilter, maxCopies } from './items';
 import { plainVariant } from './passives';
 import type { SolveQuery } from './query';
 import type { Combo } from './damage';
@@ -65,14 +65,14 @@ export function slotSwaps(
 	const { data, query } = ctx;
 	const metBefore = new Set(current.targets.filter((t) => t.met).map(targetKey));
 	const others = variants.filter((v) => v !== replaced);
-	const excluded = new Set(query.excludedItems);
+	const excluded = exclusionFilter(query);
 	const hasShield = others.some((v) => v.item.slot === 'shield');
 	const twoHandedWeapon = others.some((v) => v.item.twoHanded);
 	const otherPrysma = others.some((v) => v.item.prysmaradite);
 	const out: Swap[] = [];
 	for (const item of data.items) {
 		if (item.slot !== replaced.item.slot || item.id === replaced.item.id) continue;
-		if (item.level > query.character.level || excluded.has(item.id)) continue;
+		if (item.level > query.character.level || excluded(item)) continue;
 		if (others.filter((v) => v.item.id === item.id).length >= maxCopies(item)) continue;
 		if (item.twoHanded && hasShield) continue;
 		if (item.slot === 'shield' && twoHandedWeapon) continue;

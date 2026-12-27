@@ -1,3 +1,4 @@
+import type { ItemClass } from '#lib/core/items.ts';
 import type { Element, StatKey } from '#lib/core/stats.ts';
 import type { DracoruneKind, SlotKind } from '#lib/core/types.ts';
 
@@ -70,6 +71,16 @@ export const slotLabels: Record<SlotKind, string> = {
 	cape: 'Cape',
 	pet: 'Familier / Monture',
 	dofus: 'Dofus / Trophée'
+};
+
+export const classLabels: Record<ItemClass, string> = {
+	dofus: 'Dofus',
+	trophy: 'Trophées',
+	prysmaradite: 'Prysmaradites',
+	shield: 'Boucliers',
+	pet: 'Familiers',
+	petsmount: 'Montiliers',
+	mount: 'Montures'
 };
 
 export const runeLabels: Record<DracoruneKind, string> = {
@@ -241,6 +252,8 @@ export const fr = {
 	setLevelFrom: (level: number, gap: number) => `Niv. ${level}+ (−${gap})`,
 	lockedItems: 'Objets imposés',
 	excludedItems: 'Objets exclus',
+	excludedTypes: 'Exclure un type',
+	excludedTypesHelp: 'Sauf les objets imposés.',
 	exos: 'Exos et overs',
 	addExo: 'Ajouter',
 	exoCount: 'Nombre',
@@ -334,5 +347,5 @@ export const fr = {
 export type Messages = typeof fr;
 export type SolveMsgKey = keyof typeof solveMsgs;
 
-export const frDict = { t: fr, statLabels, slotLabels, runeLabels, elementLabels, groupLabels };
+export const frDict = { t: fr, statLabels, slotLabels, classLabels, runeLabels, elementLabels, groupLabels };
 export type Dict = typeof frDict;

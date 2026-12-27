@@ -14,6 +14,7 @@ import {
 } from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
+import { ITEM_CLASSES, type ItemClass } from './items';
 import { maxLine } from './weight';
 import { MAX_PASSIVES } from './passives';
 import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from './pctOver';
@@ -72,6 +73,8 @@ export interface SolveQuery {
 	allowDracorunes: boolean;
 	lockedItems: number[];
 	excludedItems: number[];
+	/** Whole classes of items left out (Dofus, trophies…); an imposed item is kept all the same. */
+	excludedClasses?: ItemClass[];
 	/** Number of alternative builds to compute after the best one. */
 	alternatives: number;
 	/**
@@ -235,6 +238,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		setLevelGap: int(q.setLevelGap, DEFAULT_SET_LEVEL_GAP, 0, 200),
 		lockedItems: list<number>(q.lockedItems, 2000).filter(isNum).map(Number),
 		excludedItems: list<number>(q.excludedItems, 2000).filter(isNum).map(Number),
+		excludedClasses: ITEM_CLASSES.filter((c) => list(q.excludedClasses).includes(c)),
 		exos: list<ExoOffer>(q.exos)
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
 			.map((e) => ({ stat: e.stat, value: Math.min(Number(e.value), maxLine(e.stat)), count: int(e.count, 1, 1, 15) })),
@@ -287,6 +291,7 @@ export function defaultQuery(): SolveQuery {
 		allowDracorunes: true,
 		lockedItems: [],
 		excludedItems: [],
+		excludedClasses: [],
 		alternatives: 2,
 		setLevelGap: DEFAULT_SET_LEVEL_GAP,
 		exos: [],

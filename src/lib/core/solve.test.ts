@@ -394,6 +394,27 @@ describe('solver vs brute force', () => {
 		expect(ids).not.toContain(1);
 	});
 
+	it('leaves out excluded classes of items, but for the imposed ones', async () => {
+		const typed = (id: number, typeId: number) => ({ ...fixtureData.items.find((i) => i.id === id)!, typeId });
+		// 30 a trophy, 31 a Dofus
+		const items = [...fixtureData.items.filter((i) => i.slot !== 'dofus'), typed(30, 151), typed(31, 23)];
+		const data = { ...fixtureData, items };
+		const dofus = async (over: Partial<SolveQuery>) => {
+			const q = baseQuery({ weights: { agility: 1, power: 1, critDamage: 1 }, ...over });
+			const b = (await solveQuery(data, q, getHighs)).builds[0];
+			// "À la place" leaves them out too
+			const sets = new Map(data.sets.map((s) => [s.id, s]));
+			const swaps = b.variants
+				.filter((v) => v.item.slot === 'dofus')
+				.flatMap((v) => slotSwaps({ data, query: q, sets, combo: undefined }, b.variants, b.allocation, v));
+			return { worn: b.variants.filter((v) => v.item.slot === 'dofus').map((v) => v.item.id), swaps: swaps.map((s) => s.item.id) };
+		};
+		expect((await dofus({})).worn.sort()).toEqual([30, 31]);
+		expect(await dofus({ excludedClasses: ['trophy'] })).toEqual({ worn: [31], swaps: [] });
+		expect((await dofus({ excludedClasses: ['trophy', 'dofus'] })).worn).toEqual([]);
+		expect((await dofus({ excludedClasses: ['trophy', 'dofus'], lockedItems: [31] })).worn).toEqual([31]);
+	});
+
 	it('keeps a locked item through the restarts, even one that costs score', async () => {
 		// ring 11 adds no Agilité: without it the build would be better, so a restart that shook
 		// the rings out and forgot the lock would keep the build without it

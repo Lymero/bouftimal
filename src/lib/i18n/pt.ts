@@ -150,6 +150,8 @@ const t: Messages = {
 	setLevelFrom: (level, gap) => `Nv. ${level}+ (−${gap})`,
 	lockedItems: 'Itens impostos',
 	excludedItems: 'Itens excluídos',
+	excludedTypes: 'Excluir um tipo',
+	excludedTypesHelp: 'Exceto os itens impostos.',
 	exos: 'Exos e overs',
 	addExo: 'Adicionar',
 	exoCount: 'Quantidade',
@@ -303,6 +305,15 @@ export const ptDict: Dict = {
 		cape: 'Capa',
 		pet: 'Mascote / Montaria',
 		dofus: 'Dofus / Troféu'
+	},
+	classLabels: {
+		dofus: 'Dofus',
+		trophy: 'Troféus',
+		prysmaradite: 'Prismaraditas',
+		shield: 'Escudos',
+		pet: 'Mascotes',
+		petsmount: 'Mascotarias',
+		mount: 'Montarias'
 	},
 	runeLabels: {
 		ocre: 'Dracorruna Ocre',

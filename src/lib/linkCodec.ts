@@ -9,6 +9,7 @@
  * list is written out in full, so a new stat still fits in a link before it is added here.
  */
 import { sanitizeQuery, type ComboEntry, type SolveQuery, type Target } from './core/query';
+import { ITEM_CLASSES } from './core/items';
 import type { LinkedBuild, LinkedItem } from './buildLink';
 
 const FORMAT = 1;
@@ -43,7 +44,7 @@ const RANGES = ['', 'ranged', 'melee'];
  */
 export const LINKED_QUERY_FIELDS = [
 	'character', 'targets', 'weights', 'spellId', 'combo', 'damageWeight', 'range', 'targetRes', 'critMode',
-	'rollMode', 'allowDracorunes', 'lockedItems', 'excludedItems', 'alternatives', 'minSetItemLevel',
+	'rollMode', 'allowDracorunes', 'lockedItems', 'excludedItems', 'excludedClasses', 'alternatives', 'minSetItemLevel',
 	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'resPerItem', 'maxPassives', 'passivesOff',
 	'critStep', 'timeLimit'
 ]; // prettier-ignore
@@ -179,7 +180,8 @@ function writeQuery(w: Writer, q: SolveQuery) {
 			((q.pctPerItem ?? 0) << 9) |
 			(q.maxPassives ? 1 << 13 : 0) |
 			((q.resPerItem ?? 0) << 14) |
-			// (the list itself is at the end of the settings, only when there is one)
+			// (the excluded classes and the passives list are at the end of the settings, only when there are some)
+			(q.excludedClasses?.length ? 1 << 17 : 0) |
 			(q.passivesOff?.length ? 1 << 18 : 0)
 	);
 	w.points(ch.allocation);
@@ -226,6 +228,7 @@ function writeQuery(w: Writer, q: SolveQuery) {
 	}
 	w.uint(q.critStep === undefined ? 0 : q.critStep);
 	w.uint(q.timeLimit ?? 0);
+	if (q.excludedClasses?.length) w.uint(ITEM_CLASSES.reduce((m, c, i) => (q.excludedClasses!.includes(c) ? m | (1 << i) : m), 0));
 	if (q.passivesOff?.length) w.ids(q.passivesOff);
 }
 
@@ -284,6 +287,7 @@ function readQuery(r: Reader): SolveQuery {
 	for (let n = r.count(); n > 0; n--) exos.push({ stat: r.name(STATS), value: r.num(), count: r.uint() });
 	const critStep = r.uint();
 	const timeLimit = r.uint();
+	const classMask = flags & (1 << 17) ? r.uint() : 0;
 	const passivesOff = flags & (1 << 18) ? r.ids() : [];
 	return sanitizeQuery({
 		character: { level, breedId, scrolls: !!(flags & 1), autoAllocate: !!(flags & 2), allocation },
@@ -303,6 +307,7 @@ function readQuery(r: Reader): SolveQuery {
 		passivesOff,
 		lockedItems,
 		excludedItems,
+		excludedClasses: ITEM_CLASSES.filter((_, i) => classMask & (1 << i)),
 		alternatives,
 		minSetItemLevel: minSet ? minSet - 1 : undefined,
 		setLevelGap,

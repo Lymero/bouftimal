@@ -28,6 +28,12 @@ describe('sanitizeQuery', () => {
 		expect(sanitizeQuery({ damageWeight: -1, weights: { vitality: 2 } }).weights).toEqual({ vitality: 2 });
 	});
 
+	it('keeps the known classes of items to leave out, once each, and none by default', () => {
+		expect(sanitizeQuery({}).excludedClasses).toEqual([]);
+		expect(sanitizeQuery({ excludedClasses: ['mount', 'dofus', 'mount', 'hat'] as never }).excludedClasses).toEqual(['dofus', 'mount']);
+		expect(sanitizeQuery({ excludedClasses: 'dofus' as never }).excludedClasses).toEqual([]);
+	});
+
 	it('caps the casts of a spell as the page does', () => {
 		expect(sanitizeQuery({ combo: [{ spellId: 1, casts: 99 }] }).combo).toEqual([{ spellId: 1, casts: MAX_CASTS }]);
 	});

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { critChance, elementOf, evalLinear, expectedDamageLinear, resFactors, spellDamage } from './damage';
 import { dracoruneVariants } from './dracorune';
 import { exoEligible } from './exo';
-import { resolveItemStats } from './items';
+import { itemClass, resolveItemStats } from './items';
 import { prepare, resolveCombo } from './prepare';
 import { DEFAULT_SET_LEVEL_GAP, KEEP_LOW_SET_ITEMS, defaultQuery, minSetLevel, sanitizeQuery } from './query';
 import { spellAtLevel } from './spells';
@@ -29,6 +29,15 @@ const spell = (id: number): Spell => {
 };
 const item = (id: number) => data.items.find((i) => i.id === id)!;
 const sets = new Map<number, ItemSet>(data.sets.map((s) => [s.id, s]));
+
+describe('classes of items', () => {
+	it('every Dofus slot, shield, pet and mount item has one (a new DofusDB type must be added to items.ts)', () => {
+		const slots = new Set(['dofus', 'shield', 'pet']);
+		expect(data.items.filter((i) => slots.has(i.slot) !== (itemClass(i) !== undefined)).map((i) => i.name.fr)).toEqual([]);
+		expect(data.items.filter((i) => !!i.prysmaradite !== (itemClass(i) === 'prysmaradite'))).toEqual([]);
+		expect([7754, 16333].map((id) => itemClass(item(id)))).toEqual(['dofus', 'trophy']); // Ocre, Remueur
+	});
+});
 
 describe('real spells, damage worked by hand', () => {
 	it('Chœur Strident (fire 40-44, crit 48-53, 25 % crit): multipliers, crits, expected damage', () => {

@@ -1,14 +1,23 @@
 <script lang="ts">
 	import type { Item } from '#lib/core/types.ts';
+	import { ITEM_CLASSES, type ItemClass } from '#lib/core/items.ts';
 	import { normalizeSearch } from '#lib/data.ts';
-	import { slotLabels, t, tr } from '#lib/i18n/index.ts';
+	import { classLabels, slotLabels, t, tr } from '#lib/i18n/index.ts';
 	import ItemImg from './ItemImg.svelte';
 
 	/**
 	 * Imposed and excluded items: one search, each result can be imposed or excluded, and the
 	 * picks are listed below with their picture. An item already picked leaves the search results.
+	 * Whole classes of items (Dofus, trophies…) are excluded with one chip each.
 	 */
-	let { items, locked = $bindable([]), excluded = $bindable([]) }: { items: Item[]; locked: number[]; excluded: number[] } = $props();
+	let {
+		items,
+		locked = $bindable([]),
+		excluded = $bindable([]),
+		excludedClasses = $bindable([])
+	}: { items: Item[]; locked: number[]; excluded: number[]; excludedClasses?: ItemClass[] } = $props();
+	const toggleClass = (c: ItemClass) =>
+		(excludedClasses = excludedClasses.includes(c) ? excludedClasses.filter((x) => x !== c) : [...excludedClasses, c]);
 
 	let query = $state('');
 	let open = $state(false);
@@ -161,6 +170,18 @@
 
 	{@render list(locked, 'lock', t.lockedItems)}
 	{@render list(excluded, 'ban', t.excludedItems)}
+
+	<div class="group" role="group" aria-label={t.excludedTypes} title={t.excludedTypesHelp}>
+		<span class="sub">{t.excludedTypes}</span>
+		<div class="classes">
+			{#each ITEM_CLASSES as c (c)}
+				{@const on = excludedClasses.includes(c)}
+				<button type="button" class="class" class:on aria-pressed={on} onclick={() => toggleClass(c)}>
+					{#if on}{@render banIcon()}{/if}<span>{classLabels[c]}</span>
+				</button>
+			{/each}
+		</div>
+	</div>
 </div>
 
 <style>
@@ -216,6 +237,36 @@
 	.picked.ban .pic {
 		opacity: 0.55;
 		filter: grayscale(0.7);
+	}
+	.classes {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.class {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 4px 11px;
+		font-size: 0.8rem;
+		font-weight: 700;
+		white-space: nowrap;
+		border-radius: 999px;
+		background: transparent;
+		border: 1px solid var(--border);
+		color: var(--muted);
+	}
+	.class:hover {
+		color: var(--text);
+		border-color: var(--muted);
+	}
+	/* Excluded: struck through, as an excluded item is. */
+	.class.on {
+		color: var(--ko);
+		border-color: color-mix(in srgb, var(--ko) 55%, var(--border));
+	}
+	.class.on span {
+		text-decoration: line-through;
 	}
 	.pic {
 		width: 28px;

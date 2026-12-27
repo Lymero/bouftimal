@@ -40,7 +40,7 @@ All of these are constraints of the integer program:
 - item conditions (`CA>100`, `CP<12`, trophies' "Bonus de panoplies < 2", …)
 - two-handed weapons
 - characteristic points
-- locked and excluded items
+- locked and excluded items, one by one or by type (all Dofus, all trophies…)
 
 ## The model
 
@@ -93,7 +93,7 @@ and [search.md](search.md) (how the search spends its time).
 | --- | --- |
 | `types.ts` | Game data types (items, sets, spells, slots) |
 | `stats.ts` | Stat keys, DofusDB characteristic ids, elements |
-| `items.ts` | Item rolls (perfect / average / minimum) |
+| `items.ts` | Item rolls (perfect / average / minimum), types of items a search can leave out |
 | `spells.ts` | Spell grades by character level, spells of a class |
 | `character.ts` | Base stats, characteristic point costs, scrolls |
 | `conditions.ts` | Item conditions parser (`CA>100&CP<12`, `PG=8`, `PL>50`, `pk<2`…) |

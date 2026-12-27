@@ -6,7 +6,7 @@ import { DERIVED_STATS, baseLife } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
 import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
 import { type VariantFilter } from './dracorune';
-import { maxCopies } from './items';
+import { exclusionFilter, maxCopies } from './items';
 import { plainVariant, runeVariants } from './passives';
 import { EXO_ONLY_STATS, exoEligible, normalizeExos, type ExoOffer } from './exo';
 import { pctRoom } from './pctOver';
@@ -400,7 +400,7 @@ export const wantsDamage = (query: SolveQuery) => !!(query.combo?.some((e) => e.
 export function prepare(data: GameData, query: SolveQuery, bestElement?: MainElement): Prepared {
 	const ch = query.character;
 	const ctx = { level: ch.level, breedId: ch.breedId };
-	const excluded = new Set(query.excludedItems);
+	const excluded = exclusionFilter(query);
 	const locked = new Set(query.lockedItems);
 	const combo = resolveCombo(data, query, bestElement);
 	// Vitalité targets are on the life shown (with the character's own): the model has the characteristic.
@@ -409,7 +409,7 @@ export function prepare(data: GameData, query: SolveQuery, bestElement?: MainEle
 
 	const base: Array<{ item: Item; dnf: StatAtom[][] | null; maxSetBonus?: number }> = [];
 	for (const item of data.items) {
-		if (excluded.has(item.id) && !locked.has(item.id)) continue;
+		if (excluded(item) && !locked.has(item.id)) continue;
 		if (item.level > ch.level && !locked.has(item.id)) continue;
 		if (item.setId !== undefined && item.level < minSet && !locked.has(item.id) && !KEEP_LOW_SET_ITEMS.has(item.id)) continue;
 		const tree = parseCriteria(item.criteria);
