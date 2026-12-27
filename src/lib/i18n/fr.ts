@@ -184,7 +184,6 @@ export const fr = {
 	comboTotal: 'Total du combo',
 	spellsPicked: (n: number) => `${n} sort${n > 1 ? 's' : ''} choisi${n > 1 ? 's' : ''}`,
 	clearCombo: 'Tout retirer',
-	pickSpell: 'Choisir',
 	weaponHit: "Coup d'arme",
 	overCap: (c: number) => `max ${c} %`,
 	overCapHelp: (c: number) => `Plafonné à ${c} % en combat`,

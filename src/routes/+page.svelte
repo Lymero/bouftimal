@@ -113,8 +113,8 @@
 	/**
 	 * Spell grid card: name and short stats, shown at once next to the hovered/focused tile. It is
 	 * read-only: settings are on the tiles and, for a weapon hit, on its own row under the grid. On a
-	 * touch screen a tap shows it first, pinned, with the buttons to pick the spell or change its
-	 * casts: a tap no longer picks a spell before you can see which one it is.
+	 * touch screen the tap that picks a spell also shows its card, pinned, with buttons to change
+	 * its casts. It opens clear of the grid, so the next spell can be tapped straight away.
 	 */
 	let spellTip = $state<{
 		id: number;
@@ -133,15 +133,25 @@
 	function showSpellTip(e: Event, id: number, pinned = false) {
 		const el = e.currentTarget as HTMLElement;
 		const r = el.getBoundingClientRect();
+		const grid = el.closest('.spell-grid')?.getBoundingClientRect();
 		// centred on the tile, kept inside the window (the card is at most 260 px wide)
 		const x = Math.min(Math.max(r.left + r.width / 2, 138), window.innerWidth - 138);
 		// First row: open below the tile, so the card's title stays visible.
-		const gridTop = el.closest('.spell-grid')?.getBoundingClientRect().top ?? 0;
+		const gridTop = grid?.top ?? 0;
 		// Kept on screen: it flips to the side with room (a card is at most about 160 px tall).
 		const room = 160;
 		const firstRow = r.top - gridTop < r.height / 2;
-		const below = r.top < room || (firstRow && r.bottom + room <= window.innerHeight);
-		spellTip = { id, x, y: below ? r.bottom : r.top, below, pinned };
+		let below = r.top < room || (firstRow && r.bottom + room <= window.innerHeight);
+		let y = below ? r.bottom : r.top;
+		// Touch: under the whole grid, else above it; next to the tile only when neither has room.
+		if (pinned && grid) {
+			const under = grid.bottom + room <= window.innerHeight;
+			if (under || grid.top >= room) {
+				below = under;
+				y = under ? grid.bottom : grid.top;
+			}
+		}
+		spellTip = { id, x, y, below, pinned };
 		tipScrollY = window.scrollY;
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
@@ -968,15 +978,15 @@
 									aria-label="{tr(s.name)}{n > 0 ? ` × ${n}` : ''}"
 									onpointerdown={(e) => (tilePointer = e.pointerType)}
 									onclick={(e) => {
-										// touch: the first tap shows the spell, the second one closes it
-										if (tilePointer === 'touch' || tilePointer === 'pen') {
-											tilePointer = 'mouse';
-											if (spellTip?.pinned && spellTip.id === s.id) spellTip = null;
-											else tip(e, true);
-											return;
-										}
+										const touch = tilePointer === 'touch' || tilePointer === 'pen';
+										tilePointer = 'mouse';
 										if (n > 0) removeCast(s.id);
 										else addCast(s.id);
+										// touch: the card comes with the pick, and goes when the spell is taken off
+										if (touch) {
+											if (castsOf(s.id)) tip(e, true);
+											else spellTip = null;
+										}
 									}}
 									onkeydown={(e) => {
 										if (e.key === '+' && n > 0) {
@@ -1024,17 +1034,13 @@
 								{#if n > 0 && query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
 							{/if}
 							{#if spellTip.pinned}
-								<!-- touch: a tap shows the spell; these buttons pick it or change its casts -->
+								<!-- touch: the tap picked the spell; these buttons change its casts -->
 								<div class="tip-actions">
-									{#if n > 0}
-										<div class="stepper" role="group" aria-label={t.casts}>
-											<button type="button" aria-label={t.less} onclick={() => removeCast(id)}>−</button>
-											<span aria-live="polite">{n}</span>
-											<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+</button>
-										</div>
-									{:else}
-										<button type="button" class="pick" onclick={() => addCast(id)}>{t.pickSpell}</button>
-									{/if}
+									<div class="stepper" role="group" aria-label={t.casts}>
+										<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(id)}>−</button>
+										<span aria-live="polite">{n}</span>
+										<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+</button>
+									</div>
 								</div>
 							{:else if n > 0}
 								<small>{t.spellTileHelp}</small>
@@ -2073,12 +2079,6 @@
 	}
 	.stepper button:disabled {
 		opacity: 0.35;
-	}
-	.tip-actions .pick {
-		flex: 1;
-		min-height: 34px;
-		padding: 4px 12px;
-		font-weight: 600;
 	}
 	.changed {
 		color: var(--warn, #e0b25a);

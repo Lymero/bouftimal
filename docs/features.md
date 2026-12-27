@@ -17,8 +17,8 @@
 **The spell grid**
 
 - A click picks a spell (or takes off a cast); the small **+** adds one.
-- A spell's card (on hover; on a touch screen, a tap) is read-only: name, AP, damage, crit chance.
-  On a touch screen it also has the buttons to pick the spell or change its casts.
+- A spell's card (on hover) is read-only: name, AP, damage, crit chance. On a touch screen the tap
+  that picks the spell also opens it, clear of the grid, with buttons to change its casts.
 - Under the grid, one line counts the spells picked.
 
 **Weapon hits**

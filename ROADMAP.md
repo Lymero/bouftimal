@@ -92,7 +92,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   new ones as short.
 - 20 · Footer: data date, DofusDB credit, "not affiliated with Ankama", source link.
 - 23 · Ctrl+Enter optimizes, Esc stops a search.
-- 24 · Spells on a touch screen: a tap shows the spell, with buttons to pick it.
+- 24 · Spells on a touch screen: one tap picks the spell and shows its card, with buttons to
+  change its casts; a second tap takes it off.
 - 47 · Results on a phone: the "more time" button wraps instead of widening the page; a tapped
   item opens as a sheet along the bottom (stays while the page scrolls, × to close); Comparer
   fits every build across the screen (pictures over names).

@@ -94,7 +94,6 @@ const t: Messages = {
 	comboTotal: 'Total del combo',
 	spellsPicked: (n) => `${n} hechizo${n > 1 ? 's' : ''} elegido${n > 1 ? 's' : ''}`,
 	clearCombo: 'Quitar todo',
-	pickSpell: 'Elegir',
 	weaponHit: 'Golpe de arma',
 	overCap: (c: number) => `máx. ${c} %`,
 	overCapHelp: (c: number) => `Limitado a ${c} % en combate`,
