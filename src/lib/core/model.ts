@@ -15,8 +15,18 @@
  */
 import { COST_TIERS, DERIVED_STATS, nakedStats, statPoints, valueForPoints } from './character';
 import { exoEligible, normalizeExos, type ExoOffer } from './exo';
-import { PCT_STATS, pctRoom } from './pctOver';
-import { DRACORUNE_STATS, TRANS_RUNES, canTrans, exoKindKey, pctKindKey, transEligible, transKindKey, type TransRune } from './trans';
+import { PCT_STATS, RES_STATS, pctRoom, resRoom } from './pctOver';
+import {
+	DRACORUNE_STATS,
+	RES_KIND_KEY,
+	TRANS_RUNES,
+	canTrans,
+	exoKindKey,
+	pctKindKey,
+	transEligible,
+	transKindKey,
+	type TransRune
+} from './trans';
 import { RANGES, comboAt, comboLinear, rangeStat, type LinearExpr } from './damage';
 import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
@@ -98,6 +108,9 @@ export interface BuiltModel {
 	/** % Dommages overs: how many go on items with `room` left for one, and their total per stat. */
 	pctVars: Array<{ name: string; room: number }>;
 	pctStatVars: Array<{ name: string; stat: StatKey }>;
+	/** % résistances overs: how many (one variable, or none), and their total per stat. */
+	resVars: Array<{ name: string }>;
+	resStatVars: Array<{ name: string; stat: StatKey }>;
 	/** floor(characteristic / div) integer variables (Tacle from Agilité, …). */
 	derivedVars: Array<{ name: string; from: Characteristic; div: number }>;
 }
@@ -116,6 +129,11 @@ export function transKinds(prep: Prepared, query: SolveQuery): TransRune[] {
 /** The % Dommages stats the solver may add as overs: those where more is better. */
 export function pctStats(prep: Prepared, query: SolveQuery): StatKey[] {
 	return query.pctPerItem ? PCT_STATS.filter((k) => prep.directions.get(k) === 1) : [];
+}
+
+/** The % résistances the solver may add as overs: those where more is better. */
+export function resStats(prep: Prepared, query: SolveQuery): StatKey[] {
+	return query.resPerItem ? RES_STATS.filter((k) => prep.directions.get(k) === 1) : [];
 }
 
 export function modelStats(prep: Prepared): StatKey[] {
@@ -169,6 +187,7 @@ function statBounds(prep: Prepared, query: SolveQuery, stats: StatKey[]) {
 		}
 		if (query.allowTrans) hi += Math.max(0, ...TRANS_RUNES.filter((r) => r.stat === k).map((r) => r.value)) * MAX_WORN;
 		if (query.pctPerItem && PCT_STATS.includes(k)) hi += query.pctPerItem * MAX_WORN;
+		if (query.resPerItem && RES_STATS.includes(k)) hi += query.resPerItem * MAX_WORN;
 		ub[k] = hi;
 		lb[k] = lo;
 	}
@@ -258,7 +277,31 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		if (pctVars.length) lp.addConstraint(budget, '<=', 0, 'pct');
 	}
 
-	// (the overs count as one more kind, on the items with room for one)
+	// --- % résistances overs: ro = how many, ru_s = what they add to stat s in all (at most resMax each).
+	const resVars: BuiltModel['resVars'] = [];
+	const resStatVars: BuiltModel['resStatVars'] = [];
+	const resMax = query.resPerItem ?? 0;
+	const resOvers = resStats(prep, query).filter((k) => statSet.has(k));
+	if (resOvers.length) {
+		const name = lp.addVar('ro', 'integer', 0, MAX_WORN);
+		resVars.push({ name });
+		const budget: Term[] = [[-resMax, name]];
+		for (const stat of resOvers) {
+			const ru = lp.addVar(`ru_${stat}`, 'integer', 0, resMax * MAX_WORN);
+			resStatVars.push({ name: ru, stat });
+			statTerms.get(stat)!.push([-1, ru]);
+			budget.push([1, ru]);
+		}
+		lp.addConstraint(budget, '<=', 0, 'res');
+		// they fit on every item an exo or a % Dommages over does: with those, at most one per item
+		const terms: Term[] = [...resVars, ...pctVars, ...exoVars].map((v) => [1, v.name] as Term);
+		prep.candidates.forEach((c, i) => {
+			if (resRoom(c.variant, resMax)) terms.push([-1, `x${i}`]);
+		});
+		lp.addConstraint(terms, '<=', 0, 'res');
+	}
+
+	// (the % Dommages overs count as one more kind, on the items with room for one)
 	const withOvers = pctVars.length ? 1 << exoVars.length : 0;
 	for (let mask = 1; mask < (withOvers || 1) << (withOvers ? 1 : exoVars.length); mask++) {
 		const kinds = exoVars.filter((_, j) => mask & (1 << j));
@@ -309,7 +352,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
 	if (transVars.length) {
-		const terms: Term[] = [...transVars, ...exoVars, ...pctVars].map((t) => [1, t.name] as Term);
+		const terms: Term[] = [...transVars, ...exoVars, ...pctVars, ...resVars].map((t) => [1, t.name] as Term);
 		terms.push(...eligibleTerms((c) => canTrans(c.variant)));
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
@@ -318,6 +361,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	for (const e of exoVars)
 		kindVars.set(exoKindKey(e.offer), { name: e.name, fits: (c) => !c.variant.trans && exoEligible(c.variant.item, e.offer.stat) });
 	for (const p of pctVars) kindVars.set(pctKindKey(p.room), { name: p.name, fits: (c) => pctRoom(c.variant, pctMax) === p.room });
+	for (const v of resVars) kindVars.set(RES_KIND_KEY, { name: v.name, fits: (c) => resRoom(c.variant, resMax) > 0 });
 	for (const cut of opts.hallCuts ?? []) {
 		const kinds = cut.map((k) => kindVars.get(k)).filter((k) => k !== undefined);
 		if (!kinds.length) continue;
@@ -773,6 +817,8 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		exoVars,
 		transVars,
 		pctVars,
-		pctStatVars
+		pctStatVars,
+		resVars,
+		resStatVars
 	};
 }

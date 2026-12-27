@@ -78,6 +78,21 @@ the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sor
 At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 →
 4 015.
 
+## % Résistances overs
+
+The "% Résistances par objet" menu (same card, "Aucun" by default) does the same for % Rés. Neutre, Terre,
+Feu, Eau and Air: up to 5 % per item, shared between the elements as the constraints or weights need.
+
+- It takes the place of the item's exo, over or trans, a % Dommages over included, on the same items.
+- The total is what the over **adds**: the item's own lines don't count, since nearly every high-level
+  item with % résistances has 5 % or more already. The game's own limit on overs is not checked.
+- **In the model**: one integer counts these overs, one per element holds what they add to it, at most
+  the chosen total times the count.
+- **Afterwards** they are laid out on the items (`spreadRes`), each element where the item's own line is
+  lowest, and those the constraints don't need are taken off (`trimRes`).
+
+For 12 PA, 6 PM and 30 % everywhere, at 45 s on four solves at a time: Huppermage 1 434 → 1 545.
+
 ## Runes de transcendance
 
 The "Runes de transcendance" switch (in the same card, off by default) lets the solver add one

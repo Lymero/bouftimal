@@ -44,7 +44,7 @@ const RANGES = ['', 'ranged', 'melee'];
 export const LINKED_QUERY_FIELDS = [
 	'character', 'targets', 'weights', 'spellId', 'combo', 'damageWeight', 'range', 'targetRes', 'critMode',
 	'rollMode', 'allowDracorunes', 'lockedItems', 'excludedItems', 'alternatives', 'minSetItemLevel',
-	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'maxPassives', 'critStep', 'timeLimit'
+	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'resPerItem', 'maxPassives', 'critStep', 'timeLimit'
 ]; // prettier-ignore
 
 class Writer {
@@ -174,9 +174,10 @@ function writeQuery(w: Writer, q: SolveQuery) {
 			(q.range === 'melee' ? 16 : 0) |
 			(Math.max(0, CRIT_MODES.indexOf(q.critMode)) << 5) |
 			(Math.max(0, ROLL_MODES.indexOf(q.rollMode)) << 7) |
-			// (links older than these two options have 0 here: off)
+			// (links older than these options have 0 here: off)
 			((q.pctPerItem ?? 0) << 9) |
-			(q.maxPassives ? 1 << 13 : 0)
+			(q.maxPassives ? 1 << 13 : 0) |
+			((q.resPerItem ?? 0) << 14)
 	);
 	w.points(ch.allocation);
 	w.uint(q.targets.length);
@@ -292,6 +293,7 @@ function readQuery(r: Reader): SolveQuery {
 		allowDracorunes: !!(flags & 4),
 		allowTrans: !!(flags & 8),
 		pctPerItem: (flags >> 9) & 15,
+		resPerItem: (flags >> 14) & 7,
 		maxPassives: !!(flags & (1 << 13)),
 		lockedItems,
 		excludedItems,
@@ -306,17 +308,18 @@ function readQuery(r: Reader): SolveQuery {
 
 /**
  * Item flags: a Dracorune, a trans rune, an exo, or a key this format can't split (written whole).
- * A trans and an exo never share an item: the two flags together mean a % Dommages over instead.
+ * A trans and an exo never share an item: the two flags together mean a % Dommages or % résistances over instead.
  */
 const RUNE = 1,
 	TRANS = 2,
 	EXO = 4,
 	RAW = 8,
 	PCT = TRANS | EXO;
-/** The stats of a % Dommages over, each value one digit in base 16. */
-const PCT_STATS = ['spellDmgPct', 'rangedDmgPct', 'meleeDmgPct', 'weaponDmgPct'];
-/** Their order in a variant's key (PCT_STATS of core/pctOver.ts). */
-const PCT_KEY_ORDER = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct'];
+/** The stats of an over, each value one digit in base 16 (new ones go at the end). */
+const RES_STATS = ['neutralResPct', 'earthResPct', 'fireResPct', 'waterResPct', 'airResPct'];
+const PCT_STATS = ['spellDmgPct', 'rangedDmgPct', 'meleeDmgPct', 'weaponDmgPct', ...RES_STATS];
+/** Their order in a variant's key (OVER_STATS of core/pctOver.ts). */
+const PCT_KEY_ORDER = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct', ...RES_STATS];
 
 /** "stat:value:stat:value" as one number; undefined when it doesn't fit. */
 function pctDigits(text: string): number | undefined {

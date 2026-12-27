@@ -156,7 +156,7 @@ export interface ItemVariant {
 	trans?: import('./trans').TransRune;
 	/** What the item's passive adds, already in `stats` (see passives.ts). */
 	passive?: StatVec;
-	/** % Dommages over the solver put on this item, per stat (see pctOver.ts). */
+	/** % Dommages or % résistances over the solver put on this item, per stat (see pctOver.ts). */
 	pctOver?: StatVec;
 	stats: StatVec;
 }

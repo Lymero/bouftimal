@@ -43,6 +43,7 @@ const full = (): SolveQuery =>
 		],
 		allowTrans: true,
 		pctPerItem: 3,
+		resPerItem: 5,
 		maxPassives: true,
 		critStep: 5,
 		timeLimit: 3600
@@ -90,6 +91,7 @@ describe('compact share links', () => {
 				['32238+trans:rangedDmgPct:ta'],
 				['14095:ivoire:water:neutral+pct:spellDmgPct:2:rangedDmgPct:1'],
 				['14096+pct:weaponDmgPct:10'],
+				['14097+pct:neutralResPct:1:airResPct:4'],
 				['7754']
 			],
 			a: { intelligence: 398, vitality: 3 }

@@ -18,7 +18,7 @@
 ## Items and forgemagie
 
 - **Rolls** are "perfect" (or average / minimum).
-- **Exos and overs**: the only ones used are the ones you list.
+- **Exos and overs**: the only ones used are the ones you list, and those of the "par objet" menus.
 - **Dracorunes** are never applied to Dofus, trophies, prysmaradites, pets or mounts. Shields can
   receive one, since they are smithmagicked with Façomage.
 - **Trans runes**: the caps come from the Dofus wiki, which has no Neutral line, so Neutral damage

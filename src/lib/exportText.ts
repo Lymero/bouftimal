@@ -6,7 +6,7 @@ import { shownTotal } from '#lib/core/evaluate.ts';
 import type { SolvedBuild } from '#lib/core/solve.ts';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey } from '#lib/core/stats.ts';
 import { SLOT_KINDS, type ItemVariant } from '#lib/core/types.ts';
-import { PCT_STATS } from '#lib/core/pctOver.ts';
+import { OVER_STATS } from '#lib/core/pctOver.ts';
 import { transRankLabel } from '#lib/core/trans.ts';
 import { elementLabels, fmtNum, runeLabels, slotLabels, spellTitle, statLabels, t, tr } from '#lib/i18n/index.ts';
 
@@ -33,7 +33,7 @@ export function buildToText(build: SolvedBuild, opts: { title: string; link?: st
 			v.exo ? `${t.exoTag} ${signed(v.exo.value)} ${statLabels[v.exo.stat]}` : undefined,
 			v.trans ? `${t.transTag} ${transRankLabel(v.trans.rank)} ${signed(v.trans.value)} ${statLabels[v.trans.stat]}` : undefined,
 			v.pctOver
-				? `${t.pctTag} ${PCT_STATS.filter((k) => v.pctOver![k])
+				? `${t.pctTag} ${OVER_STATS.filter((k) => v.pctOver![k])
 						.map((k) => `${signed(v.pctOver![k]!)} ${statLabels[k]}`)
 						.join(', ')}`
 				: undefined

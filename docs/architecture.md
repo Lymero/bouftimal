@@ -99,7 +99,7 @@ and [search.md](search.md) (how the search spends its time).
 | `conditions.ts` | Item conditions parser (`CA>100&CP<12`, `PG=8`, `PL>50`, `pk<2`…) |
 | `dracorune.ts` | Dracorune rules (Ocre/Pourpre/Turquoise/Émeraude, Ivoire, Ébène) |
 | `exo.ts` | Exos and overs: which items can take them, placement by matching |
-| `pctOver.ts` | % Dommages overs: room on an item, sharing between the stats |
+| `pctOver.ts` | % Dommages and % résistances overs: room on an item, sharing between the stats |
 | `passives.ts` | Passives counted at their maximum; an item as worn without forgemagie |
 | `trans.ts` | Runes de transcendance: the runes and their caps, trans variants |
 | `damage.ts` | Spell damage formula, target resistances, crit levels, linear form |

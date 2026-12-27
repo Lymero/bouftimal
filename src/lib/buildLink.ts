@@ -4,7 +4,7 @@
  * results show at once, without a new search.
  */
 import { plainVariant, runeVariants } from './core/passives';
-import { MAX_PCT_PER_ITEM, PCT_STATS, canPctOver, withPct } from './core/pctOver';
+import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM, PCT_STATS, RES_STATS, canPctOver, withPct } from './core/pctOver';
 import { TRANS_RUNES, transEligible, withTrans } from './core/trans';
 import { resolveCombo } from './core/prepare';
 import type { SolveQuery } from './core/query';
@@ -59,12 +59,14 @@ function variantOf(data: GameData, query: SolveQuery, [key, stat, value]: Linked
 		v = withTrans(plain, rune);
 	}
 	if (pctPart !== undefined) {
-		// "+pct:stat:value[:stat:value]": % Dommages over, never with a trans or an exo
+		// "+pct:stat:value[:stat:value]": % Dommages or % résistances over, never with a trans or an exo
 		const parts = pctPart.split(':');
 		const over: StatVec = {};
+		const [stats, max] = RES_STATS.includes(parts[0] as StatKey) ? [RES_STATS, MAX_RES_PER_ITEM] : [PCT_STATS, MAX_PCT_PER_ITEM];
+		let total = 0;
 		for (let i = 0; i < parts.length; i += 2) {
 			const n = Number(parts[i + 1]);
-			if (!PCT_STATS.includes(parts[i] as StatKey) || !Number.isInteger(n) || n < 1 || n > MAX_PCT_PER_ITEM) return undefined;
+			if (!stats.includes(parts[i] as StatKey) || !Number.isInteger(n) || n < 1 || (total += n) > max) return undefined;
 			over[parts[i] as StatKey] = n;
 		}
 		if (transPart !== undefined || stat !== undefined || !canPctOver(item)) return undefined;

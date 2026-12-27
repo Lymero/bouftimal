@@ -26,7 +26,7 @@ export interface RuneValue {
 	stripped: SolvedBuild & { valid: boolean };
 }
 
-/** The same item without its Dracorune, keeping its exo, trans or % Dommages over. */
+/** The same item without its Dracorune, keeping its exo, trans or over. */
 export function withoutRune(v: ItemVariant, query: SolveQuery): ItemVariant {
 	if (!v.rune) return v;
 	const plain = plainVariant(v.item, query);

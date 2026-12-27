@@ -20,7 +20,7 @@
 	} from '#lib/core/query.ts';
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
-	import { MAX_PCT_PER_ITEM } from '#lib/core/pctOver.ts';
+	import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from '#lib/core/pctOver.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
 	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
@@ -845,7 +845,7 @@
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
 							{/each}
 						</div>
-						<!-- runes de transcendance and % Dommages overs: one per item, on items without an exo/over -->
+						<!-- runes de transcendance, % Dommages and % résistances overs: one per item, on items without an exo/over -->
 						<div class="opts card-opts">
 							<label class="opt" title={t.allowTransHelp}>
 								<span>{t.allowTrans}</span>
@@ -859,6 +859,16 @@
 									label={t.pctPerItem}
 									bind:value={() => query.pctPerItem ?? 0, (v) => (query.pctPerItem = v)}
 									options={Array.from({ length: MAX_PCT_PER_ITEM + 1 }, (_, n) => ({ value: n, label: n ? t.pctUpTo(n) : t.pctNone }))}
+								/>
+							</div>
+							<div class="opt" title={t.resPerItemHelp}>
+								<span>{t.resPerItem}</span>
+								<Select
+									look="pill"
+									align="end"
+									label={t.resPerItem}
+									bind:value={() => query.resPerItem ?? 0, (v) => (query.resPerItem = v)}
+									options={Array.from({ length: MAX_RES_PER_ITEM + 1 }, (_, n) => ({ value: n, label: n ? t.resUpTo(n) : t.pctNone }))}
 								/>
 							</div>
 						</div>

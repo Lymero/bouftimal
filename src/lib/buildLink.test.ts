@@ -57,13 +57,15 @@ describe('builds in the share link', () => {
 		expect(r.builds[0].score).toBeCloseTo(build.score, 6);
 	});
 
-	it('round-trips % Dommages overs and passives, scored the same; refuses an impossible over', () => {
+	it('round-trips overs and passives, scored the same; refuses an impossible over', () => {
 		const q = { ...query, pctPerItem: 3, maxPassives: true };
 		const vulbis = plainVariant(
 			data.items.find((i) => i.id === 6980)!,
 			q
 		);
 		const variants = [withPct(hat, { spellDmgPct: 2, rangedDmgPct: 1 }), withPct(cloak, { rangedDmgPct: 3 }), vulbis];
+		const belt = withPct(plain('belt'), { fireResPct: 3, airResPct: 2 });
+		variants.push(belt);
 		const b = { variants, allocation, ...evaluateVariants({ ...ctx, query: q }, variants, allocation) };
 		const link = decodeLink(encodeLink(q, linkedBuilds([b])))!;
 		const r = buildsFromLink(link.builds, data, link.query)!.builds[0];
@@ -71,7 +73,13 @@ describe('builds in the share link', () => {
 		expect(byKey(r.variants)).toEqual(byKey(variants));
 		expect(r.evaluation.total.finalDmgPct).toBe(10);
 		expect(r.score).toBeCloseTo(b.score, 6);
-		for (const key of [`${cloak.key}+pct:ap:1`, `${cloak.key}+pct:spellDmgPct:99`, '6980+pct:spellDmgPct:1'])
+		for (const key of [
+			`${cloak.key}+pct:ap:1`,
+			`${cloak.key}+pct:spellDmgPct:99`,
+			'6980+pct:spellDmgPct:1',
+			`${cloak.key}+pct:fireResPct:3:airResPct:3`,
+			`${cloak.key}+pct:spellDmgPct:1:fireResPct:1`
+		])
 			expect(buildsFromLink([{ i: [[key]], a: {} }], data, q)).toBeNull();
 	});
 

@@ -1,4 +1,7 @@
 /**
+ * Overs the solver may put on any item, in place of its exo, over or trans. Two families, never both
+ * on one item (`pctOver` of the variant holds either).
+ *
  * "% Dommages par objet": overs of % Dommages (sorts, armes, distance, mêlée) the solver may put on
  * any item, up to a total per item chosen by the player (+1 % sorts, or +2 % sorts and +1 %
  * distance with a total of 3, …).
@@ -8,9 +11,13 @@
  * - On the items an exo can go on (see canExo), and on shields.
  * - The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
  *   4 % already gets nothing. Negative lines don't free any room, and passives are not lines.
+ *
+ * "% Résistances par objet": overs of % Rés. Neutre, Terre, Feu, Eau and Air, up to a total per item
+ * chosen by the player, on the same items. Here the item's own lines don't count (nearly every
+ * high-level item has 5 % or more already): the total is what the over adds.
  */
 import { canExo } from './exo';
-import type { StatKey, StatVec } from './stats';
+import { ELEMENTS, ELEMENT_RES_PCT, type StatKey, type StatVec } from './stats';
 import type { Item, ItemVariant } from './types';
 
 export const PCT_STATS: readonly StatKey[] = ['spellDmgPct', 'weaponDmgPct', 'rangedDmgPct', 'meleeDmgPct'];
@@ -18,9 +25,17 @@ export const PCT_STATS: readonly StatKey[] = ['spellDmgPct', 'weaponDmgPct', 'ra
 /** Highest total per item the form and links accept. */
 export const MAX_PCT_PER_ITEM = 3;
 
+export const RES_STATS: readonly StatKey[] = ELEMENTS.map((e) => ELEMENT_RES_PCT[e]);
+
+/** Most % résistances an over may add to an item, in the form and links. */
+export const MAX_RES_PER_ITEM = 5;
+
+/** Every stat an over of this file can hold, in the order of a variant's key. */
+export const OVER_STATS: readonly StatKey[] = [...PCT_STATS, ...RES_STATS];
+
 const sum = (v: StatVec | undefined) => Object.values(v ?? {}).reduce((a: number, x) => a + (x ?? 0), 0);
 
-/** The variant without its % Dommages over. */
+/** The variant without its over (% Dommages or % résistances). */
 export function withoutPct(v: ItemVariant): ItemVariant {
 	if (!v.pctOver) return v;
 	const { pctOver, ...rest } = v;
@@ -33,10 +48,10 @@ export function withoutPct(v: ItemVariant): ItemVariant {
 	return { ...rest, key: v.key.split('+pct:')[0], stats };
 }
 
-/** The variant with this % Dommages over (replacing the one it has). Key: "…+pct:stat:value[:stat:value]". */
+/** The variant with this over (replacing the one it has). Key: "…+pct:stat:value[:stat:value]". */
 export function withPct(v: ItemVariant, over: StatVec): ItemVariant {
 	const bare = withoutPct(v);
-	const lines = PCT_STATS.filter((k) => (over[k] ?? 0) > 0).map((k) => [k, over[k]!] as const);
+	const lines = OVER_STATS.filter((k) => (over[k] ?? 0) > 0).map((k) => [k, over[k]!] as const);
 	if (!lines.length) return bare;
 	const stats = { ...bare.stats };
 	for (const [k, x] of lines) stats[k] = (stats[k] ?? 0) + x;
@@ -54,15 +69,62 @@ export function pctRoom(v: ItemVariant, max: number): number {
 	return Math.max(0, max - own);
 }
 
-/** What the overs of a build add up to, per stat. */
-export function pctTotals(variants: readonly ItemVariant[]): StatVec {
+/** % résistances an over can still add to the item (0: none fits). */
+export const resRoom = (v: ItemVariant, max: number): number => (v.exo || v.trans || !canPctOver(v.item) ? 0 : max);
+
+/** Whether the variant's over is one of % résistances. */
+export const hasResOver = (v: ItemVariant) => RES_STATS.some((k) => v.pctOver?.[k]);
+/** Whether the variant's over is one of % Dommages. */
+export const hasDmgOver = (v: ItemVariant) => PCT_STATS.some((k) => v.pctOver?.[k]);
+
+/** What the overs of a build add up to, per stat of one family (% Dommages unless said). */
+export function pctTotals(variants: readonly ItemVariant[], stats: readonly StatKey[] = PCT_STATS): StatVec {
 	const out: StatVec = {};
-	for (const v of variants) for (const [k, x] of Object.entries(v.pctOver ?? {})) out[k as StatKey] = (out[k as StatKey] ?? 0) + (x ?? 0);
+	for (const v of variants) for (const k of stats) if (v.pctOver?.[k]) out[k] = (out[k] ?? 0) + v.pctOver[k];
 	return out;
 }
 
 /**
- * The same overs (same items, same total on each) shared between the stats as in `totals`: one
+ * The build's % résistances overs laid out again to add up to `totals`, at most `max` on each item that
+ * has one now. An item left with nothing loses its over. Each stat goes first where the item's own
+ * line is lowest: the easiest overs to make.
+ */
+export function spreadRes(variants: ItemVariant[], totals: StatVec, max: number): ItemVariant[] {
+	const slots = variants.flatMap((v, i) => (hasResOver(v) ? [{ i, bare: withoutPct(v), room: max, over: {} as StatVec }] : []));
+	if (!slots.length) return variants;
+	for (const k of RES_STATS.filter((s) => (totals[s] ?? 0) > 0).sort((a, b) => totals[b]! - totals[a]!)) {
+		let left = totals[k]!;
+		for (const s of [...slots].sort((a, b) => (a.bare.stats[k] ?? 0) - (b.bare.stats[k] ?? 0))) {
+			const n = Math.min(left, s.room);
+			if (n <= 0) continue;
+			s.over[k] = n;
+			s.room -= n;
+			left -= n;
+		}
+	}
+	const out = [...variants];
+	for (const s of slots) out[s.i] = withPct(s.bare, s.over);
+	return out;
+}
+
+/**
+ * The build without the % résistances overs it can do without: the model doesn't mind adding more than
+ * the constraints ask for. `needed`: the most worth having of each stat.
+ */
+export function trimRes(variants: ItemVariant[], total: StatVec, needed: StatVec, max: number): ItemVariant[] {
+	const cur = pctTotals(variants, RES_STATS);
+	const next: StatVec = {};
+	let changed = false;
+	for (const k of RES_STATS) {
+		if (!cur[k]) continue;
+		next[k] = Math.max(0, cur[k] - Math.max(0, Math.floor((total[k] ?? 0) - (needed[k] ?? 0))));
+		if (next[k] !== cur[k]) changed = true;
+	}
+	return changed ? spreadRes(variants, next, max) : variants;
+}
+
+/**
+ * The same % Dommages overs (same items, same total on each) shared between the stats as in `totals`: one
  * stat after the other, so few items carry two lines. What `totals` leaves over goes to its
  * biggest stat.
  */
@@ -71,7 +133,7 @@ export function spreadPct(variants: ItemVariant[], totals: StatVec): ItemVariant
 	if (!left.length) return variants;
 	const main = left.reduce((a, b) => (b.n > a.n ? b : a)).k;
 	return variants.map((v) => {
-		if (!v.pctOver) return v;
+		if (!hasDmgOver(v)) return v;
 		let room = sum(v.pctOver);
 		const over: StatVec = {};
 		for (const s of left) {
@@ -86,7 +148,7 @@ export function spreadPct(variants: ItemVariant[], totals: StatVec): ItemVariant
 	});
 }
 
-/** An over on every item that can take one, all in `stat` (spreadPct then shares it out). */
+/** A % Dommages over on every item that can take one, all in `stat` (spreadPct then shares it out). */
 export function fillPct(variants: ItemVariant[], max: number, stat: StatKey): ItemVariant[] {
 	return variants.map((v) => (v.pctOver ? v : withPct(v, { [stat]: pctRoom(v, max) })));
 }

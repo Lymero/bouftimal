@@ -13,7 +13,7 @@
  *  3. Every build is scored with the exact formula; the best wins. Alternatives are the best
  *     other builds met on the way.
  */
-import { CHARACTERISTICS, type Characteristic, type MainElement, type StatKey } from './stats';
+import { CHARACTERISTICS, STAT_CAP, type Characteristic, type MainElement, type StatKey, type StatVec } from './stats';
 import { COST_TIERS } from './character';
 import { checkDnf } from './conditions';
 import {
@@ -33,9 +33,23 @@ import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
 import { assignExos } from './exo';
-import { bestSpread, fillPct, pctRoom, pctTotals, spreadPct, withPct, withoutPct } from './pctOver';
+import {
+	RES_STATS,
+	bestSpread,
+	fillPct,
+	hasDmgOver,
+	hasResOver,
+	pctRoom,
+	pctTotals,
+	resRoom,
+	spreadPct,
+	spreadRes,
+	trimRes,
+	withPct,
+	withoutPct
+} from './pctOver';
 import { bestTransRunes, placeFinalities, withTrans, withoutTrans } from './trans';
-import { ZERO_TAYLOR, buildModel, pctStats, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
+import { ZERO_TAYLOR, buildModel, pctStats, resStats, type BuiltModel, type ModelOptions, type TaylorPoint } from './model';
 import { bestElements, prepare, resolveCombo, wantsDamage, type CritLevel, type Prepared } from './prepare';
 import { DEFAULT_TIME_LIMIT, fixedCritOf, type SolveQuery } from './query';
 import { SLOT_KINDS, type GameData, type ItemVariant, type SlotKind } from './types';
@@ -120,7 +134,8 @@ interface Picked {
 	counts: Map<number, number>; // candidate index -> copies
 }
 
-function extract(r: LpRun, model: BuiltModel, prep: Prepared, pctMax = 0): Picked & { hall?: string[] } {
+/** `overMax`: the totals per item of the query's overs (`pct`: % Dommages, `res`: % résistances). */
+function extract(r: LpRun, model: BuiltModel, prep: Prepared, overMax = { pct: 0, res: 0 }): Picked & { hall?: string[] } {
 	const variants: ItemVariant[] = [];
 	const counts = new Map<number, number>();
 	for (const { name, cand } of model.xVars) {
@@ -136,7 +151,7 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared, pctMax = 0): Picke
 	}
 	const exos = model.exoVars.map((e) => e.offer);
 	const exoCounts = model.exoVars.map((e) => Math.round(r.values.get(e.name) ?? 0));
-	if (!model.transVars.length && !model.pctVars.length) {
+	if (!model.transVars.length && !model.pctVars.length && !model.resVars.length) {
 		return { variants: exoCounts.some((n) => n > 0) ? assignExos(variants, exos, exoCounts) : variants, allocation, counts };
 	}
 	const runes = model.transVars.map((t) => t.rune);
@@ -144,13 +159,20 @@ function extract(r: LpRun, model: BuiltModel, prep: Prepared, pctMax = 0): Picke
 	const overs = model.pctStatVars.map((p) => [p.stat, Math.round(r.values.get(p.name) ?? 0)] as const);
 	const pct = overs.length
 		? {
-				max: pctMax,
+				max: overMax.pct,
 				stat: overs[0][0],
 				counts: model.pctVars.map((p) => [p.room, Math.round(r.values.get(p.name) ?? 0)] as [number, number])
 			}
 		: undefined;
-	const placed = placeFinalities(variants, exos, exoCounts, runes, runeCounts, pct);
-	return { variants: pct ? spreadPct(placed.variants, Object.fromEntries(overs)) : placed.variants, allocation, counts, hall: placed.hall };
+	const resOvers = model.resStatVars.map((p) => [p.stat, Math.round(r.values.get(p.name) ?? 0)] as const);
+	const res = resOvers.length
+		? { max: overMax.res, stat: resOvers[0][0], count: Math.round(r.values.get(model.resVars[0].name) ?? 0) }
+		: undefined;
+	const placed = placeFinalities(variants, exos, exoCounts, runes, runeCounts, pct, res);
+	let out = placed.variants;
+	if (pct) out = spreadPct(out, Object.fromEntries(overs));
+	if (res) out = spreadRes(out, Object.fromEntries(resOvers), overMax.res);
+	return { variants: out, allocation, counts, hall: placed.hall };
 }
 
 /** Solves again of one model with a new placement cut (trans runes, % Dommages overs), at most. */
@@ -209,9 +231,13 @@ function startFor(build: Picked & { evaluation: BuildEvaluation }, model: BuiltM
 	}
 	// % Dommages overs the build has (each fills its item's room)
 	const pct = pctTotals(build.variants);
-	const sizes = build.variants.map((v) => Object.values(v.pctOver ?? {}).reduce((a: number, x) => a + (x ?? 0), 0));
+	const sizes = build.variants.filter(hasDmgOver).map((v) => Object.values(v.pctOver ?? {}).reduce((a: number, x) => a + (x ?? 0), 0));
 	for (const { name, room } of model.pctVars) start.set(name, sizes.filter((n) => n === room).length);
 	for (const { name, stat } of model.pctStatVars) start.set(name, pct[stat] ?? 0);
+	// and its % résistances overs
+	const res = pctTotals(build.variants, RES_STATS);
+	for (const { name } of model.resVars) start.set(name, build.variants.filter(hasResOver).length);
+	for (const { name, stat } of model.resStatVars) start.set(name, res[stat] ?? 0);
 	// floor(characteristic / 10) helpers
 	for (const { name, from, div } of model.derivedVars) start.set(name, Math.floor((build.evaluation.total[from] ?? 0) / div));
 	// characteristic points, cheapest tiers first
@@ -466,10 +492,27 @@ async function search(
 	/** % Dommages overs: the total per item, and the stats they can go in. */
 	const pctMax = query.pctPerItem ?? 0;
 	const overStats = pctStats(prep, query);
-	/** A build scored exactly, its % Dommages overs shared between the stats the best way. */
+	/** % résistances overs: what one adds at most, the stats they can go in, and how much of each is worth having. */
+	const resMax = query.resPerItem ?? 0;
+	const resOverStats = resStats(prep, query);
+	const resNeeded: StatVec = {};
+	for (const k of resOverStats) {
+		const goals = prep.targets.filter((t) => t.stat === k && t.op === '>=').map((t) => t.value);
+		resNeeded[k] = Math.max(0, ...goals, (query.weights[k] ?? 0) > 0 ? (STAT_CAP[k] ?? Infinity) : 0);
+	}
+	const overMax = { pct: pctMax, res: resMax };
+	/** A build scored exactly, its % Dommages overs shared between the stats the best way, without needless % résistances. */
 	const evaluate = (p: Picked): Evaluated => {
-		const b = evaluateAs(p);
-		if (!overStats.length || !p.variants.some((v) => v.pctOver)) return b;
+		let b = evaluateAs(p);
+		if (resOverStats.length && p.variants.some(hasResOver)) {
+			const variants = trimRes(b.variants, b.evaluation.total, resNeeded, resMax);
+			const trimmed = variants === b.variants ? b : evaluateAs({ ...p, variants });
+			if (!better(b, trimmed)) {
+				b = trimmed;
+				p = { ...p, variants };
+			}
+		}
+		if (!overStats.length || !p.variants.some(hasDmgOver)) return b;
 		return bestSpread(b, overStats, (variants) => evaluateAs({ ...p, variants }), better);
 	};
 	/**
@@ -514,7 +557,7 @@ async function search(
 		}
 	};
 	const listen = (m: BuiltModel) => (values: Map<string, number>) =>
-		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prep, pctMax)));
+		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prep, overMax)));
 
 	const combo = prep.combo;
 	const zeroTaylor: TaylorPoint = ZERO_TAYLOR;
@@ -530,11 +573,11 @@ async function search(
 	const first: CritLevel[] = [prep.levels[0]];
 	const fast = { noSets: true };
 	const prepFast =
-		query.allowDracorunes || query.allowTrans || pctMax
-			? prepare(data, { ...query, allowDracorunes: false, allowTrans: false, pctPerItem: 0 }, element)
+		query.allowDracorunes || query.allowTrans || pctMax || resMax
+			? prepare(data, { ...query, allowDracorunes: false, allowTrans: false, pctPerItem: 0, resPerItem: 0 }, element)
 			: prep;
-	/** The fast models leave trans runes and % Dommages overs out too (like exos, they make the first build slower). */
-	const queryFast: SolveQuery = { ...query, allowTrans: false, pctPerItem: 0 };
+	/** The fast models leave trans runes and overs out too (like exos, they make the first build slower). */
+	const queryFast: SolveQuery = { ...query, allowTrans: false, pctPerItem: 0, resPerItem: 0 };
 	const listenFast = (m: BuiltModel) => (values: Map<string, number>) =>
 		offer(evaluate(extract({ status: 'feasible', objective: 0, values, timeLimited: false }, m, prepFast)));
 	onProgress({ key: 'first' });
@@ -600,7 +643,7 @@ async function search(
 			});
 			// the local search then reduces the shortfall further, in small models
 			const rp = await run(mp, fastSeed ? startFor(fastSeed, mp, prep) : undefined, budget / 5, listen(mp));
-			seed = ok(rp) ? evaluate(extract(rp, mp, prep, pctMax)) : fastSeed;
+			seed = ok(rp) ? evaluate(extract(rp, mp, prep, overMax)) : fastSeed;
 			if (!seed) {
 				const message: SolveMsg = { key: timeLimited ? 'noBuildTime' : 'noBuildLocked' };
 				return { status: 'infeasible', builds: [], info: info(), message };
@@ -705,7 +748,7 @@ async function search(
 			const m = build(sub, query, o);
 			const r = await run(m, banned ? undefined : startFor(cur, m, sub), cap);
 			if (!ok(r)) return undefined;
-			const p = extract(r, m, sub, pctMax);
+			const p = extract(r, m, sub, overMax);
 			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) return { build: evaluate(p), opts: o };
 		}
 	};
@@ -800,7 +843,7 @@ async function search(
 	/**
 	 * Exact single swaps. The models rank items with a linearised objective, so a swap they did
 	 * not take can still be better once set bonuses, multipliers and floors are counted exactly.
-	 * With trans runes or % Dommages overs on, also each worn item's trans or over changed (or added,
+	 * With trans runes or overs on, also each worn item's trans or over changed (or added,
 	 * or taken off).
 	 * Takes the best such swap until none is left: the result then never shows a better item in
 	 * its "À la place" list.
@@ -817,13 +860,14 @@ async function search(
 			const cur = (best as Best).build;
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;
-			// each worn item with another trans, a % Dommages over, or none, scored exactly
-			for (const v of query.allowTrans || overStats.length ? cur.variants : []) {
+			// each worn item with another trans, another over, or none, scored exactly
+			for (const v of query.allowTrans || overStats.length || resOverStats.length ? cur.variants : []) {
 				if (v.exo) continue;
 				const bare = withoutTrans(withoutPct(v));
 				const options = [bare];
 				if (query.allowTrans) options.push(...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r)));
-				if (overStats.length && !v.pctOver) options.push(withPct(bare, { [overStats[0]]: pctRoom(bare, pctMax) }));
+				if (overStats.length && !hasDmgOver(v)) options.push(withPct(bare, { [overStats[0]]: pctRoom(bare, pctMax) }));
+				if (resRoom(bare, resMax)) options.push(...resOverStats.map((k) => withPct(bare, { [k]: resMax })));
 				for (const w of options) {
 					if (w.key === v.key) continue;
 					const variants = cur.variants.map((x) => (x === v ? w : x));
@@ -938,7 +982,7 @@ async function search(
 			const m = build(sub, query, o);
 			const r = await run(m, startFor(cur, m, sub), Math.min(remaining() / 2, Math.max(3, budget / 10)));
 			if (!ok(r)) return false;
-			p = extract(r, m, sub, pctMax);
+			p = extract(r, m, sub, overMax);
 			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) break;
 		}
 		const b = evaluate(p);
@@ -1015,7 +1059,7 @@ async function search(
 		const b = evaluate({ ...cur, variants: fillPct(cur.variants, pctMax, overStats[0]) });
 		if (take(b, fullOpts(b))) offer(b);
 	}
-	if (query.allowTrans || overStats.length) polish();
+	if (query.allowTrans || overStats.length || resOverStats.length) polish();
 	if (depth !== 'full') {
 		if (depth === 'pairs') await settle([2]);
 		else polish();
@@ -1105,7 +1149,7 @@ async function search(
 		const m = build(prep, query, { ...winner.opts, cuts });
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
 		if (!ok(r)) break;
-		const b = evaluate(extract(r, m, prep, pctMax));
+		const b = evaluate(extract(r, m, prep, overMax));
 		cuts.push(cutOf(b, m));
 		const k = itemsKey(b);
 		if (seen.has(k) || !real(b)) continue;

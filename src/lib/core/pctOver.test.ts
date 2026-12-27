@@ -6,17 +6,30 @@ import { exoEligible, type ExoOffer } from './exo';
 import { localRunner, type HighsInstance } from './highsRunner';
 import { maxCopies } from './items';
 import { plainVariant } from './passives';
-import { bestSpread, pctRoom, pctTotals, spreadPct, withPct, withoutPct } from './pctOver';
+import {
+	RES_STATS,
+	bestSpread,
+	hasResOver,
+	pctRoom,
+	pctTotals,
+	resRoom,
+	spreadPct,
+	spreadRes,
+	trimRes,
+	withPct,
+	withoutPct
+} from './pctOver';
 import { resolveCombo } from './prepare';
 import { defaultQuery, sanitizeQuery, type SolveQuery } from './query';
 import { solveQuery } from './solve';
 import { evaluateVariants } from './swaps';
 import { airSpell, fixtureData, item } from './test-fixtures';
 import { bestTransRunes, transEligible, withTrans, TRANS_RUNES } from './trans';
+import type { StatKey } from './stats';
 import { SLOT_CAPACITY, type GameData, type ItemVariant } from './types';
 
 const getHighs = localRunner(() => highsLoader() as unknown as Promise<HighsInstance>);
-const L = (stat: 'spellDmgPct' | 'rangedDmgPct' | 'weaponDmgPct' | 'agility', n: number) => ({ stat, min: n, max: n });
+const L = (stat: 'spellDmgPct' | 'rangedDmgPct' | 'weaponDmgPct' | 'agility' | 'fireResPct', n: number) => ({ stat, min: n, max: n });
 const max = { rollMode: 'max' as const, maxPassives: true };
 const V = (...a: Parameters<typeof item>) => plainVariant(item(...a), max);
 
@@ -53,7 +66,28 @@ function bruteForce(q: SolveQuery): number {
 	let best = -Infinity;
 	/** Overs everywhere they fit (more % never hurts), in every split between spell and ranged. */
 	const leaf = (vs: ItemVariant[]) => {
-		const filled = vs.map((v) => withPct(v, { spellDmgPct: pctRoom(v, q.pctPerItem ?? 0) }));
+		// the % résistances still missing, on as few items as possible: those with the least room for % Dommages
+		const total0 = evaluateVariants(ctx, vs, {}).evaluation.total;
+		const short = q.targets.reduce(
+			(a, t) => a + (RES_STATS.includes(t.stat as StatKey) ? Math.max(0, t.value - (total0[t.stat as StatKey] ?? 0)) : 0),
+			0
+		);
+		const res = q.resPerItem ?? 0;
+		const hosts = vs.filter((v) => resRoom(v, res)).sort((a, b) => pctRoom(a, q.pctPerItem ?? 0) - pctRoom(b, q.pctPerItem ?? 0));
+		const need = short ? Math.ceil(short / (res || Infinity)) : 0;
+		if (short && (!res || need > hosts.length)) return;
+		const taken = new Set(hosts.slice(0, need));
+		const goals = Object.fromEntries(
+			q.targets
+				.filter((t) => RES_STATS.includes(t.stat as StatKey))
+				.map((t) => [t.stat, Math.max(0, t.value - (total0[t.stat as StatKey] ?? 0))])
+		);
+		const held = spreadRes(
+			vs.map((v) => (taken.has(v) ? withPct(v, { fireResPct: res }) : v)),
+			goals,
+			res
+		);
+		const filled = held.map((v) => (hasResOver(v) ? v : withPct(v, { spellDmgPct: pctRoom(v, q.pctPerItem ?? 0) })));
 		const total = pctTotals(filled).spellDmgPct ?? 0;
 		for (let n = 0; n <= total; n++) best = Math.max(best, score(spreadPct(filled, { spellDmgPct: total - n, rangedDmgPct: n })));
 	};
@@ -143,6 +177,69 @@ describe('% Dommages overs', () => {
 		});
 });
 
+describe('% résistances overs', () => {
+	it('fit on the same items, whatever lines these have, and never with a % Dommages over', () => {
+		expect(resRoom(V(1, 'hat', [L('fireResPct', 15)]), 5)).toBe(5);
+		expect(resRoom(V(1, 'shield', []), 5)).toBe(5);
+		for (const slot of ['dofus', 'pet'] as const) expect(resRoom(V(1, slot, []), 5)).toBe(0);
+		expect(resRoom({ ...V(1, 'hat', []), exo: { stat: 'ap', value: 1 } }, 5)).toBe(0);
+		const dmg = withPct(V(1, 'hat', []), { spellDmgPct: 2 });
+		const res = withPct(dmg, { airResPct: 2, fireResPct: 3 });
+		expect(res.key).toBe('1+pct:fireResPct:3:airResPct:2');
+		expect(res.stats).toEqual({ fireResPct: 3, airResPct: 2 });
+		expect(bestTransRunes(res)).toEqual([]);
+	});
+
+	it('are laid out within the total per item, lowest own line first, and trimmed to what is needed', () => {
+		const vs = [V(1, 'hat', [L('fireResPct', 12)]), V(2, 'cape', []), V(3, 'belt', [])].map((v) => withPct(v, { fireResPct: 5 }));
+		const out = spreadRes(vs, { fireResPct: 7, airResPct: 5 }, 5);
+		expect(pctTotals(out, RES_STATS)).toEqual({ fireResPct: 7, airResPct: 5 });
+		for (const v of out) expect(Object.values(v.pctOver!).reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(5);
+		expect(out[0].pctOver).toEqual({ airResPct: 5 }); // it has 12 % fire already
+		// 12 % of its own and 15 % of overs for a goal of 20: 7 % of overs are too many
+		const trimmed = trimRes(vs, { fireResPct: 27 }, { fireResPct: 20 }, 5);
+		expect(pctTotals(trimmed, RES_STATS)).toEqual({ fireResPct: 8 });
+		expect(trimmed[0].key).toBe('1');
+		// the % Dommages overs of the other items stay as they are
+		const mixed = [vs[0], withPct(V(4, 'boots', []), { spellDmgPct: 3 })];
+		expect(spreadRes(mixed, { fireResPct: 5 }, 5)[1]).toBe(mixed[1]);
+		expect(spreadPct(mixed, { rangedDmgPct: 3 })[0]).toBe(mixed[0]);
+	});
+
+	for (const [fire, air, resPerItem] of [
+		[8, 4, 5],
+		[13, 0, 3]
+	])
+		it(`solver finds the best build with ${fire} % fire and ${air} % air to reach (vs brute force)`, async () => {
+			const q = query({
+				pctPerItem: 2,
+				resPerItem,
+				targets: [
+					{ stat: 'ap', op: '>=', value: 10 },
+					{ stat: 'fireResPct', op: '>=', value: fire },
+					{ stat: 'airResPct', op: '>=', value: air }
+				],
+				exos: [{ stat: 'ap', value: 1, count: 1 }]
+			});
+			const res = await solveQuery(data, q, getHighs);
+			const vs = res.builds[0].variants;
+			expect(res.status).toBe('met');
+			expect(res.builds[0].score).toBeCloseTo(bruteForce(q), 6);
+			// no more than asked for
+			expect(res.builds[0].evaluation.total.fireResPct).toBe(fire);
+			for (const v of vs) {
+				const overs = Object.entries(v.pctOver ?? {});
+				if (hasResOver(v)) expect(overs.reduce((a, [, n]) => a + n!, 0)).toBeLessThanOrEqual(resPerItem);
+				expect(!!v.pctOver && !!(v.exo || v.trans)).toBe(false);
+			}
+		});
+
+	it('out of reach without them', async () => {
+		const res = await solveQuery(data, query({ targets: [{ stat: 'fireResPct', op: '>=', value: 8 }] }), getHighs);
+		expect(res.status).toBe('closest');
+	});
+});
+
 describe('passives at their maximum', () => {
 	it('are only counted when asked, and never as a line of the item', () => {
 		const jhessica = item(20366, 'belt', [L('spellDmgPct', 1)]);
@@ -173,8 +270,9 @@ describe('passives at their maximum', () => {
 	});
 });
 
-it('old links and odd values leave both options off or in range', () => {
-	expect(sanitizeQuery({})).toMatchObject({ pctPerItem: 0, maxPassives: false });
+it('old links and odd values leave the options off or in range', () => {
+	expect(sanitizeQuery({})).toMatchObject({ pctPerItem: 0, resPerItem: 0, maxPassives: false });
+	expect(sanitizeQuery({ resPerItem: 99 }).resPerItem).toBe(5);
 	expect(defaultQuery().pctPerItem).toBe(1);
 	expect(sanitizeQuery({ pctPerItem: 99 }).pctPerItem).toBe(3);
 });

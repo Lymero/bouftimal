@@ -14,7 +14,7 @@ import {
 } from './stats';
 import type { RollMode } from './types';
 import type { ExoOffer } from './exo';
-import { MAX_PCT_PER_ITEM } from './pctOver';
+import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from './pctOver';
 
 export type TargetOp = '>=' | '<=' | '=';
 /** Pseudo-stats expanded into one target per element. */
@@ -90,6 +90,8 @@ export interface SolveQuery {
 	allowTrans?: boolean;
 	/** Highest total of % Dommages per item the solver may reach with overs (0 or unset: none, see pctOver.ts). */
 	pctPerItem?: number;
+	/** % résistances the solver may add to an item with an over (0 or unset: none, see pctOver.ts). */
+	resPerItem?: number;
 	/** Count the % Dommages passives of items at their maximum (see passives.ts). */
 	maxPassives?: boolean;
 	/** Finer crit search: try a crit level every `critStep` % (slower; default: 25 % steps, at most 6 levels). */
@@ -235,6 +237,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		allowTrans: bool(q.allowTrans, false),
 		// Not the default of a new search: old links must find the builds they were shared with
 		pctPerItem: int(raw?.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
+		resPerItem: int(q.resPerItem, 0, 0, MAX_RES_PER_ITEM),
 		maxPassives: bool(q.maxPassives, false),
 		alternatives: int(q.alternatives, 2, 0, 5),
 		critStep: isNum(q.critStep) && Number(q.critStep) > 0 ? int(q.critStep, 5, 1, 25) : undefined,
