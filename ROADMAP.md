@@ -51,6 +51,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   gain on four such combos, and up to 2 % worse at 25 s.
 - A spell's or weapon's own range is kept when the combo has a "best element" spell (it fell back
   to the general range).
+- Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
+  worse (a tie-break on the builds shown: the search and its scores don't change).
 
 ### Features
 

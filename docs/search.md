@@ -90,6 +90,10 @@ flowchart TD
 - The search ends there.
 - Dropped on purpose: a last pass of the full model (every item, all set bonuses), warm-started
   from the best build. It never found a better build in the benchmarks.
+- **Dofus Ocre first**: when the build gets PA from another Dofus or trophy (Remueur, Turbulent,
+  Pryssion…) and Dofus Ocre would do as well, it takes its place. Only on a tie: same targets and
+  conditions met, no lower score. An imposed trophy stays, and an excluded Ocre is never
+  brought in. The alternatives get the same treatment.
 
 ### 7. Alternatives (if asked for)
 

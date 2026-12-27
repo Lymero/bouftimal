@@ -272,6 +272,71 @@ describe('solver vs brute force', () => {
 		}
 	});
 
+	describe('Dofus Ocre and the other PA trophies', () => {
+		const OCHRE = 7754;
+		const ap = { stat: 'ap', min: 1, max: 1 } as const;
+		const plain = item(40, 'dofus', [ap]); // like Remueur
+		const malus = item(41, 'dofus', [ap, { stat: 'mp', min: -1, max: -1 }]); // like Turbulent
+		const ochre = item(OCHRE, 'dofus', [ap]);
+		// 13 (PA ring) and 30 (PA and Puissance) are left out, so that the PA target needs a trophy
+		const solve = (dofus: Item[], over: Partial<SolveQuery> = {}) =>
+			solveQuery(
+				{ ...fixtureData, items: [...fixtureData.items, ...dofus] },
+				baseQuery({ weights: { agility: 1 }, targets: [{ stat: 'ap', op: '=', value: 9 }], excludedItems: [13, 30], ...over }),
+				getHighs,
+				undefined,
+				undefined,
+				{ restarts: 0 }
+			);
+		const ids = (b: { variants: ItemVariant[] }) => b.variants.map((v) => v.item.id);
+
+		it.each([
+			['a plain one', [plain, ochre]],
+			['one with a PM malus', [malus, ochre]],
+			['both', [plain, malus, ochre]],
+			['both, listed after it', [ochre, malus, plain]]
+		])('takes Dofus Ocre over %s, at the same score', async (_, dofus) => {
+			const b = (await solve(dofus)).builds[0];
+			const without = (await solve(dofus.filter((i) => i !== ochre))).builds[0];
+			expect(b.evaluation.targets.every((t) => t.met)).toBe(true);
+			expect(ids(b)).toContain(OCHRE);
+			expect(ids(b)).not.toContain(40);
+			expect(ids(b)).not.toContain(41);
+			expect(b.score).toBeCloseTo(without.score, 9);
+		});
+
+		it('keeps the other trophy when it is better, imposed, or Dofus Ocre is excluded', async () => {
+			const strong = item(42, 'dofus', [ap, { stat: 'agility', min: 5, max: 5 }]);
+			expect(ids((await solve([strong, ochre])).builds[0])).toContain(42);
+			const imposed = ids((await solve([plain, ochre], { lockedItems: [40] })).builds[0]);
+			expect(imposed).toContain(40);
+			expect(imposed).not.toContain(OCHRE);
+			expect(ids((await solve([plain, ochre], { excludedItems: [13, 30, OCHRE] })).builds[0])).toContain(40);
+		});
+
+		it('keeps a PM malus that a target needs', async () => {
+			const targets = [
+				{ stat: 'ap', op: '=', value: 9 },
+				{ stat: 'mp', op: '=', value: 2 }
+			] as SolveQuery['targets'];
+			const r = await solve([malus, ochre], { targets });
+			expect(r.status).toBe('met');
+			expect(ids(r.builds[0])).toContain(41);
+		});
+
+		it('shows no alternative that only swaps Dofus Ocre for another PA trophy', async () => {
+			const { builds } = await solve([plain, malus, ochre], { alternatives: 3 });
+			expect(builds.length).toBeGreaterThan(1);
+			const rest = builds.map((b) =>
+				ids(b)
+					.filter((id) => ![OCHRE, 40, 41].includes(id))
+					.sort((x, y) => x - y)
+					.join(',')
+			);
+			expect(new Set(rest).size).toBe(rest.length);
+		});
+	});
+
 	it('crit mode "no crit" counts damage without crits, like the model', async () => {
 		const q = baseQuery({ spellId: 900, critMode: 'normal' });
 		const res = await solveQuery(fixtureData, q, getHighs);

@@ -187,6 +187,10 @@ const MAX_HALL_RETRIES = 3;
 /** A build's item as a candidate of the model: its key without the exo, trans or over the solver added. */
 const candidateKey = (v: ItemVariant) => v.key.split('+')[0];
 
+/** Dofus Ocre: preferred to the other Dofus and trophies that give PA (see preferOchre). */
+const OCHRE_DOFUS = 7754;
+const givesAp = (v: ItemVariant) => v.item.slot === 'dofus' && (v.stats.ap ?? 0) > 0;
+
 /** Above this many candidates, modelling every set bonus at once makes HiGHS stall for minutes. */
 const EXACT_SETS_MAX_CANDIDATES = 2500;
 
@@ -464,11 +468,14 @@ async function search(
 	type Evaluated = ReturnType<typeof evaluateAs>;
 
 	let bestSoFar: Evaluated | undefined;
-	const snapshotOf = (b: Evaluated): SolveResult => ({
-		status: b.evaluation.targets.every((t) => t.met) && b.evaluation.unmetConditions.length === 0 ? 'met' : 'closest',
-		builds: [{ variants: b.variants, allocation: b.evaluation.allocation, evaluation: b.evaluation, score: b.score }],
-		info: { ...info(), timeLimited: true }
-	});
+	const snapshotOf = (found: Evaluated): SolveResult => {
+		const b = preferOchre(found);
+		return {
+			status: b.evaluation.targets.every((t) => t.met) && b.evaluation.unmetConditions.length === 0 ? 'met' : 'closest',
+			builds: [{ variants: b.variants, allocation: b.evaluation.allocation, evaluation: b.evaluation, score: b.score }],
+			info: { ...info(), timeLimited: true }
+		};
+	};
 	/** Weighted shortfall on the targets, as the closest-match model counts it. */
 	const penaltyOf = (x: Evaluated) => {
 		const total = x.evaluation.total;
@@ -494,6 +501,23 @@ async function search(
 			if (Math.abs(pa - pb) > 1e-6 * Math.max(1, pb)) return pa < pb;
 		}
 		return a.score > b.score + 1e-9;
+	};
+	const ochre = prep.candidates.find((c) => c.variant.item.id === OCHRE_DOFUS)?.variant;
+	/**
+	 * The build with Dofus Ocre in place of another Dofus or trophy that gives PA (Remueur,
+	 * Turbulent, Pryssion…), when nothing asked for gets worse: same targets and conditions met, no
+	 * lower score. The search itself sees these as ties and keeps whichever it met first.
+	 */
+	const preferOchre = (b: Evaluated): Evaluated => {
+		if (!ochre || b.variants.some((v) => v.item.id === OCHRE_DOFUS)) return b;
+		let pick: Evaluated | undefined;
+		for (const v of b.variants) {
+			if (!givesAp(v) || query.lockedItems.includes(v.item.id)) continue;
+			const x = evaluateAs({ ...b, variants: b.variants.map((w) => (w === v ? ochre : w)) });
+			if (x.evaluation.unmetConditions.length > b.evaluation.unmetConditions.length || better(b, x)) continue;
+			if (better(x, pick)) pick = x;
+		}
+		return pick ?? b;
 	};
 	/** % Dommages overs: the total per item, and the stats they can go in. */
 	const pctMax = query.pctPerItem ?? 0;
@@ -1092,6 +1116,12 @@ async function search(
 		polish();
 	}
 	if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
+	const liked = preferOchre((best as Best).build);
+	if (liked !== (best as Best).build) {
+		// it can also leave more room (no PM malus): one more look at the single swaps
+		best = { build: liked, opts: fullOpts(liked) };
+		polish();
+	}
 	const won = best as Best;
 	const winner = { ...won, model: build(prep, query, won.opts) };
 
@@ -1128,7 +1158,7 @@ async function search(
 			}
 		}
 	}
-	const ranked = [...pool.values(), ...twins].filter((b) => !seen.has(itemsKey(b)) && real(b));
+	const ranked = [...pool.values(), ...twins].map(preferOchre).filter((b) => !seen.has(itemsKey(b)) && real(b));
 	ranked.sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0));
 	// At least 2 items different from every build already shown (see differs): a twin that only
 	// swaps one item for one with the same useful stats is not an alternative worth a tab.
@@ -1144,9 +1174,12 @@ async function search(
 	const cutOf = (p: Picked, m: BuiltModel) => {
 		const n = new Map<string, number>();
 		for (const v of p.variants) n.set(baseKey(v), (n.get(baseKey(v)) ?? 0) + 1);
+		// with Dofus Ocre, the same build with another PA trophy is cut too: it would be turned back into this one
+		const twin = p.variants.some((v) => v.item.id === OCHRE_DOFUS);
 		return m.xVars
-			.filter(({ cand }) => n.has(prep.candidates[cand].variant.key))
-			.map(({ name, cand }) => [name, n.get(prep.candidates[cand].variant.key)!] as [string, number]);
+			.map(({ name, cand }) => ({ name, v: prep.candidates[cand].variant }))
+			.filter(({ v }) => n.has(v.key) || (twin && givesAp(v)))
+			.map(({ name, v }) => [name, n.get(v.key) ?? 0] as [string, number]);
 	};
 	for (const b of builds) cuts.push(cutOf(b, winner.model));
 	for (let a = builds.length - 1; a < query.alternatives; a++) {
@@ -1155,7 +1188,7 @@ async function search(
 		const m = build(prep, query, { ...winner.opts, cuts });
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
 		if (!ok(r)) break;
-		const b = evaluate(extract(r, m, prep, overMax));
+		const b = preferOchre(evaluate(extract(r, m, prep, overMax)));
 		cuts.push(cutOf(b, m));
 		const k = itemsKey(b);
 		if (seen.has(k) || !real(b)) continue;
