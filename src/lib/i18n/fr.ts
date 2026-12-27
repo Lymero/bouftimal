@@ -268,7 +268,10 @@ export const fr = {
 	passiveOn: { finalDmgPct: 'finaux', rangedDmgPct: 'distance', meleeDmgPct: 'mêlée', spellDmgPct: 'sorts' } as Partial<
 		Record<StatKey, string>
 	>,
-	passiveTag: 'Effet compté au max',
+	lineExo: 'exo',
+	lineOver: 'over',
+	lineTrans: 'trans',
+	linePassive: 'effet max',
 	searchItem: 'Imposer ou exclure un objet…',
 	solve: 'Optimiser',
 	solving: 'Calcul…',
@@ -286,7 +289,6 @@ export const fr = {
 	withRunes: 'Avec Dracorunes',
 	withoutShort: 'Sans',
 	runeNeeded: 'nécessaire pour une contrainte',
-	runeAlone: 'avec cette rune',
 	runesSkip: 'Passer',
 	runesNoGain: 'Aucun gain trouvé avec les Dracorunes : augmentez le temps max',
 	differsBy: 'Diffère par',
@@ -322,7 +324,6 @@ export const fr = {
 	fromLink: 'Ouvert depuis un lien',
 	timeLimited: 'Temps max atteint, un meilleur stuff est possible.',
 	moreTime: (s: number) => `Relancer avec ${s} s`,
-	ebeneShort: 'éléments → Puissance / Dommages',
 	solveShortcut: 'Ctrl + Entrée',
 	stopShortcut: 'Échap',
 	footerData: (date: string) => `Données DofusDB du ${date}`,

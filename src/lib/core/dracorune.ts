@@ -27,6 +27,7 @@ import {
 	type StatKey,
 	type StatVec
 } from './stats';
+import { ownLine } from './weight';
 import type { DracoruneKind, Item, ItemVariant, RuneApplication } from './types';
 
 export const ELEMENTAL_RUNE_TARGET: Record<'ocre' | 'pourpre' | 'turquoise' | 'emeraude', MainElement> = {
@@ -191,4 +192,20 @@ export function dracoruneVariants(item: Item, stats: StatVec, filter: VariantFil
 		}
 	}
 	return out;
+}
+
+/** The lines of a variant that its Dracorune made or raised (none without a Dracorune). */
+export function runeLines(v: ItemVariant): Set<StatKey> {
+	if (!v.rune) return new Set();
+	const { rune, to } = v.rune;
+	let lines: StatKey[];
+	if (rune === 'ebene') {
+		const had = (byElement: Record<Element, StatKey>, elements: readonly Element[]) =>
+			v.item.lines.some((l) => l.max > 0 && elements.some((e) => byElement[e] === l.stat));
+		lines = [];
+		if (had(ELEMENT_STAT, MAIN_ELEMENTS)) lines.push('power');
+		if (had(ELEMENT_DAMAGE, EBENE_INCLUDES_NEUTRAL_DAMAGE ? ELEMENTS : MAIN_ELEMENTS)) lines.push('damage');
+	} else if (rune === 'ivoire') lines = [ELEMENT_RES_PCT[to!], ELEMENT_RES_FIXED[to!]];
+	else lines = [ELEMENT_STAT[to!], ELEMENT_DAMAGE[to!]];
+	return new Set(lines.filter((k) => ownLine(v, k)));
 }

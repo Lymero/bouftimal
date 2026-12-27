@@ -17,6 +17,7 @@
 
 <script lang="ts">
 	import { slotAlternatives } from '#lib/alternatives.ts';
+	import { runeLines } from '#lib/core/dracorune.ts';
 	import { shownTotal } from '#lib/core/evaluate.ts';
 	import type { SolvedBuild } from '#lib/core/solve.ts';
 	import { STAT_CAP, STAT_KEYS, type StatKey, type StatVec } from '#lib/core/stats.ts';
@@ -244,6 +245,29 @@
 
 	const fmt = (n: number) => fmtNum(Math.round(n));
 	const fmtSigned = (n: number) => (n > 0 ? '+' : '') + fmt(n);
+
+	/** What a Dracorune is worth is in damage only when the search maximizes nothing else. */
+	const gainUnit = $derived(
+		tools && ev.damage && (tools.query.damageWeight ?? 1) === 1 && !Object.values(tools.query.weights).some(Boolean) ? ` ${t.dmgShort}` : ''
+	);
+
+	/** An item's lines for its tooltip: the ones to make (exo, over, trans) first, then the item's own. */
+	function itemLines(v: ItemVariant) {
+		const added = new Map(addedLines(v).map((l) => [l.stat, l]));
+		const converted = runeLines(v);
+		const lines = statList(v.stats).map(([stat, value]) => {
+			const tags: string[] = [];
+			/** The tag, with the amount when it is only a part of the line. */
+			const tag = (label: string, part: number) => tags.push(part === value ? label : `${label} ${fmtSigned(part)}`);
+			const add = added.get(stat);
+			if (add) tag(add.kind === 'exo' ? t.lineExo : t.lineOver, add.value);
+			if (v.trans?.stat === stat) tag(`${t.lineTrans} ${transRankLabel(v.trans.rank)}`, v.trans.value);
+			const made = tags.length > 0;
+			if (v.passive?.[stat]) tag(t.linePassive, v.passive[stat]);
+			return { stat, value, tags, made, rune: converted.has(stat) };
+		});
+		return [...lines.filter((l) => l.made), ...lines.filter((l) => !l.made)];
+	}
 	const unmet = $derived(new Set(ev.unmetConditions));
 	const slotName = (s: SlotKind | 'companion') => (s === 'companion' ? t.companion : slotLabels[s]);
 </script>
@@ -508,51 +532,30 @@
 				<button type="button" class="tip-close" aria-label={t.close} onclick={() => (tip = null)}>×</button>
 			{/if}
 		</div>
-		{#if v.rune || v.exo || v.trans || v.pctOver || v.passive}
-			<!-- What to add to the item: the trans, the Dracorune (what it converts, what it's worth), its exos
-			     and overs; and its passive when the search counted it. -->
-			<div class="mods">
-				{#if v.rune}
-					{@const rg = runeGains?.get(v.key)}
-					<div class="mod">
-						<b>{runeLabels[v.rune.rune]}</b>
-						<span>{v.rune.rune === 'ebene' ? t.ebeneShort : `${elementLabels[v.rune.from!]} → ${elementLabels[v.rune.to!]}`}</span>
-						{#if rg}
-							<span class="mod-gain"><b>{signed(rg.gain)}</b> {t.runeAlone}</span>
-							{#if rg.needed}<span class="mod-warn">⚠ {t.runeNeeded}</span>{/if}
-						{/if}
-					</div>
-				{/if}
-				{#if v.trans}
-					<div class="mod">
-						<b>{t.transTag}</b>
-						<span>{transRankLabel(v.trans.rank)} · {fmtSigned(v.trans.value)} {statLabels[v.trans.stat]}</span>
-					</div>
-				{/if}
-				{#each ['exo', 'over'] as const as kind (kind)}
-					{@const lines = addedLines(v).filter((l) => l.kind === kind)}
-					{#if lines.length}
-						<div class="mod">
-							<b>{kind === 'exo' ? t.exoTag : t.overTag}</b>
-							<span>{lines.map((l) => `${fmtSigned(l.value)} ${statLabels[l.stat]}`).join(', ')}</span>
-						</div>
-					{/if}
-				{/each}
-				{#if v.passive}
-					<div class="mod">
-						<b>{t.passiveTag}</b>
-						<span>
-							{statList(v.passive)
-								.map(([k, val]) => `${fmtSigned(val)} ${statLabels[k]}`)
-								.join(', ')}
-						</span>
-					</div>
-				{/if}
+		{#if v.rune}
+			{@const rg = runeGains?.get(v.key)}
+			<div class="rune">
+				<span class="gem"></span>
+				<div>
+					<b>{runeLabels[v.rune.rune]}</b>
+					{#if v.rune.from && v.rune.to}<span class="rune-from">{elementLabels[v.rune.from]} → {elementLabels[v.rune.to]}</span>{/if}
+					{#if rg?.needed}<span class="rune-warn">⚠ {t.runeNeeded}</span>{/if}
+				</div>
+				{#if rg}<span class="rune-gain" class:needed={rg.needed}>{signed(rg.gain)}{gainUnit}</span>{/if}
 			</div>
 		{/if}
+		<!-- Each line once: what forgemagie adds comes first, tagged; a diamond marks what the Dracorune converted. -->
 		<ul class="tip-stats">
-			{#each statList(v.stats) as [k, val] (k)}
-				<li class={statClass(k)} class:neg={val < 0}><b>{fmtSigned(val)}</b> {statLabels[k]}</li>
+			{#each itemLines(v) as l (l.stat)}
+				<li class={statClass(l.stat)} class:neg={l.value < 0} class:made={l.made}>
+					<b>{fmtSigned(l.value)}</b>
+					<span>
+						{statLabels[l.stat]}{#if l.rune}<span class="gem" role="img" aria-label={runeLabels[v.rune!.rune]}></span>{/if}
+					</span>
+					<span class="tags">
+						{#each l.tags as tag (tag)}<em>{tag}</em>{/each}
+					</span>
+				</li>
 			{/each}
 		</ul>
 		{#if v.item.others?.length}
@@ -941,41 +944,53 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
-	.mods {
-		display: grid;
+	/* The Dracorune: its name, what it converts, and what it is worth on the right. */
+	.rune {
+		display: flex;
+		align-items: baseline;
 		gap: 8px;
 		margin-top: 10px;
+		padding: 7px 10px;
+		border-radius: 8px;
+		background: color-mix(in srgb, var(--sand) 10%, transparent);
+		font-size: 0.84rem;
 	}
-	/* One mod: a diamond, the name, then its details on their own lines. */
-	.mod {
-		position: relative;
-		display: grid;
-		gap: 1px;
-		padding-left: 15px;
+	.rune > div {
+		flex: 1;
+		min-width: 0;
+	}
+	.rune b {
+		font-weight: 600;
+	}
+	.rune-from,
+	.rune-warn {
+		display: block;
 		font-size: 0.78rem;
 		color: var(--muted);
 	}
-	.mod::before {
-		content: '';
-		position: absolute;
-		left: 1px;
-		top: 0.42em;
+	.rune-gain {
+		flex: none;
+		color: var(--sand);
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
+	}
+	.rune-gain.needed {
+		color: var(--warn);
+	}
+	.gem {
+		display: inline-block;
+		flex: none;
 		width: 7px;
 		height: 7px;
 		background: var(--sand);
 		transform: rotate(45deg);
 	}
-	.mod > b {
-		font-size: 0.84rem;
-		font-weight: 600;
-		color: var(--text);
+	.rune > .gem {
+		align-self: flex-start;
+		margin-top: 0.45em;
 	}
-	.mod-gain b {
-		color: var(--sand);
-		font-weight: 700;
-	}
-	.mod-warn {
-		color: var(--warn, #e0b25a);
+	.rune-warn {
+		color: var(--warn);
 	}
 	.item-stats {
 		display: flex;
@@ -1194,8 +1209,50 @@
 		padding: 10px 0 0;
 		border-top: 1px solid var(--border);
 		display: grid;
-		gap: 3px;
+		grid-template-columns: max-content 1fr max-content;
+		gap: 3px 7px;
 		font-size: 0.86rem;
+	}
+	.tip-stats li {
+		display: contents;
+	}
+	.tip-stats b {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.tip-stats .gem {
+		margin-left: 9px;
+		vertical-align: 1px;
+	}
+	/* The Dracorune's box already sets the lines apart. */
+	.rune + .tip-stats {
+		border-top: none;
+		padding-top: 0;
+	}
+	.tip-stats .made > * {
+		color: var(--sand);
+	}
+	.tags {
+		display: flex;
+		align-items: center;
+		justify-content: flex-end;
+		gap: 6px;
+		padding-left: 5px;
+	}
+	.tags em {
+		padding: 0 6px;
+		border-radius: 999px;
+		background: var(--chip);
+		color: var(--muted);
+		font-size: 0.7rem;
+		font-style: normal;
+		font-weight: 600;
+		line-height: 1.5;
+		white-space: nowrap;
+	}
+	.made .tags em {
+		background: color-mix(in srgb, var(--sand) 18%, transparent);
+		color: var(--sand);
 	}
 	.tip.pinned {
 		pointer-events: auto;

@@ -95,6 +95,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 
 - Help texts cut down (Dec 2026): a few words at most, only where the label does not say it all. Keep
   new ones as short.
+- Item tooltip in a build: each line once. Exos, overs and trans come first in the item's lines, tagged; a
+  diamond marks the lines the Dracorune converted; what the Dracorune is worth is next to its name.
 - 20 · Footer: data date, DofusDB credit, "not affiliated with Ankama", source link.
 - 23 · Ctrl+Enter optimizes, Esc stops a search.
 - 24 · Spells on a touch screen: one tap picks the spell and shows its card, with buttons to

@@ -77,7 +77,7 @@ export function maxLine(stat: StatKey): number {
 }
 
 /** The item's own line of a stat, without the passive, exo or over counted in the variant's stats. */
-function ownLine(v: ItemVariant, stat: StatKey): number {
+export function ownLine(v: ItemVariant, stat: StatKey): number {
 	return (v.stats[stat] ?? 0) - (v.passive?.[stat] ?? 0) - (v.pctOver?.[stat] ?? 0) - (v.exo?.stat === stat ? v.exo.value : 0);
 }
 

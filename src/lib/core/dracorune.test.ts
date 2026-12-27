@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { applyEbene, applyElementalRune, applyIvoire, dracoruneVariants, isDracoruneForbiddenSetName } from './dracorune';
+import { applyEbene, applyElementalRune, applyIvoire, dracoruneVariants, isDracoruneForbiddenSetName, runeLines } from './dracorune';
+import type { StatKey } from './stats';
 import { item } from './test-fixtures';
 
 describe('elemental Dracorunes', () => {
@@ -135,5 +136,29 @@ describe('variant generation', () => {
 		const it_ = item(1, 'ring', []);
 		const vs = dracoruneVariants(it_, { strength: 50, earthResPct: 5 }, { elementTargets: ['air'], resTargets: [], ebene: false });
 		expect(vs.map((v) => v.key)).toEqual(['1:emeraude:earth:air']);
+	});
+});
+
+describe('lines a Dracorune converted (item tooltip)', () => {
+	const lines = (v?: Parameters<typeof runeLines>[0]) => [...runeLines(v!)].sort();
+	const L = (stat: StatKey, max: number) => ({ stat, min: max, max });
+
+	it('elemental and Ivoire: the lines of the new element the item really has', () => {
+		const vs = dracoruneVariants(item(1, 'ring', []), { strength: 50, earthResPct: 5, power: 10 });
+		expect(lines(vs.find((v) => v.key === '1:emeraude:earth:air'))).toEqual(['agility']);
+		expect(lines(vs.find((v) => v.key === '1:ivoire:earth:air'))).toEqual(['airResPct']);
+	});
+
+	it('Ébène: a Puissance or Dommages line the item had is left out when nothing was added to it', () => {
+		const it_ = item(1, 'ring', [L('strength', 50), L('damage', 5)]);
+		const ebene = dracoruneVariants(it_, { strength: 50, damage: 5 }).find((v) => v.rune?.rune === 'ebene');
+		expect(lines(ebene)).toEqual(['power']);
+	});
+
+	it('leaves out an exo on a line the Dracorune did not make, and items without a Dracorune', () => {
+		const v = dracoruneVariants(item(1, 'ring', []), { strength: 50 }).find((x) => x.key === '1:emeraude:earth:air')!;
+		const withExo = { ...v, exo: { stat: 'airDamage' as const, value: 5 }, stats: { ...v.stats, airDamage: 5 } };
+		expect(lines(withExo)).toEqual(['agility']);
+		expect(lines({ item: v.item, key: '1', stats: { strength: 50 } })).toEqual([]);
 	});
 });
