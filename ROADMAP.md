@@ -87,5 +87,102 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Exos and overs, listed or not, never take a line past the game's limit (a weight of 101, weight.ts).
 - "Effets d’objets au max" (Objets card): Turquoise, Pourpre, Vulbis, Ébène and the like counted at
   their maximum, through `MAX_PASSIVES` in passives.ts and a new stat, % Dommages finaux.
+  Once on, each item can be unticked: it then counts for its normal stats only.
 - "Exclure un type" (Objets card): a search without any Dofus, trophée, prysmaradite, bouclier,
   familier, montilier or monture. An imposed item of an excluded type is kept.
+- When the comparison search without Dracorunes finds a better build, it becomes Stuff 1 (it is
+  a valid answer with Dracorunes too).
+
+### UI
+
+- Help texts cut down (Dec 2026): a few words at most, only where the label does not say it all. Keep
+  new ones as short.
+- Item tooltip in a build: each line once. Exos, overs and trans come first in the item's lines, tagged; a
+  diamond marks the lines the Dracorune converted; what the Dracorune is worth is next to its name.
+- 20 · Footer: data date, DofusDB credit, "not affiliated with Ankama", source link.
+- 23 · Ctrl+Enter optimizes, Esc stops a search.
+- 24 · Spells on a touch screen: one tap picks the spell and shows its card, with buttons to
+  change its casts; a second tap takes it off.
+- 47 · Results on a phone: the "more time" button wraps instead of widening the page; a tapped
+  item opens as a sheet along the bottom (stays while the page scrolls, × to close); Comparer
+  fits every build across the screen (pictures over names).
+- Renamed Bouftimal (Bouftou + optimal), with a new mark: a bouftou in a gauge ring that is
+  almost full. Favicon and home-screen icon (`apple-touch-icon.png`) to match.
+- 22 · Search engines and link previews: a page per language (`/fr`, `/en`, `/es`, `/pt`; `/`
+  picks one) with its own title, description, canonical URL and hreflang links, Open Graph and
+  Twitter cards with a picture per language, JSON-LD (WebSite, WebApplication), a text for
+  crawlers until the app starts, `robots.txt`, `sitemap.xml` and a web manifest.
+  Robots get the root page in French (the main community's language; Googlebot's browser is
+  English), the page's `lang` and description follow the language shown, and the footer
+  shows the description, so Google's snippet isn't made from the form's labels.
+
+### Code, tests, docs
+
+- 26 · CI builds the site.
+- 27 · Playwright smoke test in CI (desktop and phone).
+- 28 · Old-link fix-ups live in `sanitizeQuery` (tested); one cast limit (20).
+- 29 · Stop ends the search and keeps the worker (no reload of the data and HiGHS).
+- 30 · Prettier and ESLint, checked in CI (`npm run lint`).
+- 31 · Dependabot for npm and GitHub Actions (weekly, grouped).
+- 34 · README: four languages.
+- README cut down to an overview, a screenshot, a quick start and links; the details moved to
+  `docs/` (development, architecture, forgemagie, features, search, known limits).
+- 35 · MIT license for the code; the game data and pictures stay Ankama's.
+- 32 · `game.json` is loaded with a hash of its content in its URL, and `static/_headers` makes
+  browsers check it again on every visit, so a data refresh is never served from an old cache.
+
+## To do (known gaps)
+
+- Dependabot npm update (PR #6) fails `npm ci`: TypeScript 7.0.2 is outside `@sveltejs/kit`'s peer
+  range (`^6.0.0 || ^7.1.0`). Wait for TypeScript 7.1, or pin TypeScript to 6 in the group.
+- Weapon hits: the crit chance (DofusDB `criticalHitProbability`, a percentage since 2.29, plus
+  Critique) and the crit bonus (`criticalHitBonus`) come from the data and are in the model. Still
+  to check in game: the bonus is added to the base of each damage line (so a 3-line weapon gets
+  it 3 times), as calculators show it. Effect 3001 (on 23 weapons) is unknown and left out, as
+  are the non-damage effects of a hit.
+- The shipped `game.json` got its weapon hits from a one-off patch; the next `npm run fetch-data`
+  reads them itself (the fields are in the fetch script).
+- Melee / ranged per spell has no control in the UI since the hover card became read-only (only
+  the weapon row has one). Decide where it goes, if it stays.
+- 6 · Exact swaps ("À la place" and the final polish) never try a Dracorune, a trans rune or a
+  % Dommages over on the new item and keep the characteristic points fixed.
+- Trans runes: Neutral damage/resistance runes use the other elements' caps (the wiki has no
+  Neutral line); check in game.
+- % Dommages finaux: check in game that several bonuses add up (rather than multiply each other)
+  and that they apply to poisons.
+- Poisons: check in game whether a tick takes fixed Dommages, Dommages critiques and % Dommages (the
+  solver gives it none). No reliable source: one player's forum post says fixed Dommages count.
+- Pandawa throws (Propulsion, Pandikulation, Eau-de-vie, Brancard, Cascade) and Moulin Rouge: check
+  in game that one target takes the hit once. The solver counts 2 (Cascade 3).
+- 42 · Hosting on Cloudflare: the repository is ready (`wrangler.jsonc`, `static/_headers`, build
+  settings in `docs/development.md#deploy`); connect it in the Cloudflare dashboard.
+
+## Could do
+
+### Features
+
+- 11 · "Improve my current build": import a DofusBook stuff or pick items, allow at most N changes.
+- 13 · Heals as a goal (Eniripsa: heal lines, Soins, Intelligence).
+- 14 · Check the combo against the game: AP per turn, casts per turn, cooldowns.
+- 17 · Impose an item with a given Dracorune, or forbid a rune on an item owned as is.
+- Let the search pick the weapon for its hit (today the weapon must be imposed), and pick the
+  best forgemagie element by itself.
+- 18 · Survivability goal: effective HP against a chosen element mix.
+- 19 · Spell lines that need a state or a combo (Torrent Arcanique bonuses) as switchable options.
+- Real short links (`bouftimal.org/s/x7Kq2`) with the link stored on a small server, if the
+  packed links are ever still too long.
+- 39 · Kamas budget. 40 · Multi-turn rotation. 43 · Saved builds. 44 · Build comparison.
+  45 · Owned items. 46 · Image export.
+
+### UI
+
+- 21 · Keep the form and the last result across reloads (local storage).
+- 25 · Offline and installable (PWA): the web manifest is there; a service worker is left.
+
+### Code, data, docs
+
+- 33 · A refresh report after `fetch-data`: items added, changed, removed; which pins moved.
+- 36 · A short player guide in French, separate from the developer README.
+- 37 · Split `solveQuery`, `+page.svelte` and `BuildView` into smaller pieces.
+- 38 · Accuracy check against in-game damage.
+- 41 · Automatic data refresh.
