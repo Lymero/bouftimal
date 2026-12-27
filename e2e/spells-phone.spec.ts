@@ -22,10 +22,15 @@ test('on a touch screen, spells are picked one after the other, and a second tap
 	const tiles = page.locator('.spell-tile');
 	await expect(tiles.first()).toBeVisible();
 	const count = await tiles.count();
-	// the card never covers the next tile: Playwright's tap fails if something is on top of it
+	// the card never covers the next tile: Playwright's tap would wait for it to be uncovered
 	for (let i = 0; i < count; i++) {
 		await tiles.nth(i).tap();
 		await expect(tiles.nth(i)).toHaveClass(/\bon\b/);
+		// and it stays right by the spell tapped
+		const [tile, card] = [await tiles.nth(i).boundingBox(), await page.getByRole('dialog').boundingBox()];
+		const gap = Math.max(tile!.y - (card!.y + card!.height), card!.y - (tile!.y + tile!.height));
+		expect(gap).toBeGreaterThanOrEqual(0);
+		expect(gap).toBeLessThan(12);
 	}
 	await expect(page.getByText(`${count} sorts choisis`)).toBeVisible();
 	const last = tiles.nth(count - 1);

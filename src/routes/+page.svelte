@@ -114,7 +114,7 @@
 	 * Spell grid card: name and short stats, shown at once next to the hovered/focused tile. It is
 	 * read-only: settings are on the tiles and, for a weapon hit, on its own row under the grid. On a
 	 * touch screen the tap that picks a spell also shows its card, pinned, with buttons to change
-	 * its casts. It opens clear of the grid, so the next spell can be tapped straight away.
+	 * its casts: one flat row right above the tile, so the spells beside and below it stay in reach.
 	 */
 	let spellTip = $state<{
 		id: number;
@@ -133,25 +133,16 @@
 	function showSpellTip(e: Event, id: number, pinned = false) {
 		const el = e.currentTarget as HTMLElement;
 		const r = el.getBoundingClientRect();
-		const grid = el.closest('.spell-grid')?.getBoundingClientRect();
-		// centred on the tile, kept inside the window (the card is at most 260 px wide)
-		const x = Math.min(Math.max(r.left + r.width / 2, 138), window.innerWidth - 138);
+		// centred on the tile, kept inside the window (the card is at most 260 px wide, 300 pinned)
+		const half = pinned ? 156 : 138;
+		const x = Math.min(Math.max(r.left + r.width / 2, half), window.innerWidth - half);
 		// First row: open below the tile, so the card's title stays visible.
-		const gridTop = grid?.top ?? 0;
-		// Kept on screen: it flips to the side with room (a card is at most about 160 px tall).
-		const room = 160;
-		const firstRow = r.top - gridTop < r.height / 2;
-		let below = r.top < room || (firstRow && r.bottom + room <= window.innerHeight);
-		let y = below ? r.bottom : r.top;
-		// Touch: under the whole grid, else above it; next to the tile only when neither has room.
-		if (pinned && grid) {
-			const under = grid.bottom + room <= window.innerHeight;
-			if (under || grid.top >= room) {
-				below = under;
-				y = under ? grid.bottom : grid.top;
-			}
-		}
-		spellTip = { id, x, y, below, pinned };
+		const gridTop = el.closest('.spell-grid')?.getBoundingClientRect().top ?? 0;
+		// Kept on screen: it flips to the side with room (a card is at most about 160 px tall, 90 pinned).
+		const room = pinned ? 90 : 160;
+		const firstRow = !pinned && r.top - gridTop < r.height / 2;
+		const below = r.top < room || (firstRow && r.bottom + room <= window.innerHeight);
+		spellTip = { id, x, y: below ? r.bottom : r.top, below, pinned };
 		tipScrollY = window.scrollY;
 	}
 	const hasCombo = $derived((query.combo ?? []).length > 0);
@@ -572,9 +563,9 @@
 	}}
 	onclick={(e) => {
 		langOpen = false;
-		// a spell card closes on a click or tap anywhere else
+		// a spell card closes on a click or tap anywhere but its buttons, itself included
 		// (the path, not the target: a button of the card may already be replaced by then)
-		const inside = e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.spell-tip, .spell-tile'));
+		const inside = e.composedPath().some((n) => n instanceof HTMLElement && n.matches('.spell-tip .stepper, .spell-tile'));
 		if (spellTip && !inside) spellTip = null;
 	}}
 	onkeydown={(e) => {
@@ -1026,21 +1017,21 @@
 							aria-label={name}
 							style="left: {spellTip.x}px; top: {spellTip.y}px"
 						>
-							<b>
-								{name}{#if n > 0}<span class="tip-n">× {n}</span>{/if}
-							</b>
-							{#if g}
-								<span><b class="tip-ap">{g.apCost} {statLabels.ap}</b> {groupedText(g.normal).slice(0, 3).join(', ')}</span>
-								{#if n > 0 && query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
-							{/if}
+							<div class="tip-text">
+								<b>
+									{name}{#if n > 0 && !spellTip.pinned}<span class="tip-n">× {n}</span>{/if}
+								</b>
+								{#if g}
+									<span><b class="tip-ap">{g.apCost} {statLabels.ap}</b> {groupedText(g.normal).slice(0, 3).join(', ')}</span>
+									{#if n > 0 && query.critMode === 'expected'}<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>{/if}
+								{/if}
+							</div>
 							{#if spellTip.pinned}
 								<!-- touch: the tap picked the spell; these buttons change its casts -->
-								<div class="tip-actions">
-									<div class="stepper" role="group" aria-label={t.casts}>
-										<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(id)}>−</button>
-										<span aria-live="polite">{n}</span>
-										<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+</button>
-									</div>
+								<div class="stepper" role="group" aria-label={t.casts}>
+									<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(id)}>−</button>
+									<span aria-live="polite">{n}</span>
+									<button type="button" aria-label={t.more} onclick={() => addCast(id)}>+</button>
 								</div>
 							{:else if n > 0}
 								<small>{t.spellTileHelp}</small>
@@ -1969,10 +1960,12 @@
 		box-shadow: 0 6px 18px rgb(0 0 0 / 0.45);
 		font-size: 0.75rem;
 		color: var(--muted);
+		text-align: center;
+	}
+	.tip-text {
 		display: flex;
 		flex-direction: column;
 		gap: 1px;
-		text-align: center;
 	}
 	/* the hover card is read-only: the pointer goes through it */
 	.spell-tip:not([role='dialog']) {
@@ -1990,6 +1983,7 @@
 		color: var(--muted);
 	}
 	.spell-tip small {
+		display: block;
 		margin-top: 3px;
 		font-size: 0.68rem;
 		opacity: 0.8;
@@ -1999,23 +1993,30 @@
 			display: none;
 		}
 	}
-	.spell-tip.pinned,
-	.spell-tip[role='dialog'] {
-		max-width: 260px;
-		padding: 8px 10px;
-	}
-	.tip-actions {
+	/* Touch: the text and the casts side by side, about as tall as one row of tiles. */
+	.spell-tip.pinned {
+		width: max-content;
+		max-width: 300px;
+		padding: 5px 6px 5px 10px;
 		display: flex;
-		flex-wrap: wrap;
-		justify-content: center;
 		align-items: center;
-		gap: 6px;
-		margin-top: 7px;
+		gap: 10px;
+		text-align: left;
 	}
-	.tip-actions .stepper button {
-		flex: none;
-		min-height: 28px;
-		padding: 0 9px;
+	.pinned .tip-text {
+		display: block;
+		min-width: 0;
+		line-height: 1.3;
+	}
+	.pinned .tip-text > b {
+		display: block;
+	}
+	.pinned .tip-text > span + span::before {
+		content: '· ';
+	}
+	.pinned .stepper button {
+		width: 32px;
+		min-height: 34px;
 	}
 	.weapon-row {
 		display: flex;
