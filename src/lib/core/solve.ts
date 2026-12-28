@@ -194,6 +194,9 @@ const givesAp = (v: ItemVariant) => v.item.slot === 'dofus' && (v.stats.ap ?? 0)
 /** Above this many candidates, modelling every set bonus at once makes HiGHS stall for minutes. */
 const EXACT_SETS_MAX_CANDIDATES = 2500;
 
+/** The best builds met that get their best trans runes and overs before the alternatives are picked. */
+const FINISHED_BUILDS = 30;
+
 const setsOf = (...builds: Array<{ variants: ItemVariant[] } | undefined>) => {
 	const ids = new Set<number>();
 	for (const b of builds) for (const v of b?.variants ?? []) if (v.item.setId !== undefined) ids.add(v.item.setId);
@@ -885,6 +888,37 @@ async function search(
 	const locked = new Set(query.lockedItems);
 	const byKey = new Map(prep.candidates.map((c, i) => [c.variant.key, i]));
 	const wantsTrans = (k: StatKey) => prep.directions.get(k) === 1;
+	const addsRunes = query.allowTrans || overStats.length > 0 || resOverStats.length > 0;
+	/** A worn item with another trans, another over, or none (nothing for an item that has an exo). */
+	const runeOptions = (v: ItemVariant): ItemVariant[] => {
+		if (!addsRunes || v.exo) return [];
+		const bare = withoutTrans(withoutPct(v));
+		const options = [bare];
+		if (query.allowTrans) options.push(...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r)));
+		if (overStats.length && !hasDmgOver(v)) options.push(withPct(bare, { [overStats[0]]: pctRoom(bare, pctMax) }));
+		for (const k of resOverStats) options.push(withPct(bare, { [k]: resRoom(bare, resMax, k) }));
+		return options.filter((w) => w.key !== v.key);
+	};
+	/**
+	 * The same items with their best trans runes and overs: item after item, the best one scored
+	 * exactly, until none helps. The builds the search met on the way can lack them (the first
+	 * build is found without any).
+	 */
+	const finishRunes = (b: Evaluated): Evaluated => {
+		let cur = b;
+		for (let round = 0; addsRunes && round < 10; round++) {
+			const before = cur;
+			for (let i = 0; i < cur.variants.length; i++) {
+				const from = cur;
+				for (const w of runeOptions(from.variants[i])) {
+					const x = evaluate({ ...from, variants: from.variants.map((v, j) => (j === i ? w : v)) });
+					if (!x.evaluation.unmetConditions.length && better(x, cur)) cur = x;
+				}
+			}
+			if (cur === before) break;
+		}
+		return cur;
+	};
 	const polish = () => {
 		if (!best) return false;
 		let improved = false;
@@ -894,15 +928,8 @@ async function search(
 			const alloc = query.character.autoAllocate ? cur.allocation : query.character.allocation;
 			let pick: Evaluated | undefined;
 			// each worn item with another trans, another over, or none, scored exactly
-			for (const v of query.allowTrans || overStats.length || resOverStats.length ? cur.variants : []) {
-				if (v.exo) continue;
-				const bare = withoutTrans(withoutPct(v));
-				const options = [bare];
-				if (query.allowTrans) options.push(...bestTransRunes(bare, wantsTrans).map((r) => withTrans(bare, r)));
-				if (overStats.length && !hasDmgOver(v)) options.push(withPct(bare, { [overStats[0]]: pctRoom(bare, pctMax) }));
-				for (const k of resOverStats) options.push(withPct(bare, { [k]: resRoom(bare, resMax, k) }));
-				for (const w of options) {
-					if (w.key === v.key) continue;
+			for (const v of cur.variants) {
+				for (const w of runeOptions(v)) {
 					const variants = cur.variants.map((x) => (x === v ? w : x));
 					const b = evaluate({ variants, allocation: cur.allocation, counts: cur.counts });
 					if (!b.evaluation.unmetConditions.length && better(b, pick ?? cur)) pick = b;
@@ -1092,7 +1119,7 @@ async function search(
 		const b = evaluate({ ...cur, variants: fillPct(cur.variants, pctMax, overStats[0]) });
 		if (take(b, fullOpts(b))) offer(b);
 	}
-	if (query.allowTrans || overStats.length || resOverStats.length) polish();
+	if (addsRunes) polish();
 	if (depth !== 'full') {
 		if (depth === 'pairs') await settle([2]);
 		else polish();
@@ -1119,6 +1146,19 @@ async function search(
 		polish();
 	}
 	if (!best) return { status: 'infeasible', builds: [], info: info(), message: { key: 'noSolution' } };
+	// Only the best build got its best trans runes and overs so far. The next best ones get theirs
+	// before they are ranked as alternatives, and one of them can then come first.
+	if (addsRunes && pool.size > 1) {
+		const top = [...pool.values()].sort((x, y) => (better(x, y) ? -1 : better(y, x) ? 1 : 0)).slice(0, FINISHED_BUILDS);
+		for (const b of top) {
+			const f = finishRunes(b);
+			if (f !== b) offer(f);
+		}
+		if (bestSoFar && better(bestSoFar, (best as Best).build)) {
+			best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
+			polish();
+		}
+	}
 	const liked = preferOchre((best as Best).build);
 	if (liked !== (best as Best).build) {
 		// it can also leave more room (no PM malus): one more look at the single swaps
@@ -1168,7 +1208,7 @@ async function search(
 	for (const b of ranked) {
 		if (builds.length > query.alternatives) break;
 		if (!builds.every((x) => differs(b, x))) continue;
-		builds.push(b);
+		builds.push(finishRunes(b));
 		seen.add(itemsKey(b));
 	}
 	const cuts: Array<Array<[string, number]>> = [];
@@ -1191,7 +1231,7 @@ async function search(
 		const m = build(prep, query, { ...winner.opts, cuts });
 		const r = await run(m, undefined, remaining() / (query.alternatives - a));
 		if (!ok(r)) break;
-		const b = preferOchre(evaluate(extract(r, m, prep, overMax)));
+		const b = finishRunes(preferOchre(evaluate(extract(r, m, prep, overMax))));
 		cuts.push(cutOf(b, m));
 		const k = itemsKey(b);
 		if (seen.has(k) || !real(b)) continue;

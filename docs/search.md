@@ -99,6 +99,9 @@ flowchart TD
 
 - The best other builds the search met along the way, each with a different set of items, so they
   cost no extra time.
+- With trans runes or % overs on, the 30 best builds met first get their best ones, scored exactly:
+  the search only does that for its best build, and the very first build has none. If one of them
+  then beats Stuff 1, it takes its place.
 - Only when there are not enough of them does the full model with "not this build again" cuts
   fill in.
 

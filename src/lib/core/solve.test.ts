@@ -12,8 +12,8 @@ import { defaultQuery, type SolveQuery } from './query';
 import { solveQuery } from './solve';
 import { localRunner, type HighsInstance } from './highsRunner';
 import { fixtureData, item } from './test-fixtures';
-import { slotSwaps } from './swaps';
-import { TRANS_RUNES, bestTransRunes, transFits, withTrans } from './trans';
+import { evaluateVariants, slotSwaps } from './swaps';
+import { TRANS_RUNES, bestTransRunes, transFits, withTrans, withoutTrans } from './trans';
 import { resolveCombo } from './prepare';
 import { SLOT_CAPACITY, type Item, type ItemVariant, type SlotKind } from './types';
 import { plainVariant } from './passives';
@@ -581,6 +581,28 @@ describe('runes de transcendance', () => {
 		const trans = res.builds[0].variants.filter((v) => v.trans);
 		expect(trans.length).toBeGreaterThan(0);
 		for (const v of trans) expect(v.item.slot).not.toBe('dofus');
+	});
+
+	it.each([
+		['a target out of reach', { weights: {}, targets: [{ stat: 'pods', op: '>=', value: 999_999 }] }],
+		['weights', { targets: [] }]
+	] as Array<[string, Partial<SolveQuery>]>)('gives every build shown its best trans runes: %s', async (_, over) => {
+		const query = q({ ...over, alternatives: 3 });
+		const { builds } = await solveQuery(fixtureData, query, getHighs);
+		expect(builds.length).toBeGreaterThan(1);
+		const wanted = query.targets[0]?.stat as StatKey | undefined;
+		const sets = new Map(fixtureData.sets.map((s) => [s.id, s]));
+		const ctx = { data: fixtureData, query, sets, combo: resolveCombo(fixtureData, query) };
+		const value = (vs: ItemVariant[]) => {
+			const r = evaluateVariants(ctx, vs, {});
+			return wanted ? (r.evaluation.total[wanted] ?? 0) : r.score;
+		};
+		for (const b of builds)
+			for (const v of b.variants) {
+				const bare = withoutTrans(v);
+				for (const r of bestTransRunes(bare))
+					expect(value(b.variants.map((x) => (x === v ? withTrans(bare, r) : x)))).toBeLessThanOrEqual(value(b.variants) + 1e-6);
+			}
 	});
 
 	it('never puts a trans and an exo on the same item (vs brute force)', async () => {

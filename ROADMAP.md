@@ -51,6 +51,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   gain on four such combos, and up to 2 % worse at 25 s.
 - A spell's or weapon's own range is kept when the combo has a "best element" spell (it fell back
   to the general range).
+- Stuff 2 and 3 get their best trans runes and % overs before they are ranked. A search that met few
+  builds could show the first one, found without any rune (Pods as high as possible: 18 140 → 21 140
+  for that build). With a test.
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
 - Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by
