@@ -52,6 +52,8 @@ const query = (over: Partial<SolveQuery>): SolveQuery => ({
 	targets: [],
 	alternatives: 0,
 	allowDracorunes: false,
+	allowTrans: false,
+	resPerItem: 0,
 	combo: [{ spellId: airSpell.id, casts: 10 }],
 	...over
 });
@@ -310,10 +312,18 @@ describe('passives at their maximum', () => {
 	});
 });
 
-it('old links and odd values leave the options off or in range', () => {
-	expect(sanitizeQuery({})).toMatchObject({ pctPerItem: 0, resPerItem: 0, maxPassives: false, passivesOff: [] });
+it('old links keep the options they were made with, and odd values stay in range', () => {
+	expect(sanitizeQuery({})).toMatchObject({
+		allowDracorunes: true,
+		allowTrans: false,
+		pctPerItem: 0,
+		resPerItem: 0,
+		maxPassives: false,
+		passivesOff: []
+	});
 	expect(sanitizeQuery({ passivesOff: [6980, 1, 739, 739, 'x' as unknown as number] }).passivesOff).toEqual([739, 6980]);
 	expect(sanitizeQuery({ resPerItem: 99 }).resPerItem).toBe(5);
-	expect(defaultQuery().pctPerItem).toBe(1);
+	// a new search starts with other options
+	expect(sanitizeQuery(defaultQuery())).toMatchObject({ allowDracorunes: false, allowTrans: true, pctPerItem: 1, resPerItem: 3 });
 	expect(sanitizeQuery({ pctPerItem: 99 }).pctPerItem).toBe(3);
 });

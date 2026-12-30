@@ -19,7 +19,7 @@ The rules the solver follows for each kind of rune, and how each is put in the m
 
 ## Dracorunes
 
-From the 3.8 patch notes, including the 2 December clarifications.
+From the 3.8 patch notes, including the 2 December clarifications. The "Dracorunes" switch is off by default.
 
 | Rune | What it does | Not allowed when |
 | --- | --- | --- |
@@ -100,7 +100,7 @@ At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885,
 
 ## % Résistances exos and overs
 
-The "% Résistances par objet" menu (same card, "Aucun" by default) does the same for % Rés. Neutre, Terre,
+The "% Résistances par objet" menu (same card, "jusqu’à 3 %" by default) does the same for % Rés. Neutre, Terre,
 Feu, Eau and Air: up to 5 % per item, shared between the elements as the constraints or weights need.
 
 - It takes the place of the item's exo, over or trans, a % Dommages over included, on the same items.
@@ -119,7 +119,7 @@ For 12 PA, 6 PM and 30 % everywhere, at 45 s on four solves at a time: Huppermag
 
 ## Runes de transcendance
 
-The "Runes de transcendance" switch (in the same card, off by default) lets the solver add one
+The "Runes de transcendance" switch (in the same card, on by default) lets the solver add one
 trans rune to items: Ta / Pata / Rata. For example:
 
 | Rune | Bonus |

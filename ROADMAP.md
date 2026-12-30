@@ -92,6 +92,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   exo or trans. At 45 s with 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 → 4 015.
 - "% Résistances par objet" (same card): the same with % résistances in the five elements, up to +5 % per item,
   never past the game's limit of 16 % on a line.
+- A new search starts with Dracorunes off, trans runes on, % Dommages up to 1 % and % résistances up to 3 %
+  per item. Old links that leave an option out keep what was the default when they were made.
 - Exos and overs, listed or not, never take a line past the game's limit (a weight of 101, weight.ts).
 - "Effets d’objets au max" (Objets card): Turquoise, Pourpre, Vulbis, Ébène and the like counted at
   their maximum, through `MAX_PASSIVES` in passives.ts and a new stat, % Dommages finaux.

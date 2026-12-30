@@ -233,7 +233,9 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		range: oneOf(q.range, ['ranged', 'melee'] as const, d.range),
 		critMode: oneOf(q.critMode, ['expected', 'normal', 'critical'] as const, d.critMode),
 		rollMode: oneOf(q.rollMode, ['max', 'avg', 'min'] as const, d.rollMode),
-		allowDracorunes: bool(q.allowDracorunes, d.allowDracorunes),
+		// Runes and overs a link leaves out: not the defaults of a new search, old links must find the
+		// builds they were shared with (Dracorunes were on by default then)
+		allowDracorunes: bool(raw?.allowDracorunes, true),
 		minSetItemLevel: isNum(q.minSetItemLevel) ? int(q.minSetItemLevel, 0, 0, 200) : undefined,
 		setLevelGap: int(q.setLevelGap, DEFAULT_SET_LEVEL_GAP, 0, 200),
 		lockedItems: list<number>(q.lockedItems, 2000).filter(isNum).map(Number),
@@ -242,10 +244,9 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		exos: list<ExoOffer>(q.exos)
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
 			.map((e) => ({ stat: e.stat, value: Math.min(Number(e.value), maxLine(e.stat)), count: int(e.count, 1, 1, 15) })),
-		allowTrans: bool(q.allowTrans, false),
-		// Not the default of a new search: old links must find the builds they were shared with
+		allowTrans: bool(raw?.allowTrans, false),
 		pctPerItem: int(raw?.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
-		resPerItem: int(q.resPerItem, 0, 0, MAX_RES_PER_ITEM),
+		resPerItem: int(raw?.resPerItem, 0, 0, MAX_RES_PER_ITEM),
 		maxPassives: bool(q.maxPassives, false),
 		passivesOff: [...new Set(list<number>(q.passivesOff).map(Number))].filter((id) => id in MAX_PASSIVES).sort((a, b) => a - b),
 		alternatives: int(q.alternatives, 2, 0, 5),
@@ -268,6 +269,8 @@ export const minSetLevel = (query: SolveQuery) =>
 
 /** % Dommages per item a new search starts with; a link or query without the field gets none. */
 const DEFAULT_PCT_PER_ITEM = 1;
+/** % résistances per item a new search starts with; same rule for links. */
+const DEFAULT_RES_PER_ITEM = 3;
 
 export function defaultQuery(): SolveQuery {
 	return {
@@ -288,7 +291,8 @@ export function defaultQuery(): SolveQuery {
 		range: 'ranged',
 		critMode: 'expected',
 		rollMode: 'max',
-		allowDracorunes: true,
+		allowDracorunes: false,
+		allowTrans: true,
 		lockedItems: [],
 		excludedItems: [],
 		excludedClasses: [],
@@ -296,6 +300,7 @@ export function defaultQuery(): SolveQuery {
 		setLevelGap: DEFAULT_SET_LEVEL_GAP,
 		exos: [],
 		pctPerItem: DEFAULT_PCT_PER_ITEM,
+		resPerItem: DEFAULT_RES_PER_ITEM,
 		combo: [],
 		timeLimit: DEFAULT_TIME_LIMIT
 	};
