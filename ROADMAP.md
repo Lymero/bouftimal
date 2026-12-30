@@ -54,6 +54,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Stuff 2 and 3 get their best trans runes and % overs before they are ranked. A search that met few
   builds could show the first one, found without any rune (Pods as high as possible: 18 140 → 21 140
   for that build). With a test.
+- With Dracorunes on, the search also runs without them, and ranks those builds with the others: Stuff 2
+  or 3 could score less than the best build without Dracorunes, never met. With a test.
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
 - Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by

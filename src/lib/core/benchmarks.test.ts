@@ -59,3 +59,46 @@ describe('solver on the benchmark queries (real data, small item pool)', () => {
 		120_000
 	);
 });
+
+describe('Dracoruned builds and builds without Dracorunes', () => {
+	it('shows no build worse than the best one without Dracorunes', async () => {
+		// Huppermage crit combo, 90 % Critique: the items of the best builds with and without
+		// Dracorunes. The search with them used to pass by the best build without (Strigide +
+		// Cycloïde) and to show one that scores less as Stuff 3.
+		const items = withItems(
+			data,
+			[
+				739, 6980, 7043, 7754, 13465, 13641, 13642, 13643, 13825, 14091, 14092, 14093, 14094, 14095, 18700, 18718, 22205, 22209, 24029,
+				30453, 30455, 32237, 32238, 32239
+			]
+		);
+		const query = (allowDracorunes: boolean) =>
+			benchmarkQuery('hupper', {
+				allowDracorunes,
+				targets: [
+					{ stat: 'ap', op: '>=', value: 12 },
+					{ stat: 'mp', op: '>=', value: 6 },
+					{ stat: 'range', op: '>=', value: 6 },
+					{ stat: 'crit', op: '>=', value: 90 }
+				],
+				combo: [13709, 13718, 13714, 13713, 14342, 13708, 13712, 13725].map((spellId) => ({ spellId, casts: 1 })),
+				exos: [
+					{ stat: 'ap', value: 1, count: 1 },
+					{ stat: 'mp', value: 1, count: 1 }
+				],
+				pctPerItem: 1,
+				allowTrans: true,
+				maxPassives: true,
+				passivesOff: [694, 7114, 31794],
+				alternatives: allowDracorunes ? 2 : 0,
+				timeLimit: 600
+			});
+		// no restarts: they could find it by luck
+		const plain = await solveQuery(items, query(false), runner, undefined, undefined, { restarts: 0 });
+		const runes = await solveQuery(items, query(true), runner, undefined, undefined, { restarts: 0 });
+		expect(plain.status).toBe('met');
+		expect(plain.builds[0].variants.some((v) => v.rune)).toBe(false);
+		expect(runes.builds).toHaveLength(3);
+		for (const b of runes.builds) expect(b.score).toBeGreaterThanOrEqual(plain.builds[0].score);
+	}, 120_000);
+});

@@ -10,6 +10,8 @@
  *     switching sets.
  *     The search ends once nothing improves. (A last pass of the full model, warm-started from
  *     the best build, was dropped: it never found a better build in the benchmarks.)
+ *     With Dracorunes on, the same search then runs without them, so that no better build
+ *     without Dracorunes is left out of the ranking.
  *  3. Every build is scored with the exact formula; the best wins. Alternatives are the best
  *     other builds met on the way.
  */
@@ -134,6 +136,9 @@ interface Picked {
 	allocation: Partial<Record<Characteristic, number>>;
 	counts: Map<number, number>; // candidate index -> copies
 }
+
+/** A build scored with the exact formula. */
+type Evaluated = Picked & { evaluation: BuildEvaluation; score: number };
 
 /** `overMax`: the totals per item of the query's overs (`pct`: % Dommages, `res`: % résistances). */
 function extract(r: LpRun, model: BuiltModel, prep: Prepared, overMax = { pct: 0, res: 0 }): Picked & { hall?: string[] } {
@@ -390,6 +395,8 @@ interface SearchStep {
 	initial?: SolvedBuild;
 	/** first: a first build only; pairs: also the local search on pairs of slots; full: everything. */
 	depth?: 'first' | 'pairs' | 'full';
+	/** Gets every valid build met (each time one set of items gets a better one). */
+	onMet?: (b: Evaluated) => void;
 }
 
 async function search(
@@ -399,7 +406,7 @@ async function search(
 	onProgress: ProgressFn,
 	onSnapshot: SnapshotFn,
 	opts: SolveOptions,
-	{ element, initial, depth = 'full' }: SearchStep = {}
+	{ element, initial, depth = 'full', onMet }: SearchStep = {}
 ): Promise<SolveResult> {
 	const t0 = Date.now();
 	let solves = 0;
@@ -454,7 +461,7 @@ async function search(
 	};
 	const build = (p: Prepared, q: SolveQuery, o: ModelOptions) => buildModel(p, q, { ...o, hallCuts });
 
-	const evaluateAs = (p: Picked) => {
+	const evaluateAs = (p: Picked): Evaluated => {
 		const evaluation = evaluateBuild(
 			p.variants,
 			prep.sets,
@@ -468,7 +475,6 @@ async function search(
 		);
 		return { ...p, evaluation, score: exactScore(query, evaluation) };
 	};
-	type Evaluated = ReturnType<typeof evaluateAs>;
 
 	let bestSoFar: Evaluated | undefined;
 	const snapshotOf = (found: Evaluated): SolveResult => {
@@ -572,10 +578,13 @@ async function search(
 	};
 	const offer = (b: Evaluated) => {
 		if (b.evaluation.unmetConditions.length) return;
-		if (query.alternatives > 0) {
+		if (query.alternatives > 0 || onMet) {
 			const k = itemsKey(b);
 			const prev = pool.get(k);
-			if (!prev || better(b, prev)) pool.set(k, b);
+			if (!prev || better(b, prev)) {
+				pool.set(k, b);
+				onMet?.(b);
+			}
 			if (pool.size > 3000) {
 				const keep = [...pool].sort((x, y) => (better(x[1], y[1]) ? -1 : better(y[1], x[1]) ? 1 : 0)).slice(0, 1500);
 				pool.clear();
@@ -1103,6 +1112,38 @@ async function search(
 		return i < max;
 	};
 
+	/**
+	 * The same search without Dracorunes, once the one with them has settled. The local search climbs
+	 * from build to build, so it can pass by the best build without Dracorunes even when that one beats
+	 * the other builds it met: its builds are ranked with the others. The best of them is then a start
+	 * like the restarts' (Dracorunes can improve it further). Returns true when its time ran out.
+	 */
+	const plainSearch = async () => {
+		if (!best || mode !== 'hard' || !query.allowDracorunes) return false;
+		if (remaining() <= 5) return true;
+		const home = best as Best;
+		const r = await search(
+			data,
+			{ ...query, allowDracorunes: false, alternatives: 0, timeLimit: remaining() },
+			runner,
+			() => {},
+			() => {},
+			{ ...opts, restarts: 0 },
+			// a first build from another step of the search can have Dracorunes already
+			{ element, initial: seed?.variants.some((v) => v.rune) ? undefined : seed, onMet: offer }
+		);
+		solves += r.info.solves;
+		const found = r.builds[0];
+		if (r.status === 'met' && differs({ ...found, counts: new Map() }, home.build)) {
+			const from = evaluate({ variants: found.variants, allocation: found.allocation, counts: new Map() });
+			best = { build: from, opts: fullOpts(from) };
+			await settle([2]);
+			if ((best as Best).build.score >= home.build.score * 0.99) await settle();
+			if (!better((best as Best).build, home.build)) best = home;
+		}
+		return r.info.timeLimited;
+	};
+
 	if (seed) take(seed, fullOpts(seed));
 	if (!best && seed) {
 		// The first model leaves set bonuses out: once they are counted, its build can break an item
@@ -1130,7 +1171,12 @@ async function search(
 	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
 	await settle();
 	await kernelRounds([2, 3]);
+	// It takes a bit over half the time the search with Dracorunes took to settle, and is worth little
+	// cut short: with less time left than that search took, the restarts go first.
+	const plainFirst = remaining() >= (Date.now() - t0) / 1000;
+	let plainCut = plainFirst && (await plainSearch());
 	const restartsCut = await restarts();
+	if (!plainFirst) plainCut = await plainSearch();
 
 	// A build streamed by a solve that was not taken (a full model's or the first step's
 	// incumbent) can still be the best one met.
@@ -1139,7 +1185,7 @@ async function search(
 		polish();
 	}
 	// out of time also when restarts were left untried: more time could still find better
-	outOfTime = remaining() <= 1.5 || restartsCut;
+	outOfTime = remaining() <= 1.5 || plainCut || restartsCut;
 	if (seed && (!best || better(seed, best.build))) {
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
 		best = { build: seed, opts: fullOpts(seed) };

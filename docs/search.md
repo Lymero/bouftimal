@@ -16,7 +16,8 @@ flowchart TD
     C["3. Exact single swaps<br/>(the 'À la place' list)"] -->|a swap helped| B
     C --> D["4. Kernel model<br/>every slot free, best items only"]
     D --> B2["Steps 2 and 3 again"]
-    B2 --> E{"Time left?"}
+    B2 --> P["Same search without Dracorunes,<br/>then steps 2 and 3 from its best build"]
+    P --> E{"Time left?"}
     E -->|yes, up to 6 times| F["5. Restart<br/>shake the best build, steps 2 and 3,<br/>keep the better build"]
     F --> E
     E -->|no| G["6. Stop<br/>(no final full-model pass)"]
@@ -73,6 +74,19 @@ flowchart TD
 - It finds moves the local search can't, such as swapping two whole sets at once (Gein for
   Strigide + Cycloïde: 6 slots).
 - Then steps 2 and 3 run again.
+
+### Without Dracorunes too
+
+- When Dracorunes are on, the same search then runs **without them** (steps 1 to 4, no restarts), and
+  every build it meets is ranked with the others. The local search climbs from build to build, so it
+  could pass by the best build without Dracorunes, and show a worse one as Stuff 2 or 3.
+- The best one found is also a start for steps 2 and 3 with Dracorunes, as in a restart.
+- It takes a bit over half the time the search with Dracorunes took. When less time is left than that
+  search took, the restarts go first and this one gets what remains; if it is cut short, the page
+  offers more time.
+- Skipped when the best build misses a target.
+- Huppermage, 8 spells, 90 % Critique (4 cores): Stuff 2 / 3 go from 8 451 / 8 371 to 8 473 / 8 429 at
+  60 s, the best build without Dracorunes being worth 8 423. Stuff 1 is the same.
 
 ### 5. Restarts (with the time left)
 
