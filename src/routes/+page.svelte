@@ -952,12 +952,15 @@
 						<!-- the imposed weapon's hit: one row with its settings -->
 						<div class="weapon-row" class:on={n > 0}>
 							<ItemImg iconId={w.iconId} slot="weapon" size={30} />
-							<div class="wr-text">
-								<b title="{t.weaponHit}{t.sep}{tr(w.name)}">{tr(w.name)}</b>
-								{#if g}{@const info = `${groupedText(g.normal).slice(0, 3).join(', ')} · ${g.apCost} ${statLabels.ap}`}<small title={info}>
-										{info}
-									</small>{/if}
-							</div>
+							<b class="wr-name" title="{t.weaponHit}{t.sep}{tr(w.name)}">{tr(w.name)}</b>
+							<!-- the whole hit, under the name and the buttons: every damage line, its cost, its crit chance -->
+							{#if g}{@const lines = groupedText(g.normal)}<div class="wr-info">
+									<span class="wr-lines">
+										{#each lines as l, i (i)}<span>{l}{i < lines.length - 1 ? ',' : ''}</span>{/each}
+									</span>
+									<span>{g.apCost} {statLabels.ap}</span>
+									<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>
+								</div>{/if}
 							<div class="wr-actions">
 								<div class="stepper" role="group" aria-label="{t.casts}{t.sep}{t.weaponHit}">
 									<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(w.id)}>−</button>
@@ -2066,9 +2069,11 @@
 		min-height: 34px;
 	}
 	.weapon-row {
-		display: flex;
+		display: grid;
+		grid-template-columns: auto minmax(0, 1fr) auto;
+		grid-template-areas: 'img name actions' 'img info info';
 		align-items: center;
-		gap: 8px;
+		gap: 2px 8px;
 		margin: 4px 0 10px;
 		padding: 6px 8px;
 		border: 1px solid var(--border);
@@ -2077,30 +2082,45 @@
 	.weapon-row.on {
 		border-color: var(--muted);
 	}
+	.weapon-row > :global(:first-child) {
+		grid-area: img;
+		align-self: start;
+		margin-top: 2px;
+	}
 	.weapon-row :global(img) {
-		flex: none;
 		width: 30px;
 		height: 30px;
 	}
-	.wr-text {
-		flex: 1 1 0;
+	.wr-name {
+		grid-area: name;
 		min-width: 0;
-		display: flex;
-		flex-direction: column;
 		font-size: 0.8rem;
-	}
-	.wr-text b,
-	.wr-text small {
 		overflow: hidden;
 		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
-	.wr-text small {
+	/* wraps instead of cutting: a weapon can have four damage lines */
+	.wr-info {
+		grid-area: info;
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 10px;
 		color: var(--muted);
 		font-size: 0.72rem;
 	}
+	.wr-lines {
+		display: inline-flex;
+		flex-wrap: wrap;
+		column-gap: 4px;
+	}
+	.wr-info span {
+		white-space: nowrap;
+	}
+	.wr-lines > span {
+		color: var(--text);
+	}
 	.wr-actions {
-		flex: none;
+		grid-area: actions;
 		display: flex;
 		align-items: center;
 		gap: 5px;
