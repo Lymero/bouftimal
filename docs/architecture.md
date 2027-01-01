@@ -85,6 +85,9 @@ and [search.md](search.md) (how the search spends its time).
 | `apply-spell-details.ts` | Rebuilds spell lines from a full DofusDB spell dump |
 | `audit-spells.ts` | Lists the spell effects the damage model ignores |
 | `bench.ts` | Solver benchmark in Node, the browser's way (threadRunner + lp-thread) |
+| `references.ts` | The reference searches, each with its best score known |
+| `compare.ts`, `ref-run.ts` | Score and time of two versions of the solver on the reference searches |
+| `prove.ts` | Proves how close to the best a reference's score is |
 | `run-eni.ts` | One Eniripsa query, printed as text with its DofusBook link |
 
 ### `src/lib/core/`: the solver (pure TypeScript, no UI)

@@ -64,6 +64,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - The local search keeps what each model gave and never solves the same one twice: restarts that came
   back to a build already checked did it all again. Same scores, a third less time when the search ends by
   itself (2 solves at once: Eniripsa 45 → 29 s, Huppermage 36 → 28 s). With a test.
+- 20 reference searches (11 classes, levels 60 to 200, varied settings) with their best score known, proven
+  within 1 % for some: `scripts/compare.ts` shows what a change costs or gains on them against `main`.
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
 - Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by

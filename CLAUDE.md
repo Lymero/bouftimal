@@ -31,6 +31,8 @@ item is done or a new one comes up.
   on the real data. If a change is meant to move one (formula fix, data refresh), check the new
   value, then update the pin in `src/lib/core/test-realdata.ts`; never loosen a tolerance to
   get green.
+- `npx tsx scripts/compare.ts` compares the working tree with `origin/main` on 20 reference searches, in score
+  and in time (about 15 minutes, docs/search.md). Run it before pushing a change to the solver.
 - `npx tsx scripts/bench.ts 60` measures search quality the way the browser runs it
   (`QUERY=hupper|eni|crit|tank`, `PAR=4`). Use it before changing `solve.ts`.
 

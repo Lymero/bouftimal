@@ -174,4 +174,31 @@ Results (4 cores unless noted, best build after a 60 s search):
 | Same, without Dracorunes | 2 763 | 3 147, same on 1 core (3 205 with a 90 s budget) | 3 105 / 3 087 |
 | Huppermage stats only, 12 PA / 6 PM / 30 % rés. partout | no valid build (closest match) | 8 195 (runs out of time; 7 805–8 225 with presolve) | 8 155 / 8 155 |
 
+## Judging a change
+
+```bash
+npx tsx scripts/compare.ts [git ref, default origin/main] [reference…]
+```
+
+Runs the reference searches of `scripts/references.ts` with the working tree and with another version,
+both at the same time on the same machine, and prints for each: how far the final score is from the best
+known, the time to a build within 0.5 % of it, and the time to the end. It ends with the searches that lost
+score, if any. `SECONDS=60` is the time limit of each search, `PAR=2` the models solved at once by each side.
+All of them take about 15 minutes; run nothing else meanwhile.
+
+The references are 20 searches with varied settings: 11 classes, levels 60 to 200, with and without
+Dracorunes, trans, exos and overs, crit modes, a resistant target, a weapon hit, poisons, a "best element"
+spell, and stats only. Each has its best score known. `proven` on a reference means that `scripts/prove.ts`
+showed that no build beats that score by more than the margin; the others are only the best found so far, and
+compare.ts says so when a run beats one.
+
+```bash
+npx tsx scripts/prove.ts <reference> [margin, default 0.005] [seconds, default 600]
+```
+
+The proof cuts the builds into ranges of Critique and of the % Dommages. In each, a model with the top of
+the range scores every build at least as high as the exact formula does: if nothing in it beats the best
+score plus the margin, no build of the range does. It holds for the items the search keeps, and for
+spells that hit at least as hard when they crit.
+
 [← Back to the README](../README.md)
