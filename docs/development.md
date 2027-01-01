@@ -53,7 +53,7 @@ flowchart LR
 | Command | What it does |
 | --- | --- |
 | `npm run fetch-data` | Downloads items, sets, spells and classes from [DofusDB](https://dofusdb.fr) into `static/data/game.json` (a few seconds) |
-| `npm run fetch-icons` | Downloads the pictures `game.json` uses into `static/icons/` as small WebP files. Run it after `fetch-data` |
+| `npm run fetch-icons` | Downloads the pictures `game.json` uses, and the Dracorunes', into `static/icons/` as small WebP files. Run it after `fetch-data` |
 
 Options:
 

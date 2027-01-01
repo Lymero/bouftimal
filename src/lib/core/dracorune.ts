@@ -37,6 +37,19 @@ export const ELEMENTAL_RUNE_TARGET: Record<'ocre' | 'pourpre' | 'turquoise' | 'e
 	emeraude: 'air'
 };
 
+/** Every Dracorune, in the order the page lists them. */
+export const DRACORUNES: readonly DracoruneKind[] = ['ocre', 'pourpre', 'turquoise', 'emeraude', 'ivoire', 'ebene'];
+
+/** Their pictures (DofusDB item icons; the data file only has equipment). */
+export const RUNE_ICONS: Readonly<Record<DracoruneKind, number>> = {
+	ocre: 26034,
+	pourpre: 26032,
+	turquoise: 26033,
+	emeraude: 26031,
+	ivoire: 26035,
+	ebene: 26036
+};
+
 export const RUNE_FOR_ELEMENT: Record<MainElement, DracoruneKind> = {
 	earth: 'ocre',
 	fire: 'pourpre',

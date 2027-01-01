@@ -175,6 +175,15 @@ export const fr = {
 	scrollsHelp: '+100 dans chaque caractéristique',
 	scrollsShort: 'Parchemins',
 	dracorunesShort: 'Dracorunes',
+	dracorunesItems: 'Ocre, Ivoire, Ébène…',
+	dracorunesCount: (n: number, total: number) => `${n} rune${n > 1 ? 's' : ''} sur ${total}`,
+	dracorunesOff: 'Décochée : la recherche ne l’utilise pas',
+	/** A Dracorune's name in its list, and what Ivoire converts. */
+	runeNames: { ocre: 'Ocre', pourpre: 'Pourpre', turquoise: 'Turquoise', emeraude: 'Émeraude', ivoire: 'Ivoire', ebene: 'Ébène' } as Record<
+		DracoruneKind,
+		string
+	>,
+	runeRes: 'Résistances',
 	points: 'Points de caractéristiques',
 	autoAllocate: 'Auto',
 	manualAllocate: 'Manuelle',
@@ -256,8 +265,8 @@ export const fr = {
 	excludedItems: 'Objets exclus',
 	excludedTypes: 'Exclure un type',
 	excludedTypesHelp: 'Sauf les objets imposés.',
-	exos: 'Exos et overs',
-	addExo: 'Ajouter',
+	exos: 'Forgemagie',
+	addExo: 'Exo ou over',
 	exoCount: 'Nombre',
 	exoValue: 'Valeur',
 	exoValueHelp: (max: number) => `Valeur (max ${max})`,

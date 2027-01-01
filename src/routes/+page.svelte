@@ -20,15 +20,25 @@
 	} from '#lib/core/query.ts';
 	import type { SolveResult, SolvedBuild } from '#lib/core/solve.ts';
 	import type { ExoOffer } from '#lib/core/exo.ts';
+	import { DRACORUNES, RUNE_FOR_ELEMENT, RUNE_ICONS } from '#lib/core/dracorune.ts';
 	import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from '#lib/core/pctOver.ts';
 	import { MAX_PASSIVES } from '#lib/core/passives.ts';
 	import { maxLine } from '#lib/core/weight.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
 	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
-	import { CHARACTERISTICS, ELEMENTS, MAIN_ELEMENTS, STAT_KEYS, type Element, type MainElement, type StatKey } from '#lib/core/stats.ts';
+	import {
+		CHARACTERISTICS,
+		ELEMENTS,
+		ELEMENT_STAT,
+		MAIN_ELEMENTS,
+		STAT_KEYS,
+		type Element,
+		type MainElement,
+		type StatKey
+	} from '#lib/core/stats.ts';
 	import { RES_PRESETS, resSummary, sameRes, type ResPreset } from '#lib/targetRes.ts';
-	import type { GameData, SpellDamageLine } from '#lib/core/types.ts';
+	import type { DracoruneKind, GameData, SlotKind, SpellDamageLine } from '#lib/core/types.ts';
 	import { loadGameData } from '#lib/data.ts';
 	import { LANGS, elementLabels, fmtDate, getLang, langPath, setLang, statLabels, t, tr } from '#lib/i18n/index.ts';
 	import type { SolveMsg } from '#lib/core/solve.ts';
@@ -78,6 +88,18 @@
 	const passiveText = (id: number) => {
 		const lines = Object.entries(MAX_PASSIVES[id]) as Array<[StatKey, number]>;
 		return `+${t.pct(lines[0][1])} ${lines.map(([k]) => t.passiveOn[k] ?? statLabels[k]).join(', ')}`;
+	};
+
+	/** "Dracorunes": which ones the search may use. */
+	const runeOn = (r: DracoruneKind) => !query.runesOff?.includes(r);
+	function setRune(r: DracoruneKind, on: boolean) {
+		// in list order, as in a link
+		query.runesOff = DRACORUNES.filter((x) => (x === r ? !on : !runeOn(x)));
+	}
+	/** What a Dracorune converts lines to: "→ Agilité" */
+	const runeEffect = (r: DracoruneKind) => {
+		const el = MAIN_ELEMENTS.find((e) => RUNE_FOR_ELEMENT[e] === r);
+		return `→ ${el ? statLabels[ELEMENT_STAT[el]] : r === 'ivoire' ? t.runeRes : statLabels.power}`;
 	};
 
 	const breeds = $derived(data ? [...data.breeds].sort((a, b) => tr(a.name).localeCompare(tr(b.name))) : []);
@@ -568,6 +590,17 @@
 		<path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 	</svg>
 {/snippet}
+<!-- One line of a list opened by a switch: picture, name, what it does, and its tick. -->
+{#snippet tickRow(pic: { iconId?: number; slot: SlotKind }, name: string, effect: string, on: boolean, set: (v: boolean) => void)}
+	<label class:off={!on}>
+		<ItemImg iconId={pic.iconId} slot={pic.slot} size={28} />
+		<span class="p-text">
+			<span class="p-name">{name}</span>
+			<small>{effect}</small>
+		</span>
+		<input type="checkbox" bind:checked={() => on, set} />
+	</label>
+{/snippet}
 {#snippet title(label: string)}
 	<legend>
 		<span class="window-title">{label}</span>
@@ -689,10 +722,6 @@
 								<span>{t.scrollsShort}</span>
 								<input type="checkbox" class="switch" bind:checked={query.character.scrolls} />
 							</label>
-							<label class="opt">
-								<span>{t.dracorunesShort}</span>
-								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
-							</label>
 							<div class="opt">
 								<span>{t.points}</span>
 								<div class="seg mini" role="radiogroup" aria-label={t.points}>
@@ -787,16 +816,9 @@
 								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
 							</label>
 							{#if query.maxPassives && passiveItems.length}
-								<div class="passives" role="group" aria-label={t.maxPassives} title={t.maxPassivesOff}>
+								<div class="ticks" role="group" aria-label={t.maxPassives} title={t.maxPassivesOff}>
 									{#each passiveItems as it (it.id)}
-										<label class:off={!passiveOn(it.id)}>
-											<ItemImg iconId={it.iconId} slot={it.slot} size={28} />
-											<span class="p-text">
-												<span class="p-name">{tr(it.name)}</span>
-												<small>{passiveText(it.id)}</small>
-											</span>
-											<input type="checkbox" bind:checked={() => passiveOn(it.id), (v) => setPassive(it.id, v)} />
-										</label>
+										{@render tickRow(it, tr(it.name), passiveText(it.id), passiveOn(it.id), (v) => setPassive(it.id, v))}
 									{/each}
 								</div>
 							{/if}
@@ -911,6 +933,27 @@
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
 							{/each}
 						</div>
+						<!-- Dracorunes, and which ones the search may use -->
+						<div class="opts card-opts">
+							<label class="opt">
+								<span>
+									{t.dracorunesShort}
+									<small class="opt-sub">
+										{query.allowDracorunes ? t.dracorunesCount(DRACORUNES.filter(runeOn).length, DRACORUNES.length) : t.dracorunesItems}
+									</small>
+								</span>
+								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
+							</label>
+							{#if query.allowDracorunes}
+								<div class="ticks" role="group" aria-label={t.dracorunesShort} title={t.dracorunesOff}>
+									{#each DRACORUNES as r (r)}
+										{@render tickRow({ iconId: RUNE_ICONS[r], slot: 'dofus' }, t.runeNames[r], runeEffect(r), runeOn(r), (v) =>
+											setRune(r, v)
+										)}
+									{/each}
+								</div>
+							{/if}
+						</div>
 						<!-- runes de transcendance, % Dommages and % résistances (exos or overs): one of them per item, without a listed exo/over -->
 						<div class="opts card-opts">
 							<label class="opt" title={t.allowTransHelp}>
@@ -954,7 +997,8 @@
 							<ItemImg iconId={w.iconId} slot="weapon" size={30} />
 							<b class="wr-name" title="{t.weaponHit}{t.sep}{tr(w.name)}">{tr(w.name)}</b>
 							<!-- the whole hit, under the name and the buttons: every damage line, its cost, its crit chance -->
-							{#if g}{@const lines = groupedText(g.normal)}<div class="wr-info">
+							{#if g}{@const lines = groupedText(g.normal)}
+								<div class="wr-info">
 									<span class="wr-lines">
 										{#each lines as l, i (i)}<span>{l}{i < lines.length - 1 ? ',' : ''}</span>{/each}
 									</span>
@@ -2431,14 +2475,14 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
-	/* The items of "Effets d'objets au max", each with its tick. */
-	.passives {
+	/* The list a switch opens (items of "Effets d'objets au max", Dracorunes), each line with its tick. */
+	.ticks {
 		display: grid;
 		grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
 		gap: 2px 6px;
 		padding: 6px;
 	}
-	.passives label {
+	.ticks label {
 		display: flex;
 		flex-direction: row;
 		align-items: center;
@@ -2450,37 +2494,37 @@
 		cursor: pointer;
 		color: var(--text);
 	}
-	.passives label:hover {
+	.ticks label:hover {
 		background: color-mix(in srgb, var(--chip) 45%, transparent);
 	}
-	.passives .p-text {
+	.ticks .p-text {
 		flex: 1;
 		min-width: 0;
 		line-height: 1.25;
 	}
-	.passives .p-name {
+	.ticks .p-name {
 		display: block;
 		font-size: 0.84rem;
 		overflow-wrap: anywhere;
 	}
-	.passives small {
+	.ticks small {
 		font-size: 0.75rem;
 		color: var(--muted);
 	}
-	.passives input {
+	.ticks input {
 		flex: none;
 		width: 16px;
 		height: 16px;
 		margin: 0;
 		accent-color: var(--accent);
 	}
-	.passives .off .p-name {
+	.ticks .off .p-name {
 		color: var(--muted);
 	}
-	.passives .off small {
+	.ticks .off small {
 		text-decoration: line-through;
 	}
-	.passives .off :global(img) {
+	.ticks .off :global(img) {
 		opacity: 0.45;
 		filter: grayscale(0.7);
 	}

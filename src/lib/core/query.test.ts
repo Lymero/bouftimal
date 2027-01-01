@@ -76,6 +76,7 @@ describe('sanitizeQuery', () => {
 			critMode: 'always',
 			rollMode: 'lucky',
 			allowDracorunes: 'no',
+			runesOff: ['ebene', 'rubis', 'ocre'],
 			minSetItemLevel: 999,
 			lockedItems: ['12', 'x'],
 			combo: Array.from({ length: 5000 }, (_, i) => ({ spellId: i, casts: 1 }))
@@ -89,6 +90,7 @@ describe('sanitizeQuery', () => {
 		expect(q.character.allocation).toEqual({ vitality: 100 });
 		expect(q.character.scrolls).toBe(defaultQuery().character.scrolls);
 		expect([q.range, q.critMode, q.rollMode, q.allowDracorunes]).toEqual(['ranged', 'expected', 'max', true]);
+		expect(q.runesOff).toEqual(['ocre', 'ebene']);
 		expect(q.minSetItemLevel).toBe(200);
 		expect(q.lockedItems).toEqual([12]);
 		expect(q.combo!.length).toBe(200);

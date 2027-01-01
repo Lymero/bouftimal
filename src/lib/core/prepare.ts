@@ -5,7 +5,7 @@
 import { DERIVED_STATS, baseLife } from './character';
 import { parseCriteria, setBonusLimit, toStatDnf, type StatAtom } from './conditions';
 import { RANGES, comboAt, comboDamageStats, comboLinear, critLevels, rangeStat, type Combo, type CritLevel } from './damage';
-import { type VariantFilter } from './dracorune';
+import { RUNE_FOR_ELEMENT, type VariantFilter } from './dracorune';
 import { exclusionFilter, maxCopies } from './items';
 import { plainVariant, runeVariants } from './passives';
 import { EXO_ONLY_STATS, exoEligible, normalizeExos, type ExoOffer } from './exo';
@@ -33,7 +33,16 @@ import {
 	type StatKey,
 	type StatVec
 } from './stats';
-import { SLOT_CAPACITY, type GameData, type Item, type ItemSet, type ItemVariant, type Spell, type SpellDamageLine } from './types';
+import {
+	SLOT_CAPACITY,
+	type DracoruneKind,
+	type GameData,
+	type Item,
+	type ItemSet,
+	type ItemVariant,
+	type Spell,
+	type SpellDamageLine
+} from './types';
 
 /** +1: more is always better, -1: less is always better, 0: both directions matter. */
 export type Direction = 1 | -1 | 0;
@@ -154,8 +163,8 @@ export function dominanceSpec(
 	return { objectives, dims };
 }
 
-/** Which Dracorune variants are worth generating for these directions. */
-export function variantFilterFor(dirs: Map<StatKey, Direction>): VariantFilter {
+/** Which Dracorune variants are worth generating for these directions, without the runes in `off`. */
+export function variantFilterFor(dirs: Map<StatKey, Direction>, off: readonly DracoruneKind[] = []): VariantFilter {
 	const wants = (k: StatKey) => dirs.has(k);
 	const elementTargets: MainElement[] = MAIN_ELEMENTS.filter((e) => wants(ELEMENT_STAT[e]) || wants(ELEMENT_DAMAGE[e]));
 	const resTargets: Element[] = MAIN_ELEMENTS.filter((e) => wants(ELEMENT_RES_PCT[e]) || wants(ELEMENT_RES_FIXED[e]));
@@ -166,9 +175,9 @@ export function variantFilterFor(dirs: Map<StatKey, Direction>): VariantFilter {
 	const elemHarmful = harmful(MAIN_ELEMENTS.flatMap((e) => [ELEMENT_STAT[e], ELEMENT_DAMAGE[e]]).concat(['neutralDamage']));
 	const resHarmful = harmful(ELEMENTS.flatMap((e) => [ELEMENT_RES_PCT[e], ELEMENT_RES_FIXED[e]]));
 	return {
-		elementTargets: elemHarmful ? MAIN_ELEMENTS : elementTargets,
-		resTargets: resHarmful ? [...MAIN_ELEMENTS] : resTargets,
-		ebene: wants('power') || wants('damage') || elemHarmful
+		elementTargets: (elemHarmful ? MAIN_ELEMENTS : elementTargets).filter((e) => !off.includes(RUNE_FOR_ELEMENT[e])),
+		resTargets: off.includes('ivoire') ? [] : resHarmful ? [...MAIN_ELEMENTS] : resTargets,
+		ebene: !off.includes('ebene') && (wants('power') || wants('damage') || elemHarmful)
 	};
 }
 
@@ -424,7 +433,7 @@ export function prepare(data: GameData, query: SolveQuery, bestElement?: MainEle
 		targets,
 		base.map((b) => b.dnf)
 	);
-	const filter = variantFilterFor(dirs);
+	const filter = variantFilterFor(dirs, query.runesOff);
 
 	const all: Candidate[] = [];
 	for (const { item, dnf, maxSetBonus } of base) {

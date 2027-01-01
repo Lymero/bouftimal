@@ -19,7 +19,9 @@ The rules the solver follows for each kind of rune, and how each is put in the m
 
 ## Dracorunes
 
-From the 3.8 patch notes, including the 2 December clarifications. The "Dracorunes" switch is off by default.
+From the 3.8 patch notes, including the 2 December clarifications. The "Dracorunes" switch
+(Forgemagie card) is off by default. Once on, each of the six runes can be unticked (`runesOff`): the search
+then leaves it out. The choice goes in the share links.
 
 | Rune | What it does | Not allowed when |
 | --- | --- | --- |
@@ -34,7 +36,7 @@ Two points the patch notes don't settle, made explicit in `src/lib/core/dracorun
 
 ## Exos and overs
 
-You list the exos and overs you can make in "Exos et overs disponibles" (`+1 PA ×2`, `+1 PO`,
+You list the exos and overs you can make in the "Forgemagie" card (`+1 PA ×2`, `+1 PO`,
 `+4 % Critique`, …). The solver decides which items get them.
 
 **Rules**

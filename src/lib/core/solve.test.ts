@@ -4,7 +4,7 @@
  */
 import highsLoader from 'highs';
 import { describe, expect, it } from 'vitest';
-import { dracoruneVariants } from './dracorune';
+import { DRACORUNES, dracoruneVariants } from './dracorune';
 import { assignExos, exoEligible, normalizeExos, type ExoOffer } from './exo';
 import { evaluateBuild } from './evaluate';
 import { maxCopies, resolveItemStats } from './items';
@@ -14,22 +14,22 @@ import { localRunner, type HighsInstance } from './highsRunner';
 import { fixtureData, item } from './test-fixtures';
 import { evaluateVariants, slotSwaps } from './swaps';
 import { TRANS_RUNES, bestTransRunes, transFits, withTrans, withoutTrans } from './trans';
-import { resolveCombo } from './prepare';
-import { SLOT_CAPACITY, type Item, type ItemVariant, type SlotKind } from './types';
+import { resolveCombo, variantFilterFor } from './prepare';
+import { SLOT_CAPACITY, type DracoruneKind, type Item, type ItemVariant, type SlotKind } from './types';
 import { plainVariant } from './passives';
 import { withinLimit } from './weight';
-import type { StatKey } from './stats';
+import { STAT_KEYS, type StatKey } from './stats';
 
 const getHighs = localRunner(() => highsLoader() as unknown as Promise<HighsInstance>);
 
 /** With `trans`, also every variant with a trans rune of those stats that fits (all ranks). */
-function allVariants(allow: boolean, excluded: number[] = [], trans?: StatKey[]): ItemVariant[] {
+function allVariants(allow: boolean, excluded: number[] = [], trans?: StatKey[], runesOff: readonly string[] = []): ItemVariant[] {
 	const out: ItemVariant[] = [];
 	for (const item of fixtureData.items) {
 		if (excluded.includes(item.id)) continue;
 		const stats = resolveItemStats(item, 'max');
 		const vs: ItemVariant[] = [{ item, key: String(item.id), stats }];
-		if (allow) vs.push(...dracoruneVariants(item, stats));
+		if (allow) vs.push(...dracoruneVariants(item, stats).filter((v) => !runesOff.includes(v.rune!.rune)));
 		out.push(...vs);
 		for (const v of trans ? vs : [])
 			for (const r of TRANS_RUNES)
@@ -85,7 +85,7 @@ function exoPlacements(build: ItemVariant[], exos: ExoOffer[]): ItemVariant[][] 
 
 function bruteForce(query: SolveQuery) {
 	const transStats = query.allowTrans ? (Object.keys(query.weights) as StatKey[]) : undefined;
-	const vs = allVariants(query.allowDracorunes, query.excludedItems, transStats);
+	const vs = allVariants(query.allowDracorunes, query.excludedItems, transStats, query.runesOff);
 	const slots = [...new Set(vs.map((v) => v.item.slot))];
 	const options = slots.map((s) => slotOptions(vs, s));
 	const sets = new Map(fixtureData.sets.map((s) => [s.id, s]));
@@ -167,6 +167,26 @@ describe('solver vs brute force', () => {
 		const total = res.builds[0].evaluation.total;
 		expect(total.lock).toBe(Math.floor((total.agility ?? 0) / 10));
 		expect(res.builds[0].score).toBeCloseTo(bf.best, 6);
+	});
+
+	it('never uses a Dracorune left out, and still finds the best build with the others', async () => {
+		// every stat wanted: all six runes are of use, but for the ones left out
+		const dirs = new Map(STAT_KEYS.map((k) => [k, 1] as const));
+		const kinds = (off: DracoruneKind[]) => {
+			const filter = variantFilterFor(dirs, off);
+			const used = new Set(
+				fixtureData.items.flatMap((i) => dracoruneVariants(i, resolveItemStats(i, 'max'), filter)).map((v) => v.rune!.rune)
+			);
+			return DRACORUNES.filter((r) => used.has(r));
+		};
+		expect(kinds([])).toEqual(DRACORUNES);
+		for (const off of DRACORUNES) expect(kinds([off])).toEqual(DRACORUNES.filter((r) => r !== off));
+		expect(kinds([...DRACORUNES])).toEqual([]);
+
+		const some = baseQuery({ weights: { agility: 1, airDamage: 5, power: 1 }, runesOff: ['emeraude'] });
+		const best = (await solveQuery(fixtureData, some, getHighs)).builds[0];
+		expect(best.variants.map((v) => v.rune?.rune)).not.toContain('emeraude');
+		expect(best.score).toBeCloseTo(bruteForce(some).best, 6);
 	});
 
 	it('same without Dracorunes', async () => {

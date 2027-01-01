@@ -1,5 +1,5 @@
 /**
- * Downloads the item, spell and class pictures the data file uses from DofusDB, shrinks them to
+ * Downloads the item, spell and class pictures the data file uses, and the Dracorunes', from DofusDB, shrinks them to
  * twice their largest on-screen size and saves them as WebP in static/icons/, so the site serves
  * them itself (visitors never contact DofusDB, and the Content-Security-Policy can stay 'self').
  *
@@ -12,6 +12,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import sharp from 'sharp';
+import { RUNE_ICONS } from '../src/lib/core/dracorune';
 import type { GameData } from '../src/lib/core/types';
 
 const API = (process.env.DOFUSDB_API ?? 'https://api.dofusdb.fr').replace(/\/$/, '');
@@ -32,7 +33,12 @@ interface Kind {
 const data = JSON.parse(readFileSync(DATA, 'utf8')) as GameData;
 const ids = (list: Array<number | undefined>) => new Set(list.filter((x): x is number => typeof x === 'number' && x > 0));
 const KINDS: Kind[] = [
-	{ dir: 'items', source: (id) => `${API}/img/items/${id}.png`, size: 92, ids: ids(data.items.map((i) => i.iconId)) },
+	{
+		dir: 'items',
+		source: (id) => `${API}/img/items/${id}.png`,
+		size: 92,
+		ids: ids([...data.items.map((i) => i.iconId), ...Object.values(RUNE_ICONS)])
+	},
 	{ dir: 'spells', source: (id) => `${API}/img/spells/sort_${id}.png`, size: 68, ids: ids(data.spells.map((s) => s.iconId)) },
 	{ dir: 'breeds', source: (id) => `${API}/img/breeds/symbol_${id}.png`, size: 52, ids: ids(data.breeds.map((b) => b.id)) }
 ];

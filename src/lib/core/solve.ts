@@ -34,6 +34,7 @@ import {
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
 import type { LpRun, LpRunner } from './highsRunner';
+import { DRACORUNES } from './dracorune';
 import { assignExos } from './exo';
 import {
 	RES_STATS,
@@ -329,6 +330,8 @@ export async function solveQuery(
 	onSnapshot: SnapshotFn = () => {},
 	opts: SolveOptions = {}
 ): Promise<SolveResult> {
+	// every Dracorune left out: a search without them (no second one to compare with)
+	if (query.allowDracorunes && DRACORUNES.every((r) => query.runesOff?.includes(r))) query = { ...query, allowDracorunes: false };
 	const elements = bestElements(resolveCombo(data, query));
 	if (elements.length < 2) return search(data, query, runner, onProgress, onSnapshot, opts);
 

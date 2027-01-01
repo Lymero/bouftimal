@@ -46,7 +46,7 @@ export const LINKED_QUERY_FIELDS = [
 	'character', 'targets', 'weights', 'spellId', 'combo', 'damageWeight', 'range', 'targetRes', 'critMode',
 	'rollMode', 'allowDracorunes', 'lockedItems', 'excludedItems', 'excludedClasses', 'alternatives', 'minSetItemLevel',
 	'setLevelGap', 'exos', 'allowTrans', 'pctPerItem', 'resPerItem', 'maxPassives', 'passivesOff',
-	'critStep', 'timeLimit'
+	'runesOff', 'critStep', 'timeLimit'
 ]; // prettier-ignore
 
 class Writer {
@@ -180,9 +180,10 @@ function writeQuery(w: Writer, q: SolveQuery) {
 			((q.pctPerItem ?? 0) << 9) |
 			(q.maxPassives ? 1 << 13 : 0) |
 			((q.resPerItem ?? 0) << 14) |
-			// (the excluded classes and the passives list are at the end of the settings, only when there are some)
+			// (the excluded classes, the passives list and the runes left out are at the end of the settings, only when there are some)
 			(q.excludedClasses?.length ? 1 << 17 : 0) |
-			(q.passivesOff?.length ? 1 << 18 : 0)
+			(q.passivesOff?.length ? 1 << 18 : 0) |
+			(q.runesOff?.length ? 1 << 19 : 0)
 	);
 	w.points(ch.allocation);
 	w.uint(q.targets.length);
@@ -230,6 +231,7 @@ function writeQuery(w: Writer, q: SolveQuery) {
 	w.uint(q.timeLimit ?? 0);
 	if (q.excludedClasses?.length) w.uint(ITEM_CLASSES.reduce((m, c, i) => (q.excludedClasses!.includes(c) ? m | (1 << i) : m), 0));
 	if (q.passivesOff?.length) w.ids(q.passivesOff);
+	if (q.runesOff?.length) w.uint(RUNES.reduce((m, x, i) => ((q.runesOff as string[]).includes(x) ? m | (1 << i) : m), 0));
 }
 
 function readQuery(r: Reader): SolveQuery {
@@ -289,6 +291,7 @@ function readQuery(r: Reader): SolveQuery {
 	const timeLimit = r.uint();
 	const classMask = flags & (1 << 17) ? r.uint() : 0;
 	const passivesOff = flags & (1 << 18) ? r.ids() : [];
+	const runeMask = flags & (1 << 19) ? r.uint() : 0;
 	return sanitizeQuery({
 		character: { level, breedId, scrolls: !!(flags & 1), autoAllocate: !!(flags & 2), allocation },
 		targets,
@@ -305,6 +308,7 @@ function readQuery(r: Reader): SolveQuery {
 		resPerItem: (flags >> 14) & 7,
 		maxPassives: !!(flags & (1 << 13)),
 		passivesOff,
+		runesOff: RUNES.filter((_, i) => runeMask & (1 << i)),
 		lockedItems,
 		excludedItems,
 		excludedClasses: ITEM_CLASSES.filter((_, i) => classMask & (1 << i)),

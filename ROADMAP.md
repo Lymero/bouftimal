@@ -85,18 +85,20 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   and forgemagie; the weapon's tooltip in a build gives its hit in the FM element.
 - Effect texts: plural marks rendered ("Repousse de 2 cases", no stray "}").
 - Dofus Tacheté counted as +20 Dommages (its passive), through `PASSIVE_STATS` in normalize.ts.
-- Runes de transcendance: a switch in "Exos et overs" lets the solver add one trans per item
+- Runes de transcendance: a switch in the "Forgemagie" card lets the solver add one trans per item
   (Ta/Pata/Rata with the Dofus wiki's bonuses and caps; not on exo/over items; shields allowed;
   elemental trans only on items without a Dracorune). Counted in the model like exos (one integer
   per rune kind, exact per stat, placement cuts added when a solution can't be placed), and
   dominance pruning knows which trans each item fits, so the search keeps its speed. Benchmarks
   at 60 s: Huppermage 1 442 → 1 615, Eniripsa 3 341 → 3 562, Huppermage crit 5 630 → 6 071; at
   180 s it beats the exact per-item model on all four benchmarks.
-- "% Dommages par objet" (Exos et overs card): the solver may bring items to a total of 1 to 3 %
+- "% Dommages par objet" (Forgemagie card): the solver may bring items to a total of 1 to 3 %
   Dommages (1 % by default) with an over, shared between sorts and distance, mêlée or armes, in place of the item's
   exo or trans. At 45 s with 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 → 4 015.
 - "% Résistances par objet" (same card): the same with % résistances in the five elements, up to +5 % per item,
   never past the game's limit of 16 % on a line.
+- Dracorunes moved to the Forgemagie card (formerly "Exos et overs"). Once on, each of the six runes can
+  be unticked, and the search leaves it out.
 - A new search starts with Dracorunes off, trans runes on, % Dommages up to 1 % and % résistances up to 3 %
   per item. Old links that leave an option out keep what was the default when they were made.
 - Exos and overs, listed or not, never take a line past the game's limit (a weight of 101, weight.ts).

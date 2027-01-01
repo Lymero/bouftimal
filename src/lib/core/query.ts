@@ -12,7 +12,8 @@ import {
 	type StatKey,
 	type StatVec
 } from './stats';
-import type { RollMode } from './types';
+import type { DracoruneKind, RollMode } from './types';
+import { DRACORUNES } from './dracorune';
 import type { ExoOffer } from './exo';
 import { ITEM_CLASSES, type ItemClass } from './items';
 import { maxLine } from './weight';
@@ -71,6 +72,8 @@ export interface SolveQuery {
 	critMode: CritMode;
 	rollMode: RollMode;
 	allowDracorunes: boolean;
+	/** Dracorunes left out when `allowDracorunes` is on. */
+	runesOff?: DracoruneKind[];
 	lockedItems: number[];
 	excludedItems: number[];
 	/** Whole classes of items left out (Dofus, trophies…); an imposed item is kept all the same. */
@@ -236,6 +239,7 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		// Runes and overs a link leaves out: not the defaults of a new search, old links must find the
 		// builds they were shared with (Dracorunes were on by default then)
 		allowDracorunes: bool(raw?.allowDracorunes, true),
+		runesOff: DRACORUNES.filter((r) => list(q.runesOff).includes(r)),
 		minSetItemLevel: isNum(q.minSetItemLevel) ? int(q.minSetItemLevel, 0, 0, 200) : undefined,
 		setLevelGap: int(q.setLevelGap, DEFAULT_SET_LEVEL_GAP, 0, 200),
 		lockedItems: list<number>(q.lockedItems, 2000).filter(isNum).map(Number),

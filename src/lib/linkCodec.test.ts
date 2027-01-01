@@ -47,6 +47,7 @@ const full = (): SolveQuery =>
 		resPerItem: 5,
 		maxPassives: true,
 		passivesOff: [6980, 739],
+		runesOff: ['ebene', 'ocre'],
 		critStep: 5,
 		timeLimit: 3600
 	});
