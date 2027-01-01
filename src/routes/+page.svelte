@@ -2304,7 +2304,9 @@
 	.target > :global(.stat-picker) {
 		flex: 1;
 	}
-	.target[data-row='targets'] > input.num,
+	.target[data-row='targets'] > input.num {
+		width: 72px;
+	}
 	.target[data-row='targets'] > input.small-num {
 		width: 64px;
 	}
@@ -2327,7 +2329,7 @@
 		background: var(--panel);
 	}
 	.over .pre-input {
-		width: 62px;
+		width: 72px;
 	}
 	.over b {
 		padding-left: 22px;

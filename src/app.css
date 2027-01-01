@@ -95,6 +95,15 @@ input[type='radio'] {
 	height: 16px;
 	margin: 0;
 }
+/* No arrows in the number fields: on Windows they hide the end of the number. The arrow keys still work. */
+input[type='number'] {
+	appearance: textfield;
+}
+input[type='number']::-webkit-inner-spin-button,
+input[type='number']::-webkit-outer-spin-button {
+	appearance: none;
+	margin: 0;
+}
 
 .panel {
 	background: var(--panel);
