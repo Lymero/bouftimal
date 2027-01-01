@@ -92,16 +92,17 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   dominance pruning knows which trans each item fits, so the search keeps its speed. Benchmarks
   at 60 s: Huppermage 1 442 → 1 615, Eniripsa 3 341 → 3 562, Huppermage crit 5 630 → 6 071; at
   180 s it beats the exact per-item model on all four benchmarks.
-- "% Dommages par objet" (Forgemagie card): the solver may bring items to a total of 1 to 3 %
-  Dommages (1 % by default) with an over, shared between sorts and distance, mêlée or armes, in place of the item's
+- "% Dommages" (Forgemagie card): the solver may add up to 1 to 3 %
+  Dommages to any item (1 % by default) with an over, shared between sorts and distance, mêlée or armes, in place of the item's
   exo or trans. At 45 s with 3 %: Huppermage 1 442 → 1 885, Eniripsa 3 341 → 4 015.
-- "% Résistances par objet" (same card): the same with % résistances in the five elements, up to +5 % per item,
+- "% Résistances" (same card): the same with % résistances in the five elements, up to +5 % per item,
   never past the game's limit of 16 % on a line.
 - Dracorunes moved to the Forgemagie card (formerly "Exos et overs"). Once on, each of the six runes can
   be unticked, and the search leaves it out. The card has two parts: "Exos et overs" (% Dommages and
   % Résistances included) and "Runes" (transcendance, Dracorunes).
-- Exos and overs are simpler to enter: one button each for +1 PA, +1 PM and +1 PO (one of each at most, as in the
-  game), and for the other stats a row with a value filled in and "partout" or a number of items.
+- Exos and overs are rows like the constraints: stat, value, number of items ("tous" when empty). A new row comes
+  with a usual value. % Dommages and % Résistances are rows too, and both add to the item's own lines. One PA, one
+  PM and one PO exo at most, as in the game.
 - A new search starts with Dracorunes off, trans runes on, % Dommages up to 1 % and % résistances up to 3 %
   per item. Old links that leave an option out keep what was the default when they were made.
 - Exos and overs, listed or not, never take a line past the game's limit (a weight of 101, weight.ts).

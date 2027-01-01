@@ -295,33 +295,82 @@
 		{ label: `6 ${t.rangeShort}`, targets: [{ stat: 'range', op: '>=', value: 6 }] }
 	]);
 	const targetPresets = $derived(TARGET_PRESETS.filter((p) => p.targets.some((tg) => !query.targets.some((x) => x.stat === tg.stat))));
-	/** PA, PM and PO exos: one of each at most, on or off. */
-	const exoOn = (stat: StatKey) => !!query.exos?.some((x) => x.stat === stat);
-	function toggleExo(stat: StatKey) {
-		const rest = (query.exos ?? []).filter((x) => x.stat !== stat);
-		query.exos = exoOn(stat) ? rest : [...rest, { stat, value: 1, count: 1 }];
-	}
-	/** The other exos and overs listed, and the stats one can be added for. */
-	const overs = $derived((query.exos ?? []).filter((x) => !SINGLE_EXOS.includes(x.stat)));
-	/** (% Dommages and % résistances have their own rows, the search shares them out) */
-	const OWN_ROW: readonly StatKey[] = [...OVER_STATS, ...SINGLE_EXOS];
-	const overOptions = $derived(
-		unused(
-			statOptions.filter((o) => !OWN_ROW.includes(o.value as StatKey) && Number.isFinite(maxLine(o.value as StatKey))),
-			overs.map((x) => x.stat)
-		)
-	);
 	const exosFull = $derived((query.exos ?? []).length >= MAX_EXO_KINDS);
-	/** An Invocation exo only exists as +1: no value to type. */
-	const fixedExo = (stat: StatKey) => stat === 'summons';
-	/** The game's limit on a line (see weight.ts): no value past it. */
-	const capExo = (ex: ExoOffer) => {
-		if (ex.value > maxLine(ex.stat)) ex.value = maxLine(ex.stat);
-	};
-	const exoCounts = $derived([
-		{ value: EXO_EVERYWHERE, label: t.exoAll },
-		...Array.from({ length: EXO_EVERYWHERE - 1 }, (_, i) => ({ value: i + 1, label: t.exoItems(i + 1) }))
+	/** Exos that only exist as +1: no value to type. */
+	const fixedExo = (stat: StatKey) => stat === 'summons' || SINGLE_EXOS.includes(stat);
+
+	/**
+	 * One row per exo or over the search may use: % Dommages and % résistances, which it shares between
+	 * their stats on any item, then the ones of `query.exos`.
+	 */
+	type PerItem = 'pctPerItem' | 'resPerItem';
+	const PER_ITEM: Record<PerItem, number> = { pctPerItem: MAX_PCT_PER_ITEM, resPerItem: MAX_RES_PER_ITEM };
+	interface ExoRow {
+		stat: StatKey | PerItem;
+		value: number;
+		max: number;
+		/** On how many items at most; none for the kinds that go on any item. */
+		count?: number;
+		ex?: ExoOffer;
+	}
+	const isPerItem = (k: string): k is PerItem => k in PER_ITEM;
+	const exoRows = $derived<ExoRow[]>([
+		...(Object.keys(PER_ITEM) as PerItem[]).flatMap((stat) => (query[stat] ? [{ stat, value: query[stat], max: PER_ITEM[stat] }] : [])),
+		...(query.exos ?? []).map((ex) => ({ stat: ex.stat, value: ex.value, max: maxLine(ex.stat), count: ex.count, ex }))
 	]);
+	/** (the stats of % Dommages and % résistances are not offered one by one: the search picks them) */
+	const exoOptions = $derived([
+		{ value: 'pctPerItem', label: t.pctPerItem },
+		{ value: 'resPerItem', label: t.resPerItem },
+		...statOptions.filter((o) => !OVER_STATS.includes(o.value as StatKey) && Number.isFinite(maxLine(o.value as StatKey)))
+	]);
+	const exoLabel = (stat: ExoRow['stat']) => (isPerItem(stat) ? t[stat] : statLabels[stat]);
+	/** What a row's stat menu offers: its own stat, and those without a row. */
+	const exoChoices = (row?: ExoRow) => {
+		const free = unused(
+			exoOptions,
+			exoRows.map((r) => r.stat),
+			row?.stat
+		).filter((o) => isPerItem(o.value) || !exosFull || !!row?.ex);
+		// (an old link may list a stat the menu leaves out)
+		return row && !free.some((o) => o.value === row.stat) ? [{ value: row.stat as string, label: exoLabel(row.stat) }, ...free] : free;
+	};
+	/** A new row starts with a usual value, on every item it helps. */
+	const newExo = (stat: StatKey): ExoOffer => ({
+		stat,
+		value: fixedExo(stat) ? 1 : usualOver(stat),
+		count: fixedExo(stat) ? 1 : EXO_EVERYWHERE
+	});
+	function addExo(stat: string) {
+		if (isPerItem(stat)) query[stat] = defaultQuery()[stat] || 1;
+		else query.exos = [...(query.exos ?? []), newExo(stat as StatKey)];
+	}
+	function removeExo({ stat, ex }: ExoRow) {
+		if (isPerItem(stat)) query[stat] = 0;
+		else query.exos = (query.exos ?? []).filter((x) => x !== ex);
+	}
+	/** Another stat for a row: it keeps its place when both are in `query.exos`. */
+	function changeExo(row: ExoRow, stat: string) {
+		if (stat === row.stat) return;
+		if (row.ex && !isPerItem(stat)) query.exos = (query.exos ?? []).map((x) => (x === row.ex ? newExo(stat as StatKey) : x));
+		else {
+			removeExo(row);
+			addExo(stat);
+		}
+	}
+	/** Typed values count as soon as they make sense, and never go past the limit; the field shows the value kept once left. */
+	function typeExo(row: ExoRow, el: HTMLInputElement) {
+		const v = Math.min(Math.floor(Number(el.value)), row.max);
+		if (!(v >= 1)) return;
+		if (isPerItem(row.stat)) query[row.stat] = v;
+		else if (row.ex) row.ex.value = v;
+	}
+	/** Empty, or as many as the items that can take one: all of them. */
+	const countText = (n: number | undefined) => (n === undefined || n >= EXO_EVERYWHERE ? '' : String(n));
+	function typeCount(ex: ExoOffer, text: string) {
+		const n = Math.floor(Number(text));
+		ex.count = n >= 1 ? Math.min(n, EXO_EVERYWHERE) : EXO_EVERYWHERE;
+	}
 
 	/**
 	 * "+ Ajouter" pickers: the new row starts with the stat the user chose and an empty value,
@@ -336,11 +385,6 @@
 	function pickTarget(stat: string) {
 		query.targets = [...query.targets, { stat: stat as TargetStat, op: '>=', value: EMPTY }];
 		focusLast('targets');
-	}
-	/** A new over starts with a usual value, on every item it helps. */
-	function pickExo(stat: string) {
-		const k = stat as StatKey;
-		query.exos = [...(query.exos ?? []), { stat: k, value: fixedExo(k) ? 1 : usualOver(k), count: fixedExo(k) ? 1 : EXO_EVERYWHERE }];
 	}
 	function pickWeight(stat: string) {
 		weightRows = [...weightRows, { stat: stat as StatKey, value: EMPTY }];
@@ -898,75 +942,68 @@
 					<fieldset class="card a-exos">
 						{@render title(t.forgemagie)}
 						<h3 class="sub fm-sub">{t.exos}</h3>
-						<div class="add-line" title={t.hintExos}>
-							{#each SINGLE_EXOS as stat (stat)}
-								{@const on = exoOn(stat)}
-								<button type="button" class="chip" class:on aria-pressed={on} disabled={!on && exosFull} onclick={() => toggleExo(stat)}>
+						{#if exoRows.length}
+							<div class="target head">
+								<span class="grow"></span>
+								<span class="head-exo">{t.exoValue}</span>
+								<span class="head-exo" title={t.exoCountHelp}>{t.exoCount}</span>
+								<span class="icon-space"></span>
+							</div>
+						{/if}
+						{#each exoRows as row, i (i)}
+							{@const { stat, ex } = row}
+							{@const fixed = !isPerItem(stat) && fixedExo(stat)}
+							{@const single = !isPerItem(stat) && SINGLE_EXOS.includes(stat)}
+							<div
+								class="target"
+								data-row="exos"
+								title={stat === 'pctPerItem'
+									? t.pctPerItemHelp
+									: stat === 'resPerItem'
+										? t.resPerItemHelp
+										: single
+											? t.hintExos
+											: t.overHelp}
+							>
+								<StatPicker options={exoChoices(row)} bind:value={() => stat as string, (v) => changeExo(row, v)} label={t.colStat} />
+								<label class="pre-input">
+									<span aria-hidden="true">+</span>
+									<input
+										type="number"
+										min="1"
+										max={row.max}
+										disabled={fixed}
+										value={row.value}
+										oninput={(e) => typeExo(row, e.currentTarget)}
+										onchange={(e) => (e.currentTarget.value = String(row.value))}
+										aria-label="{t.exoValue}{t.sep}{exoLabel(stat)}"
+										title={fixed ? undefined : t.exoValueHelp(row.max)}
+									/>
+								</label>
+								<input
+									type="number"
+									min="1"
+									class="num small-num"
+									disabled={!ex || single}
+									value={countText(row.count)}
+									placeholder={t.exoAll}
+									oninput={(e) => ex && typeCount(ex, e.currentTarget.value)}
+									onchange={(e) => (e.currentTarget.value = countText(row.count))}
+									aria-label="{t.exoCount}{t.sep}{exoLabel(stat)}"
+									title={t.exoCountHelp}
+								/>
+								<button type="button" class="icon" aria-label="{t.remove}{t.sep}{exoLabel(stat)}" onclick={() => removeExo(row)}>
+									×
+								</button>
+							</div>
+						{/each}
+						<div class="add-line">
+							{#if exoChoices().length}{@render addPicker(t.addExo, exoChoices(), addExo)}{/if}
+							{#each exosFull ? [] : SINGLE_EXOS.filter((k) => !exoRows.some((r) => r.stat === k)) as stat (stat)}
+								<button type="button" class="chip" title={t.hintExos} onclick={() => addExo(stat)}>
 									+1 {stat === 'range' ? t.rangeShort : statLabels[stat]}
 								</button>
 							{/each}
-						</div>
-						<!-- what the search may add to each item: % Dommages and % résistances, then the overs added by hand -->
-						<div class="opts">
-							<div class="opt" title={t.pctPerItemHelp}>
-								<span>{t.pctPerItem}</span>
-								<Select
-									look="pill"
-									align="end"
-									label={t.pctPerItem}
-									bind:value={() => query.pctPerItem ?? 0, (v) => (query.pctPerItem = v)}
-									options={Array.from({ length: MAX_PCT_PER_ITEM + 1 }, (_, n) => ({ value: n, label: n ? t.pctUpTo(n) : t.pctNone }))}
-								/>
-							</div>
-							<div class="opt" title={t.resPerItemHelp}>
-								<span>{t.resPerItem}</span>
-								<Select
-									look="pill"
-									align="end"
-									label={t.resPerItem}
-									bind:value={() => query.resPerItem ?? 0, (v) => (query.resPerItem = v)}
-									options={Array.from({ length: MAX_RES_PER_ITEM + 1 }, (_, n) => ({ value: n, label: n ? t.resUpTo(n) : t.pctNone }))}
-								/>
-							</div>
-							{#each overs as ex (ex.stat + ':' + overs.indexOf(ex))}
-								<div class="opt over" title={t.overHelp}>
-									<span>{statLabels[ex.stat]}</span>
-									<label class="pre-input">
-										<span aria-hidden="true">+</span>
-										{#if fixedExo(ex.stat)}
-											<b>1</b>
-										{:else}
-											<input
-												type="number"
-												min="1"
-												max={maxLine(ex.stat)}
-												bind:value={ex.value}
-												onchange={() => capExo(ex)}
-												aria-label="{t.exoValue}{t.sep}{statLabels[ex.stat]}"
-												title={t.exoValueHelp(maxLine(ex.stat))}
-											/>
-										{/if}
-									</label>
-									<Select
-										look="pill"
-										align="end"
-										label={t.exoCount}
-										bind:value={() => Math.min(ex.count, EXO_EVERYWHERE), (v) => (ex.count = v)}
-										options={exoCounts}
-									/>
-									<button
-										type="button"
-										class="icon"
-										aria-label="{t.remove}{t.sep}{statLabels[ex.stat]}"
-										onclick={() => (query.exos = (query.exos ?? []).filter((x) => x !== ex))}
-									>
-										×
-									</button>
-								</div>
-							{/each}
-							{#if !exosFull}
-								<div class="opt">{@render addPicker(t.addExo, overOptions, pickExo)}</div>
-							{/if}
 						</div>
 						<h3 class="sub fm-sub">{t.runes}</h3>
 						<div class="opts">
@@ -1868,14 +1905,6 @@
 		border: 1px solid var(--border);
 		color: var(--muted);
 	}
-	.chip.on {
-		color: var(--text);
-		background: var(--chip);
-		border-color: var(--text);
-	}
-	.chip:disabled {
-		opacity: 0.4;
-	}
 	.chip.plus::before {
 		content: '+ ';
 	}
@@ -2317,23 +2346,15 @@
 		flex: none;
 		width: 64px;
 	}
-	/* An over added by hand: its stat, its value, on how many items. */
-	.over {
-		gap: 8px;
+	/* Exo and over rows: the same as the constraints, with the value and the number of items. */
+	.target[data-row='exos'] > input.small-num,
+	.target[data-row='exos'] > .pre-input,
+	.head-exo {
+		flex: none;
+		width: 64px;
 	}
-	.over > span:first-child {
-		flex: 1;
-		min-width: 0;
-	}
-	.over input {
-		background: var(--panel);
-	}
-	.over .pre-input {
-		width: 72px;
-	}
-	.over b {
-		padding-left: 22px;
-		font-weight: 400;
+	.target[data-row='exos'] input:disabled {
+		opacity: 0.55;
 	}
 	/* Number field with a sign before it ("+3"). */
 	.pre-input {
@@ -2345,6 +2366,7 @@
 	.pre-input input {
 		width: 100%;
 		padding-left: 22px;
+		padding-right: 4px;
 		box-sizing: border-box;
 	}
 	.pre-input span {
@@ -2565,7 +2587,7 @@
 		margin: 0;
 		font-weight: inherit;
 	}
-	.opts + .fm-sub {
+	.add-line + .fm-sub {
 		margin-top: 8px;
 	}
 	.opt .seg.mini {

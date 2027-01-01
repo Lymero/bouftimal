@@ -66,6 +66,9 @@
 			lock: ['lock', C.light],
 			dodge: ['feather', C.light],
 			resPctAll: ['shield', C.light],
+			// the two kinds of overs the search shares out by itself
+			pctPerItem: ['sword', C.light],
+			resPerItem: ['shield', C.light],
 			resFixedAll: ['shield', C.light]
 		};
 		if (fixed[stat]) return fixed[stat];

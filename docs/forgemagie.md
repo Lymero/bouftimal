@@ -36,9 +36,9 @@ Two points the patch notes don't settle, made explicit in `src/lib/core/dracorun
 
 ## Exos and overs
 
-You list the exos and overs you can make in the "Forgemagie" card, under "Exos et overs": the +1 PA, +1 PM and
-+1 PO buttons, and "Ajouter un over" for the other stats (`+3 % Critique`, on all items or on so many at most). A new
-over starts with a usual value (`usualOver` in `weight.ts`: a weight of 30). The solver decides which items get them.
+You list the exos and overs you can make in the "Forgemagie" card, under "Exos et overs": one row each, like
+the constraints, with its value and the number of items (`+3 % Critique`, on all items or on so many at most).
+A new over starts with a usual value (`usualOver` in `weight.ts`: a weight of 30). The solver decides which items get them.
 
 **Rules**
 
@@ -78,18 +78,18 @@ over starts with a usual value (`usualOver` in `weight.ts`: a weight of 30). The
 
 ## % Dommages exos and overs
 
-The "% Dommages par objet" menu (same part of the card, "jusqu’à 1 %" by default) lets the solver add % Dommages
+The "% Dommages" row (same list, +1 % by default) lets the solver add % Dommages
 to any item without listing them. On an item without that line it is an exo, else an over: the build says
-which (`addedLines` in `weight.ts`); below, "over" stands for both. The player picks the highest total per item (1 to 3 %);
+which (`addedLines` in `weight.ts`); below, "over" stands for both. The player picks the most it may add to an item (1 to 3 %);
 the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sorts and +1 % distance.
 
 **Rules** (`src/lib/core/pctOver.ts`)
 
 - It takes the place of the item's exo, over or trans, and goes on the items an exo can go on, plus shields.
-- The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
-  2 % already gets 1 %, one that has 4 % gets nothing.
+- The total is what the over **adds**: the item's own lines don't count (they did until January 2027).
 - **The game's limit**: a line can't weigh more than 101 after forgemagie, nor can an item's overs all
-  together. 1 % Dommages weighs 15, so a line stops at 6 %: a total of 3 % never gets there.
+  together. 1 % Dommages weighs 15, so a line stops at 6 %. The room of an item is
+  one number for the four stats, that of its highest line: one with 4 % sorts can get +2 %, one with 6 % mêlée nothing.
 
 **In the model**
 
@@ -107,7 +107,7 @@ At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885,
 
 ## % Résistances exos and overs
 
-The "% Résistances par objet" menu (same part of the card, "jusqu’à 3 %" by default) does the same for % Rés. Neutre, Terre,
+The "% Résistances" row (same list, +3 % by default) does the same for % Rés. Neutre, Terre,
 Feu, Eau and Air: up to 5 % per item, shared between the elements as the constraints or weights need.
 
 - It takes the place of the item's exo, over or trans, a % Dommages over included, on the same items.

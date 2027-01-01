@@ -127,9 +127,11 @@ function bruteForce(q: SolveQuery): number {
 }
 
 describe('% Dommages overs', () => {
-	it('fit under the total per item, its own lines included, on items an exo can go on and shields', () => {
+	it('add up to the total per item, its own lines left out, on items an exo can go on and shields', () => {
 		expect(pctRoom(V(1, 'hat', []), 3)).toBe(3);
-		expect(pctRoom(V(1, 'hat', [L('spellDmgPct', 2)]), 3)).toBe(1);
+		expect(pctRoom(V(1, 'hat', [L('spellDmgPct', 2)]), 3)).toBe(3);
+		// never past the game's limit on a line (6 %), whichever stat the over goes to
+		expect(pctRoom(V(1, 'hat', [L('spellDmgPct', 4)]), 3)).toBe(2);
 		expect(pctRoom(V(1, 'hat', [L('weaponDmgPct', 10)]), 3)).toBe(0);
 		expect(pctRoom(V(1, 'weapon', [L('rangedDmgPct', -10)]), 3)).toBe(3);
 		expect(pctRoom(V(1, 'shield', []), 3)).toBe(3);
@@ -176,8 +178,7 @@ describe('% Dommages overs', () => {
 			expect(vs.find((v) => v.item.slot === 'shield')!.pctOver).toBeDefined();
 			for (const v of vs) {
 				expect(!!v.pctOver && !!(v.exo || v.trans)).toBe(false);
-				const total = ['spellDmgPct', 'rangedDmgPct'].reduce((a, k) => a + (v.stats[k as 'spellDmgPct'] ?? 0), 0);
-				if (v.pctOver) expect(total).toBeLessThanOrEqual(pctPerItem);
+				if (v.pctOver) expect(Object.values(v.pctOver).reduce((a, n) => a + n, 0)).toBeLessThanOrEqual(pctPerItem);
 			}
 		});
 });

@@ -5,21 +5,19 @@
  * on one item (`pctOver` of the variant holds either).
  *
  * "% Dommages par objet": overs of % Dommages (sorts, armes, distance, mêlée) the solver may put on
- * any item, up to a total per item chosen by the player (+1 % sorts, or +2 % sorts and +1 %
+ * any item, adding up to a total per item chosen by the player (+1 % sorts, or +2 % sorts and +1 %
  * distance with a total of 3, …).
  *
  * Rules:
  * - It is the item's one exo/over/trans: an item gets either this, an exo or a trans.
  * - On the items an exo can go on (see canExo), and on shields.
- * - The total counts the item's own positive % Dommages lines: with a total of 3, an item that has
- *   4 % already gets nothing. Negative lines don't free any room, and passives are not lines.
+ * - The item's own lines don't count: the total is what the over adds.
  *
  * "% Résistances par objet": overs of % Rés. Neutre, Terre, Feu, Eau and Air, up to a total per item
- * chosen by the player, on the same items. Here the item's own lines don't count (nearly every
- * high-level item has 5 % or more already): the total is what the over adds.
+ * chosen by the player, by the same rules.
  *
- * The game's limit (weight.ts): a line stops at 16 % résistance or 6 % Dommages. The totals above never get near 101 for the item, nor 6 % Dommages for a line; only
- * the 16 % matters here.
+ * The game's limit (weight.ts): a line stops at 16 % résistance or 6 % Dommages. The totals above never get
+ * near 101 for the item.
  */
 import { canExo } from './exo';
 import { ELEMENTS, ELEMENT_RES_PCT, type StatKey, type StatVec } from './stats';
@@ -67,12 +65,13 @@ export function withPct(v: ItemVariant, over: StatVec): ItemVariant {
 /** Items a % Dommages over can go on: those an exo can, and shields. */
 export const canPctOver = (item: Item) => canExo(item) || item.slot === 'shield';
 
-/** % Dommages an over can still add to the item (0: none fits), whether it has one now or not. */
+/**
+ * % Dommages an over can add to the item (0: none fits), whether it has one now or not. One number for the
+ * four stats, as the solver shares it between them freely: the room of the item's highest line.
+ */
 export function pctRoom(v: ItemVariant, max: number): number {
 	if (!max || v.exo || v.trans || !canPctOver(v.item)) return 0;
-	let own = 0;
-	for (const k of PCT_STATS) own += Math.max(0, (v.stats[k] ?? 0) - (v.pctOver?.[k] ?? 0) - (v.passive?.[k] ?? 0));
-	return Math.max(0, max - own);
+	return Math.min(max, ...PCT_STATS.map((k) => Math.floor(lineRoom(v, k))));
 }
 
 /** % résistance `stat` an over of at most `max` can add to the item (0: none fits), whether it has one now or not. */
