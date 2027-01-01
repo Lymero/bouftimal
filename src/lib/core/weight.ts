@@ -76,6 +76,9 @@ export function maxLine(stat: StatKey): number {
 	return w ? Math.floor(Math.round((MAX_WEIGHT / w) * 1000) / 1000) : Infinity;
 }
 
+/** A usual over of a stat, about as hard to make for all of them (a weight of 30): +3 % Critique, +15 Puissance. */
+export const usualOver = (stat: StatKey) => Math.max(1, Math.floor(30 / (STAT_WEIGHT[stat] ?? 30)));
+
 /** The item's own line of a stat, without the passive, exo or over counted in the variant's stats. */
 export function ownLine(v: ItemVariant, stat: StatKey): number {
 	return (v.stats[stat] ?? 0) - (v.passive?.[stat] ?? 0) - (v.pctOver?.[stat] ?? 0) - (v.exo?.stat === stat ? v.exo.value : 0);

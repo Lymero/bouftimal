@@ -36,12 +36,17 @@ Two points the patch notes don't settle, made explicit in `src/lib/core/dracorun
 
 ## Exos and overs
 
-You list the exos and overs you can make in the "Forgemagie" card, under "Exos et overs" (`+1 PA ×2`, `+1 PO`,
-`+4 % Critique`, …). The solver decides which items get them.
+You list the exos and overs you can make in the "Forgemagie" card, under "Exos et overs": the +1 PA, +1 PM and
++1 PO buttons, and "Ajouter un over" for the other stats (`+3 % Critique`, on all items or on so many at most). A new
+over starts with a usual value (`usualOver` in `weight.ts`: a weight of 30). The solver decides which items get them.
 
 **Rules**
 
 - One per item.
+- One PA, one PM and one PO exo per character: the game counts no more, however many items have one
+  ([devblog of update 2.3.4](https://dofus.jeuxonline.info/actualite/30454/devblog-nouvelles-restrictions-pa-pm-po)).
+  `sanitizeQuery` applies it to old links too.
+- At most 6 kinds at once (the model has one constraint per set of kinds).
 - PA, PM, PO and summons only on an item that has no line of that stat.
 - Never on Dofus, trophies, pets, mounts or shields.
 - An exo only counts if its stat is in a constraint or the objective.

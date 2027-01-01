@@ -16,6 +16,15 @@ export interface ExoOffer {
 /** True exos: only possible on an item that has no line of that stat at all. */
 export const EXO_ONLY_STATS: readonly StatKey[] = ['ap', 'mp', 'range', 'summons'];
 
+/**
+ * Exos that count once on a character, however many items have one: "1 PA, 1 PM et 1 bonus de portée au
+ * maximum pour l'ensemble des forgemagies exotiques portées" (devblog of update 2.3.4).
+ */
+export const SINGLE_EXOS: readonly StatKey[] = ['ap', 'mp', 'range'];
+
+/** From this count on, an exo or over is for every item (no build has more items that can take one). */
+export const EXO_EVERYWHERE = 8;
+
 /** Most distinct exo kinds handled at once (the model has one constraint per subset of kinds). */
 export const MAX_EXO_KINDS = 6;
 

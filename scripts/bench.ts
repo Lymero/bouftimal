@@ -3,12 +3,15 @@
  * Usage: npx tsx scripts/bench.ts [seconds] [label]
  *   QUERY=hupper|eni|crit|tank picks the query (see src/lib/core/test-realdata.ts), or LINK=<share link
  *   or its #s= part> runs a query from the site (its time limit is replaced by [seconds]); RUNES=0 disables
- *   Dracorunes; TRANS=1 allows trans runes; PCT=n allows % Dommages overs up to n % per item, RES=n % résistances ones; PASSIVES=1
+ *   Dracorunes; TRANS=1 allows trans runes; PCT=n allows % Dommages overs up to n % per item, RES=n % résistances ones
+ *   per item; OVER=crit:3,power:15 lets any item take one of these overs; PASSIVES=1
  *   counts item passives at their maximum; ALT=n sets alternatives; PAR=n solves n local-search models at once; VERBOSE=1 logs every solve; INPROC=1 runs HiGHS
  *   in-process (overrunning solves are not stopped, unlike in the browser).
  */
 import highsLoader from 'highs';
 import { BENCHMARKS, benchmarkQuery, gameData, type BenchmarkName } from '#lib/core/test-realdata.ts';
+import type { SolveQuery } from '#lib/core/query.ts';
+import type { StatKey } from '#lib/core/stats.ts';
 import { solveQuery } from '#lib/core/solve.ts';
 import { threadRunner } from './threadRunner.ts';
 import { localRunner, type HighsInstance } from '#lib/core/highsRunner.ts';
@@ -32,6 +35,14 @@ const q = shared
 			...(process.env.TRANS ? { allowTrans: process.env.TRANS !== '0' } : {}),
 			...(process.env.PCT ? { pctPerItem: Number(process.env.PCT) } : {}),
 			...(process.env.RES ? { resPerItem: Number(process.env.RES) } : {}),
+			...(process.env.OVER
+				? {
+						exos: [
+							...((BENCHMARKS[name] as Partial<SolveQuery>).exos ?? []),
+							...process.env.OVER.split(',').map((x) => ({ stat: x.split(':')[0] as StatKey, value: Number(x.split(':')[1]), count: 15 }))
+						]
+					}
+				: {}),
 			...(process.env.PASSIVES ? { maxPassives: process.env.PASSIVES !== '0' } : {}),
 			alternatives: Number(process.env.ALT ?? 0),
 			timeLimit: time

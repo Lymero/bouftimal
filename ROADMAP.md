@@ -100,6 +100,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Dracorunes moved to the Forgemagie card (formerly "Exos et overs"). Once on, each of the six runes can
   be unticked, and the search leaves it out. The card has two parts: "Exos et overs" (% Dommages and
   % Résistances included) and "Runes" (transcendance, Dracorunes).
+- Exos and overs are simpler to enter: one button each for +1 PA, +1 PM and +1 PO (one of each at most, as in the
+  game), and for the other stats a row with a value filled in and "partout" or a number of items.
 - A new search starts with Dracorunes off, trans runes on, % Dommages up to 1 % and % résistances up to 3 %
   per item. Old links that leave an option out keep what was the default when they were made.
 - Exos and overs, listed or not, never take a line past the game's limit (a weight of 101, weight.ts).

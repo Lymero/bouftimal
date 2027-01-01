@@ -14,7 +14,7 @@ import {
 } from './stats';
 import type { DracoruneKind, RollMode } from './types';
 import { DRACORUNES } from './dracorune';
-import type { ExoOffer } from './exo';
+import { SINGLE_EXOS, type ExoOffer } from './exo';
 import { ITEM_CLASSES, type ItemClass } from './items';
 import { maxLine } from './weight';
 import { MAX_PASSIVES } from './passives';
@@ -247,7 +247,10 @@ export function sanitizeQuery(raw: Partial<SolveQuery> | null | undefined): Solv
 		excludedClasses: ITEM_CLASSES.filter((c) => list(q.excludedClasses).includes(c)),
 		exos: list<ExoOffer>(q.exos)
 			.filter((e) => e && isStat(e.stat) && isNum(e.value) && Number(e.value) !== 0)
-			.map((e) => ({ stat: e.stat, value: Math.min(Number(e.value), maxLine(e.stat)), count: int(e.count, 1, 1, 15) })),
+			.map((e) => ({ stat: e.stat, value: Math.min(Number(e.value), maxLine(e.stat)), count: int(e.count, 1, 1, 15) }))
+			// one PA, one PM and one PO at most, whatever an old link says
+			.filter((e, i, all) => !SINGLE_EXOS.includes(e.stat) || all.findIndex((x) => x.stat === e.stat) === i)
+			.map((e) => (SINGLE_EXOS.includes(e.stat) ? { ...e, value: 1, count: 1 } : e)),
 		allowTrans: bool(raw?.allowTrans, false),
 		pctPerItem: int(raw?.pctPerItem, 0, 0, MAX_PCT_PER_ITEM),
 		resPerItem: int(raw?.resPerItem, 0, 0, MAX_RES_PER_ITEM),

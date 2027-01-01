@@ -96,6 +96,20 @@ describe('sanitizeQuery', () => {
 		expect(q.combo!.length).toBe(200);
 	});
 
+	it('keeps one PA, one PM and one PO exo at most (only one of each counts in the game)', () => {
+		const exos = sanitizeQuery({
+			exos: [
+				{ stat: 'ap', value: 1, count: 2 },
+				{ stat: 'crit', value: 3, count: 15 },
+				{ stat: 'ap', value: 1, count: 1 }
+			]
+		}).exos;
+		expect(exos).toEqual([
+			{ stat: 'ap', value: 1, count: 1 },
+			{ stat: 'crit', value: 3, count: 15 }
+		]);
+	});
+
 	it('survives a round trip through a share link, and rejects garbage', () => {
 		const q = sanitizeQuery({ ...defaultQuery(), combo: [{ spellId: 5, casts: 2 }] });
 		expect(decodeQuery(encodeQuery(q))).toEqual(q);
