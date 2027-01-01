@@ -21,7 +21,8 @@ The rules the solver follows for each kind of rune, and how each is put in the m
 
 From the 3.8 patch notes, including the 2 December clarifications. The "Dracorunes" switch
 (Forgemagie card) is off by default. Once on, each of the six runes can be unticked (`runesOff`): the search
-then leaves it out. The choice goes in the share links.
+then leaves it out. The choice goes in the share links. The list opens with a click on "Toutes", and shows
+open when a rune is unticked.
 
 | Rune | What it does | Not allowed when |
 | --- | --- | --- |

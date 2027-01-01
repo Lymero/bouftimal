@@ -176,6 +176,7 @@ export const fr = {
 	scrollsShort: 'Parchemins',
 	dracorunesShort: 'Dracorunes',
 	dracorunesItems: 'Ocre, Ivoire, Ébène…',
+	allRunes: 'Toutes',
 	dracorunesCount: (n: number, total: number) => `${n} rune${n > 1 ? 's' : ''} sur ${total}`,
 	dracorunesOff: 'Décochée : la recherche ne l’utilise pas',
 	/** A Dracorune's name in its list, and what Ivoire converts. */
@@ -287,6 +288,7 @@ export const fr = {
 	maxPassives: 'Effets d’objets au max',
 	maxPassivesItems: 'Turquoise, Vulbis, Ébène…',
 	maxPassivesHelp: 'Turquoise, Pourpre, Vulbis, Ébène, Dofoozbz, Brâm Barbe-Monde, Trompe-la-Mort, Oto Mustam, Dame Jhessica',
+	allItems: 'Tous',
 	maxPassivesCount: (n: number, total: number) => `${n} objet${n > 1 ? 's' : ''} sur ${total}`,
 	maxPassivesOff: 'Décoché : l’objet ne compte que pour ses stats',
 	/** What a % of a passive is on ("+10 % finaux"). */

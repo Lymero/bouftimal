@@ -73,6 +73,7 @@ const t: Messages = {
 	scrollsShort: 'Scrolls',
 	dracorunesShort: 'Dracorunes',
 	dracorunesItems: 'Ochre, Ivory, Ebony…',
+	allRunes: 'All',
 	dracorunesCount: (n: number, total: number) => `${n} of ${total} runes`,
 	dracorunesOff: 'Unticked: the search does not use it',
 	/** A Dracorune's name in its list, and what Ivoire converts. */
@@ -181,6 +182,7 @@ const t: Messages = {
 	maxPassives: 'Item effects at max',
 	maxPassivesItems: 'Turquoise, Vulbis, Ebony…',
 	maxPassivesHelp: "Turquoise, Crimson, Vulbis, Ebony, Dofzzbz, Bram Worldbeard's Crown, Death-Defying, Oto Mustam, Lady Jhessica",
+	allItems: 'All',
 	maxPassivesCount: (n: number, total: number) => `${n} of ${total} items`,
 	maxPassivesOff: 'Unticked: the item only counts for its stats',
 	/** What a % of a passive is on ("+10 % finaux"). */

@@ -73,6 +73,7 @@ const t: Messages = {
 	scrollsShort: 'Pergaminhos',
 	dracorunesShort: 'Dracorrunas',
 	dracorunesItems: 'Ocre, Marfim, Ébano…',
+	allRunes: 'Todas',
 	dracorunesCount: (n: number, total: number) => `${n} de ${total} runas`,
 	dracorunesOff: 'Desmarcada: a busca não a usa',
 	/** A Dracorune's name in its list, and what Ivoire converts. */
@@ -181,6 +182,7 @@ const t: Messages = {
 	maxPassives: 'Efeitos de itens no máx.',
 	maxPassivesItems: 'Turquesa, Vulbis, Ébano…',
 	maxPassivesHelp: 'Turquesa, Púrpura, Vulbis, Ébano, Dofzzbz, Bram Barba-Mundo, Engana-a-Morte, Oto Mustam, Lady Jhéssica',
+	allItems: 'Todos',
 	maxPassivesCount: (n: number, total: number) => `${n} de ${total} itens`,
 	maxPassivesOff: 'Desmarcado: o item só conta pelas suas características',
 	/** What a % of a passive is on ("+10 % finaux"). */

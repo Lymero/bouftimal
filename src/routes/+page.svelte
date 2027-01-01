@@ -80,6 +80,7 @@
 	);
 	const passiveOn = (id: number) => !query.passivesOff?.includes(id);
 	function setPassive(id: number, on: boolean) {
+		listOpen.passives = true;
 		const off = (query.passivesOff ?? []).filter((x) => x !== id);
 		// in id order, as in a link: ticking an item back is no change of settings
 		query.passivesOff = on ? off : [...off, id].sort((a, b) => a - b);
@@ -93,9 +94,19 @@
 	/** "Dracorunes": which ones the search may use. */
 	const runeOn = (r: DracoruneKind) => !query.runesOff?.includes(r);
 	function setRune(r: DracoruneKind, on: boolean) {
+		listOpen.runes = true;
 		// in list order, as in a link
 		query.runesOff = DRACORUNES.filter((x) => (x === r ? !on : !runeOn(x)));
 	}
+	/**
+	 * The lists under "Effets d'objets au max" and "Dracorunes" stay closed while every line is
+	 * ticked, and show open once one is not. A click on the line under the name, or a tick (so that
+	 * ticking the last one back does not close the list under the pointer), decides from then on.
+	 */
+	let listOpen = $state<{ passives?: boolean; runes?: boolean }>({});
+	const passivesShown = $derived(listOpen.passives ?? passiveItems.some((i) => !passiveOn(i.id)));
+	const runesShown = $derived(listOpen.runes ?? DRACORUNES.some((r) => !runeOn(r)));
+
 	/** What a Dracorune converts lines to: "→ Agilité" */
 	const runeEffect = (r: DracoruneKind) => {
 		const el = MAIN_ELEMENTS.find((e) => RUNE_FOR_ELEMENT[e] === r);
@@ -589,6 +600,7 @@
 		noRune = null;
 		undo = { query: $state.snapshot(query), weightRows: $state.snapshot(weightRows), result, hash: location.hash };
 		query = defaultQuery();
+		listOpen = {};
 		weightRows = [];
 		result = null;
 		solveError = '';
@@ -599,6 +611,7 @@
 	function undoReset() {
 		if (!undo) return;
 		query = undo.query;
+		listOpen = {};
 		weightRows = undo.weightRows;
 		result = undo.result;
 		history.replaceState(null, '', location.pathname + undo.hash);
@@ -650,6 +663,13 @@
 		</span>
 		<input type="checkbox" bind:checked={() => on, set} />
 	</label>
+{/snippet}
+<!-- The line under such a switch's name: how many are ticked; a click opens or closes the list. -->
+{#snippet listToggle(name: string, text: string, open: boolean, toggle: () => void)}
+	<button type="button" class="opt-sub list-toggle" aria-expanded={open} aria-label="{name}{t.sep}{text}" onclick={toggle}>
+		{text}
+		<span class="arrow" class:open>{@render chev()}</span>
+	</button>
 {/snippet}
 {#snippet title(label: string)}
 	<legend>
@@ -857,15 +877,26 @@
 							<label class="opt" title={query.maxPassives ? undefined : t.maxPassivesHelp}>
 								<span>
 									{t.maxPassives}
-									<small class="opt-sub">
-										{query.maxPassives
-											? t.maxPassivesCount(passiveItems.filter((i) => passiveOn(i.id)).length, passiveItems.length)
-											: t.maxPassivesItems}
-									</small>
+									{#if query.maxPassives && passiveItems.length}
+										{@const n = passiveItems.filter((i) => passiveOn(i.id)).length}
+										{@render listToggle(
+											t.maxPassives,
+											n === passiveItems.length ? t.allItems : t.maxPassivesCount(n, passiveItems.length),
+											passivesShown,
+											() => (listOpen.passives = !passivesShown)
+										)}
+									{:else}
+										<small class="opt-sub">{t.maxPassivesItems}</small>
+									{/if}
 								</span>
-								<input type="checkbox" class="switch" bind:checked={() => !!query.maxPassives, (v) => (query.maxPassives = v)} />
+								<input
+									type="checkbox"
+									class="switch"
+									aria-label={t.maxPassives}
+									bind:checked={() => !!query.maxPassives, (v) => ((query.maxPassives = v), (listOpen.passives = undefined))}
+								/>
 							</label>
-							{#if query.maxPassives && passiveItems.length}
+							{#if query.maxPassives && passiveItems.length && passivesShown}
 								<div class="ticks" role="group" aria-label={t.maxPassives} title={t.maxPassivesOff}>
 									{#each passiveItems as it (it.id)}
 										{@render tickRow(it, tr(it.name), passiveText(it.id), passiveOn(it.id), (v) => setPassive(it.id, v))}
@@ -1015,13 +1046,26 @@
 							<label class="opt">
 								<span>
 									{t.dracorunesShort}
-									<small class="opt-sub">
-										{query.allowDracorunes ? t.dracorunesCount(DRACORUNES.filter(runeOn).length, DRACORUNES.length) : t.dracorunesItems}
-									</small>
+									{#if query.allowDracorunes}
+										{@const n = DRACORUNES.filter(runeOn).length}
+										{@render listToggle(
+											t.dracorunesShort,
+											n === DRACORUNES.length ? t.allRunes : t.dracorunesCount(n, DRACORUNES.length),
+											runesShown,
+											() => (listOpen.runes = !runesShown)
+										)}
+									{:else}
+										<small class="opt-sub">{t.dracorunesItems}</small>
+									{/if}
 								</span>
-								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
+								<input
+									type="checkbox"
+									class="switch"
+									aria-label={t.dracorunesShort}
+									bind:checked={() => query.allowDracorunes, (v) => ((query.allowDracorunes = v), (listOpen.runes = undefined))}
+								/>
 							</label>
-							{#if query.allowDracorunes}
+							{#if query.allowDracorunes && runesShown}
 								<div class="ticks" role="group" aria-label={t.dracorunesShort} title={t.dracorunesOff}>
 									{#each DRACORUNES as r (r)}
 										{@render tickRow({ iconId: RUNE_ICONS[r], slot: 'dofus' }, t.runeNames[r], runeEffect(r), runeOn(r), (v) =>
@@ -2525,6 +2569,30 @@
 		display: block;
 		font-size: 0.75rem;
 		color: var(--muted);
+	}
+	/* The same line once the switch is on: a button that opens the list. The padding makes it easier to hit. */
+	.list-toggle {
+		white-space: nowrap;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		margin: -3px -8px -5px;
+		padding: 3px 8px 5px;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		font-weight: inherit;
+		cursor: pointer;
+	}
+	.list-toggle:hover {
+		color: var(--text);
+	}
+	.list-toggle .arrow {
+		display: inline-flex;
+		transform: rotate(90deg);
+	}
+	.list-toggle .arrow.open {
+		transform: rotate(-90deg);
 	}
 	/* The list a switch opens (items of "Effets d'objets au max", Dracorunes), each line with its tick. */
 	.ticks {

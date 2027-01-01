@@ -75,8 +75,9 @@ damage as if they were active, at their last stack. The list is `MAX_PASSIVES` i
 | Dofus Ébène | +10 % distance and +10 % mêlée |
 | Courage de Dame Jhessica | +4 % Dommages sorts |
 
-- Once on, the row lists these items (up to the character's level), all ticked. An unticked item
-  (`passivesOff`) can still be picked, for its normal stats only. The choice goes in the share links.
+- Once on, a click on "Tous" under the name lists these items (up to the character's level), all ticked.
+  An unticked item (`passivesOff`) can still be picked, for its normal stats only. The choice goes in the
+  share links. The list is closed while every item is ticked, and shows open when one is not.
 - Vulbis and Trompe-la-Mort don't stack: their condition is assumed to hold.
 - Left out: bonuses for one turn, that alternate with a malus, or that depend on the enemies nearby
   (Dofus Nébuleux, Dofus du Cauchemar, Prynyang, Pryximite…).
