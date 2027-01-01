@@ -635,48 +635,24 @@ async function search(
 		}
 	} else {
 		const m = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
-		let r: LpRun | undefined;
-		if (m.exoVars.length) {
-			// Exos make the first solution much slower to find: get one without them, then let the
-			// model with exos start from it (it is valid there too, with no exo used).
-			const m0 = buildModel(prepFast, { ...queryFast, exos: [] }, { levels: first, taylor: zeroTaylor, mode: 'hard', ...fast });
-			const r0 = await run(m0, undefined, budget / 3, listenFast(m0));
-			if (r0.status === 'none') r = r0; // out of time: go straight to the closest match
-			if (ok(r0)) {
-				const s0 = evaluate(extract(r0, m0, prepFast));
-				offer(s0);
-				r = await run(m, startFor(s0, m, prepFast), budget / 4, listenFast(m));
-				if (!ok(r)) r = r0;
-			}
-		}
-		let fastSeed: Evaluated | undefined;
-		let fastTried = false;
-		if (!r || r.status === 'infeasible') {
-			// The shortfall model often finds a build that meets the targets in a second where the
-			// hard model finds none in minutes (e.g. "30 % rés. partout"): it starts the hard one.
-			const mf = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
-			const rf = await run(mf, undefined, budget / 6, listenFast(mf));
-			fastTried = true;
-			fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
-			const reached = !!fastSeed && fastSeed.evaluation.targets.every((t) => t.met);
-			// With a valid start, a few seconds: the local search improves it much faster.
-			r = await run(
-				m,
-				fastSeed ? startFor(fastSeed, m, prepFast) : undefined,
-				reached ? Math.min(3, budget / 6) : budget / 3,
-				listenFast(m)
-			);
-		}
-		if (r && ok(r)) {
+		// The shortfall model often finds a build that meets the targets in a second where the
+		// hard model finds none in minutes (e.g. "30 % rés. partout"): it starts the hard one.
+		const mf = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
+		const rf = await run(mf, undefined, budget / 6, listenFast(mf));
+		const fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
+		const reached = !!fastSeed && fastSeed.evaluation.targets.every((t) => t.met);
+		// With a valid start, a few seconds: the local search improves it much faster.
+		const r = await run(
+			m,
+			fastSeed ? startFor(fastSeed, m, prepFast) : undefined,
+			reached ? Math.min(3, budget / 6) : budget / 3,
+			listenFast(m)
+		);
+		if (ok(r)) {
 			seed = evaluate(extract(r, m, prepFast));
 			offer(seed);
 		} else {
 			onProgress({ key: 'closest' });
-			if (!fastTried) {
-				const mf = buildModel(prepFast, queryFast, { levels: first, taylor: zeroTaylor, mode: 'minPenalty', ...fast });
-				const rf = await run(mf, undefined, budget / 4, listenFast(mf));
-				fastSeed = ok(rf) ? evaluate(extract(rf, mf, prepFast)) : undefined;
-			}
 			const mp = build(prep, query, {
 				levels: first,
 				taylor: zeroTaylor,
