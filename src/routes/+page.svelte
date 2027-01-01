@@ -890,7 +890,8 @@
 						</div>
 					</fieldset>
 					<fieldset class="card a-exos">
-						{@render title(t.exos)}
+						{@render title(t.forgemagie)}
+						<h3 class="sub fm-sub">{t.exos}</h3>
 						<!-- rows in two columns on a wide card; "×n" is how many items may get the exo -->
 						<div class="exo-rows">
 							{#each query.exos ?? [] as ex, i (i)}
@@ -933,33 +934,8 @@
 								<button type="button" class="chip" onclick={() => addExo(p.exo)}>{p.label}</button>
 							{/each}
 						</div>
-						<!-- Dracorunes, and which ones the search may use -->
+						<!-- % Dommages and % résistances, which the search places by itself: exos or overs like the ones listed above -->
 						<div class="opts card-opts">
-							<label class="opt">
-								<span>
-									{t.dracorunesShort}
-									<small class="opt-sub">
-										{query.allowDracorunes ? t.dracorunesCount(DRACORUNES.filter(runeOn).length, DRACORUNES.length) : t.dracorunesItems}
-									</small>
-								</span>
-								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
-							</label>
-							{#if query.allowDracorunes}
-								<div class="ticks" role="group" aria-label={t.dracorunesShort} title={t.dracorunesOff}>
-									{#each DRACORUNES as r (r)}
-										{@render tickRow({ iconId: RUNE_ICONS[r], slot: 'dofus' }, t.runeNames[r], runeEffect(r), runeOn(r), (v) =>
-											setRune(r, v)
-										)}
-									{/each}
-								</div>
-							{/if}
-						</div>
-						<!-- runes de transcendance, % Dommages and % résistances (exos or overs): one of them per item, without a listed exo/over -->
-						<div class="opts card-opts">
-							<label class="opt" title={t.allowTransHelp}>
-								<span>{t.allowTrans}</span>
-								<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
-							</label>
 							<div class="opt" title={t.pctPerItemHelp}>
 								<span>{t.pctPerItem}</span>
 								<Select
@@ -980,6 +956,32 @@
 									options={Array.from({ length: MAX_RES_PER_ITEM + 1 }, (_, n) => ({ value: n, label: n ? t.resUpTo(n) : t.pctNone }))}
 								/>
 							</div>
+						</div>
+						<h3 class="sub fm-sub">{t.runes}</h3>
+						<div class="opts">
+							<label class="opt" title={t.allowTransHelp}>
+								<span>{t.allowTrans}</span>
+								<input type="checkbox" class="switch" bind:checked={() => !!query.allowTrans, (v) => (query.allowTrans = v)} />
+							</label>
+							<!-- Dracorunes, and which ones the search may use -->
+							<label class="opt">
+								<span>
+									{t.dracorunesShort}
+									<small class="opt-sub">
+										{query.allowDracorunes ? t.dracorunesCount(DRACORUNES.filter(runeOn).length, DRACORUNES.length) : t.dracorunesItems}
+									</small>
+								</span>
+								<input type="checkbox" class="switch" bind:checked={query.allowDracorunes} />
+							</label>
+							{#if query.allowDracorunes}
+								<div class="ticks" role="group" aria-label={t.dracorunesShort} title={t.dracorunesOff}>
+									{#each DRACORUNES as r (r)}
+										{@render tickRow({ iconId: RUNE_ICONS[r], slot: 'dofus' }, t.runeNames[r], runeEffect(r), runeOn(r), (v) =>
+											setRune(r, v)
+										)}
+									{/each}
+								</div>
+							{/if}
 						</div>
 					</fieldset>
 				</div>
@@ -2530,6 +2532,14 @@
 	}
 	.card-opts {
 		margin-top: 0.6rem;
+	}
+	/* The two parts of the Forgemagie card. */
+	.fm-sub {
+		margin: 0;
+		font-weight: inherit;
+	}
+	.opts + .fm-sub {
+		margin-top: 8px;
 	}
 	.opt .seg.mini {
 		flex: none;

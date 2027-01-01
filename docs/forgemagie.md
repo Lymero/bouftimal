@@ -36,7 +36,7 @@ Two points the patch notes don't settle, made explicit in `src/lib/core/dracorun
 
 ## Exos and overs
 
-You list the exos and overs you can make in the "Forgemagie" card (`+1 PA ×2`, `+1 PO`,
+You list the exos and overs you can make in the "Forgemagie" card, under "Exos et overs" (`+1 PA ×2`, `+1 PO`,
 `+4 % Critique`, …). The solver decides which items get them.
 
 **Rules**
@@ -73,7 +73,7 @@ You list the exos and overs you can make in the "Forgemagie" card (`+1 PA ×2`, 
 
 ## % Dommages exos and overs
 
-The "% Dommages par objet" menu (same card, "jusqu’à 1 %" by default) lets the solver add % Dommages
+The "% Dommages par objet" menu (same part of the card, "jusqu’à 1 %" by default) lets the solver add % Dommages
 to any item without listing them. On an item without that line it is an exo, else an over: the build says
 which (`addedLines` in `weight.ts`); below, "over" stands for both. The player picks the highest total per item (1 to 3 %);
 the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sorts and +1 % distance.
@@ -102,7 +102,7 @@ At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885,
 
 ## % Résistances exos and overs
 
-The "% Résistances par objet" menu (same card, "jusqu’à 3 %" by default) does the same for % Rés. Neutre, Terre,
+The "% Résistances par objet" menu (same part of the card, "jusqu’à 3 %" by default) does the same for % Rés. Neutre, Terre,
 Feu, Eau and Air: up to 5 % per item, shared between the elements as the constraints or weights need.
 
 - It takes the place of the item's exo, over or trans, a % Dommages over included, on the same items.
@@ -121,7 +121,7 @@ For 12 PA, 6 PM and 30 % everywhere, at 45 s on four solves at a time: Huppermag
 
 ## Runes de transcendance
 
-The "Runes de transcendance" switch (in the same card, on by default) lets the solver add one
+The "Runes de transcendance" switch (under "Runes" in the same card, with the Dracorunes; on by default) lets the solver add one
 trans rune to items: Ta / Pata / Rata. For example:
 
 | Rune | Bonus |
