@@ -40,20 +40,24 @@ flowchart TD
   closest one when the targets can't all be met).
 - Its set bonuses are counted afterwards. If they break an item condition (PA < 12), the search
   starts from that build all the same, or from the best valid one met.
-- A "smallest shortfall" model runs first and gives the hard model its start. With targets like
-  "30 % résistances partout" it finds a valid build in a second, where the hard model alone
-  searched for minutes.
+- A "smallest shortfall" model runs first and gives the hard model its start, which then gets 3 s at
+  most. With targets like "30 % résistances partout" it finds a valid build in a second, where the
+  hard model alone searched for minutes. (With exos, a hard model without them used to run first:
+  13 s instead of 5 s on a Huppermage query with 90 % Critique, for a worse build.)
 
 ### 2. Local search
 
 - Re-optimizes **two slot kinds at a time, then three**, with everything else fixed to the best
   build's items.
 - These are small models that HiGHS solves exactly, set bonuses and Dracorunes included.
+- **Short list first**: a first climb on the pairs only looks at the most promising items (the kernel
+  model's list, step 4), in models several times smaller. Then come the pairs and triples with every
+  item, so nothing is left out.
 - **Parallel**: up to 4 of them are solved at once, in parallel workers (one CPU core is left for
   the page).
 - **Deterministic**: the moves are still taken one after the other, each from the build the ones
-  before it left. A move solved ahead from a build that has since changed is solved again. So the
-  cores only change the speed.
+  before it left. The moves solved ahead from a build that has since changed are all solved again at
+  once, in parallel. So the cores only change the speed.
 - **Missed targets**: when the best build still misses a target, this first reduces the
   shortfall, then maximizes under it.
 - **"Expected" crit mode**: Critique is valued point by point around the best build (its damage
@@ -70,7 +74,7 @@ flowchart TD
 
 - Every slot is free, but only among:
   - the best items per slot for the objective and for each target,
-  - the best build's items and the other items of their sets.
+  - the best build's items (with their trans or over) and the other items of their sets.
 - It finds moves the local search can't, such as swapping two whole sets at once (Gein for
   Strigide + Cycloïde: 6 slots).
 - Then steps 2 and 3 run again.

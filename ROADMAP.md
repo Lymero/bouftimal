@@ -56,6 +56,11 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   for that build). With a test.
 - With Dracorunes on, the search also runs without them, and ranks those builds with the others: Stuff 2
   or 3 could score less than the best build without Dracorunes, never met. With a test.
+- Good builds come sooner: a quicker first build with exos, a first climb on a short list of items,
+  outdated moves solved again in parallel (workers were idle 40 % of the time), and models built 2.5×
+  faster. Huppermage with 90 % Critique, 30 % résistances and Dracorunes (3 cores): 9 055 in 20 s
+  instead of 162 s, and 9 168 in 39 s. Same scores on the four benchmarks; Huppermage ends in 36 s
+  instead of 55 s. HiGHS' other settings (heuristics, cuts, gap) were tried: 17 % at best, not taken.
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
 - Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by

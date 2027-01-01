@@ -744,23 +744,28 @@ async function search(
 
 	/**
 	 * One small model around `cur`: the `free` slot kinds re-optimized (without the items in
-	 * `banned`), every other slot kept to the build's items (with all their variants).
+	 * `banned`; `short`: only the most promising ones, see shortlistOf), every other slot kept to
+	 * the build's items (with all their variants).
 	 */
+	let shortlist: { of: Evaluated; pick: ReadonlySet<number> } | undefined;
 	const solveAround = async (
 		cur: Evaluated,
 		free: ReadonlySet<SlotKind>,
 		lnsMode: ModelOptions['mode'],
 		tangentCrit: boolean,
 		cap: number,
-		banned?: ReadonlySet<number>
+		banned?: ReadonlySet<number>,
+		short = false
 	): Promise<{ build: Evaluated; opts: ModelOptions } | undefined> => {
 		const tangent = tangentCrit ? critTangentOf(cur) : undefined;
 		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
+		if (short && shortlist?.of !== cur) shortlist = { of: cur, pick: shortlistOf(cur).pick };
+		const only = short ? shortlist?.pick : undefined;
 		const keep = new Set(cur.variants.filter((v) => !free.has(v.item.slot)).map((v) => v.item.id));
 		const sub: Prepared = {
 			...prep,
-			candidates: prep.candidates.filter((c) =>
-				free.has(c.variant.item.slot) ? !banned?.has(c.variant.item.id) : keep.has(c.variant.item.id)
+			candidates: prep.candidates.filter((c, i) =>
+				free.has(c.variant.item.slot) ? !banned?.has(c.variant.item.id) && (!only || only.has(i)) : keep.has(c.variant.item.id)
 			)
 		};
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode: lnsMode, penaltyCap, critTangent: tangent };
@@ -779,7 +784,8 @@ async function search(
 	 * all their variants): small models that HiGHS solves exactly, set bonuses included, around
 	 * the build's % multipliers and (crit builds) its Critique. Pairs of slot kinds until none
 	 * improves, then triples (which include every pair) until none improves. (Quadruples were
-	 * tried: slower, and they found nothing more in the benchmarks.)
+	 * tried: slower, and they found nothing more in the benchmarks.) With `short`, the free slots
+	 * only take the most promising items: models several times smaller, for a quick climb.
 	 *
 	 * The jobs are taken one after the other, each from the build left by the ones before it.
 	 * Up to `parallel` of them are solved at once, ahead of time, from the current build; when a
@@ -787,7 +793,7 @@ async function search(
 	 * the cores only make the search faster: the result is the one a single core would find, as
 	 * long as no solve hits its cap and the search does not run out of time.
 	 */
-	const localSearch = async (lnsMode: ModelOptions['mode'] = mode, sizes = [2, 3]) => {
+	const localSearch = async (lnsMode: ModelOptions['mode'] = mode, sizes = [2, 3], short = false) => {
 		if (!best) return false;
 		const current = () => (best as Best).build;
 		onProgress({ key: 'local' });
@@ -832,7 +838,7 @@ async function search(
 					try {
 						if (job.cancelled) return undefined;
 						job.from = current();
-						return await solveAround(job.from, jobs[j % jobs.length], lnsMode, tangentCrit, Math.min(3, remaining()));
+						return await solveAround(job.from, jobs[j % jobs.length], lnsMode, tangentCrit, Math.min(3, remaining()), undefined, short);
 					} finally {
 						active--;
 						queue.shift()?.();
@@ -968,6 +974,9 @@ async function search(
 			}
 			if (best) best = { ...best, opts: fullOpts(best.build) };
 		}
+		// climb on the pairs with the most promising items first, then with all of them
+		await localSearch(mode, [2], true);
+		polish();
 		for (let i = 0; i < 10 && remaining() > 1; i++) {
 			await localSearch(mode, sizes);
 			if (!polish()) break;
@@ -975,15 +984,10 @@ async function search(
 	};
 
 	/**
-	 * Kernel search: every slot free at once, but only among the most promising candidates (the
-	 * best per slot for the objective around the best build, and for each target stat), the best
-	 * build's items, and the other items of the sets those use. Switching two sets at once (e.g.
-	 * Gein → Strigide + Cycloïde, 6 slots) is out of reach of the local search, and the full model
-	 * is too big to find it in time; this small one does.
+	 * The most promising candidates around a build: the best per slot for the objective and for
+	 * each target stat, the build's own items, and the other items of the sets those use.
 	 */
-	const kernelSearch = async () => {
-		if (!best) return false;
-		const cur = (best as Best).build;
+	const shortlistOf = (cur: Evaluated) => {
 		const tangent = prep.levels.length > 1 ? critTangentOf(cur) : undefined;
 		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
 		// objective per point of each stat, around the best build
@@ -1007,7 +1011,7 @@ async function search(
 			return x;
 		};
 		const pick = new Set<number>();
-		const worn = new Set(cur.variants.map((v) => v.key));
+		const worn = new Set(cur.variants.map(candidateKey));
 		const bySlot = new Map<SlotKind, number[]>();
 		prep.candidates.forEach((c, i) => {
 			if (worn.has(c.variant.key) || locked.has(c.variant.item.id)) pick.add(i);
@@ -1031,6 +1035,19 @@ async function search(
 		prep.candidates.forEach((c, i) => {
 			if (c.variant.item.setId !== undefined && setIds.has(c.variant.item.setId)) pick.add(i);
 		});
+		return { pick, tangent, level };
+	};
+
+	/**
+	 * Kernel search: every slot free at once, but only among the most promising candidates (see
+	 * shortlistOf). Switching two sets at once (e.g.
+	 * Gein → Strigide + Cycloïde, 6 slots) is out of reach of the local search, and the full model
+	 * is too big to find it in time; this small one does.
+	 */
+	const kernelSearch = async () => {
+		if (!best) return false;
+		const cur = (best as Best).build;
+		const { pick, tangent, level } = shortlistOf(cur);
 		const sub: Prepared = { ...prep, candidates: prep.candidates.filter((_, i) => pick.has(i)) };
 		const o: ModelOptions = { levels: [level], taylor: taylorOf(cur), mode, penaltyCap, critTangent: tangent };
 		let p: ReturnType<typeof extract>;
