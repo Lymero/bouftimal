@@ -64,6 +64,7 @@
 	const PICKABLE_STATS = STAT_KEYS.filter((k) => k !== 'finalDmgPct');
 	const targetStats: Array<{ value: TargetStat; label: string }> = $derived([
 		{ value: 'resPctAll', label: t.resPctAll },
+		{ value: 'resPctMain', label: t.resPctMain },
 		{ value: 'resFixedAll', label: t.resFixedAll },
 		...PICKABLE_STATS.map((k) => ({ value: k as TargetStat, label: statLabels[k] }))
 	]);

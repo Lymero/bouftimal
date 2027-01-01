@@ -17,6 +17,7 @@ const full = (): SolveQuery =>
 		targets: [
 			{ stat: 'ap', op: '>=', value: 12 },
 			{ stat: 'resPctAll', op: '<=', value: 33.5, weight: 2.25 },
+			{ stat: 'resPctMain', op: '>=', value: 30 },
 			{ stat: 'crit', op: '=', value: -7, weight: 0 }
 		],
 		weights: { vitality: 0.1, intelligence: 1 / 3, fireDamage: 12, reflect: -0.07 },

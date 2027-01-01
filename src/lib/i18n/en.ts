@@ -22,6 +22,7 @@ const t: Messages = {
 	pct: (n) => `${n}%`,
 	rangeShort: 'Range',
 	resPctAll: 'Res. % (all elements)',
+	resPctMain: 'Res. except Neutral (%)',
 	resFixedAll: 'Fixed res. (all elements)',
 	targetRes: 'Target resistances',
 	resPresetNone: 'None',

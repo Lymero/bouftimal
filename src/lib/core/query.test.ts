@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_TIME_LIMIT, MAX_CASTS, defaultQuery, sanitizeQuery } from './query';
+import { DEFAULT_TIME_LIMIT, MAX_CASTS, defaultQuery, expandTargets, sanitizeQuery, type TargetStat } from './query';
 import { decodeQuery, encodeQuery } from '../share';
 
 describe('sanitizeQuery', () => {
@@ -94,6 +94,21 @@ describe('sanitizeQuery', () => {
 		expect(q.minSetItemLevel).toBe(200);
 		expect(q.lockedItems).toEqual([12]);
 		expect(q.combo!.length).toBe(200);
+	});
+
+	it('expands the resistance rows: every element, or every element but Neutre', () => {
+		const stats = (stat: TargetStat) => expandTargets([{ stat, op: '>=', value: 30, weight: 2 }]).map((t) => t.stat);
+		expect(stats('resPctMain')).toEqual(['earthResPct', 'fireResPct', 'waterResPct', 'airResPct']);
+		expect(stats('resPctAll')).toEqual(['neutralResPct', ...stats('resPctMain')]);
+		expect(stats('resFixedAll')).toHaveLength(5);
+		expect(stats('ap')).toEqual(['ap']);
+		expect(expandTargets([{ stat: 'resPctMain', op: '>=', value: 30, weight: 2 }])[3]).toEqual({
+			stat: 'airResPct',
+			op: '>=',
+			value: 30,
+			weight: 2,
+			source: 0
+		});
 	});
 
 	it('keeps one PA, one PM and one PO exo at most (only one of each counts in the game)', () => {

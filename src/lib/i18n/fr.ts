@@ -130,6 +130,7 @@ export const fr = {
 	pct: (n: number | string) => `${n} %`,
 	rangeShort: 'PO',
 	resPctAll: 'Rés. % (tous éléments)',
+	resPctMain: 'Rés. sans Neutre (%)',
 	resFixedAll: 'Rés. fixes (tous éléments)',
 	targetRes: 'Résistances de la cible',
 	resPresetNone: 'Aucune',

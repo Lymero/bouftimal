@@ -22,7 +22,7 @@ import { MAX_PCT_PER_ITEM, MAX_RES_PER_ITEM } from './pctOver';
 
 export type TargetOp = '>=' | '<=' | '=';
 /** Pseudo-stats expanded into one target per element. */
-export type TargetStat = StatKey | 'resPctAll' | 'resFixedAll';
+export type TargetStat = StatKey | 'resPctAll' | 'resPctMain' | 'resFixedAll';
 
 export interface Target {
 	stat: TargetStat;
@@ -119,14 +119,18 @@ export interface ExpandedTarget {
 	source: number;
 }
 
+/** The stats each pseudo-stat stands for. `resPctMain`: every element but Neutre, often worth less. */
+const TARGET_GROUPS: Partial<Record<TargetStat, StatKey[]>> = {
+	resPctAll: ELEMENTS.map((e) => ELEMENT_RES_PCT[e]),
+	resPctMain: MAIN_ELEMENTS.map((e) => ELEMENT_RES_PCT[e]),
+	resFixedAll: ELEMENTS.map((e) => ELEMENT_RES_FIXED[e])
+};
+
 export function expandTargets(targets: Target[]): ExpandedTarget[] {
 	const out: ExpandedTarget[] = [];
 	targets.forEach((t, i) => {
 		const weight = t.weight ?? 1;
-		if (t.stat === 'resPctAll' || t.stat === 'resFixedAll') {
-			const map = t.stat === 'resPctAll' ? ELEMENT_RES_PCT : ELEMENT_RES_FIXED;
-			for (const e of ELEMENTS) out.push({ stat: map[e], op: t.op, value: t.value, weight, source: i });
-		} else out.push({ stat: t.stat, op: t.op, value: t.value, weight, source: i });
+		for (const stat of TARGET_GROUPS[t.stat] ?? [t.stat as StatKey]) out.push({ stat, op: t.op, value: t.value, weight, source: i });
 	});
 	return out;
 }
@@ -146,7 +150,7 @@ const bool = (v: unknown, def: boolean) => (typeof v === 'boolean' ? v : def);
  */
 const STAT_SET = new Set<string>(STAT_KEYS);
 const isStat = (k: unknown): k is StatKey => typeof k === 'string' && STAT_SET.has(k);
-const isTargetStat = (k: unknown): k is TargetStat => isStat(k) || k === 'resPctAll' || k === 'resFixedAll';
+const isTargetStat = (k: unknown): k is TargetStat => isStat(k) || (typeof k === 'string' && Object.hasOwn(TARGET_GROUPS, k));
 const TARGET_OPS: readonly TargetOp[] = ['>=', '<=', '='];
 
 /** Clamped target resistances without zeros; undefined when none is left (the default). */

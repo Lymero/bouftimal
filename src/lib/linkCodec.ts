@@ -24,7 +24,8 @@ const STATS = [
 	'weaponPower', 'trapDamage', 'trapPower', 'reflect',
 	// target-only pseudo-stats
 	'resPctAll', 'resFixedAll',
-	'finalDmgPct'
+	'finalDmgPct',
+	'resPctMain'
 ]; // prettier-ignore
 const CHARACTERISTICS = ['vitality', 'wisdom', 'strength', 'intelligence', 'chance', 'agility'];
 /** '' first: no element (an Ébène has no from/to; a weapon hit without forgemagie). */

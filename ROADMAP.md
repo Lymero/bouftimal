@@ -100,6 +100,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - Dracorunes moved to the Forgemagie card (formerly "Exos et overs"). Once on, each of the six runes can
   be unticked, and the search leaves it out. The card has two parts: "Exos et overs" (% Dommages and
   % Résistances included) and "Runes" (transcendance, Dracorunes).
+- Constraints: "Rés. sans Neutre (%)" sets one target for Terre, Feu, Eau and Air in one row (Neutre is
+  often worth less); "tous éléments" and a row per element are still there.
 - Exos and overs are rows like the constraints: stat, value, number of items ("tous" when empty). A new row comes
   with a usual value. % Dommages and % Résistances are rows too, and both add to the item's own lines. One PA, one
   PM and one PO exo at most, as in the game.
