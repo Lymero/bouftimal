@@ -45,33 +45,34 @@ export class LpBuilder {
 		return this.objConstant;
 	}
 
+	/** Each variable at most once in `terms` (they are not added up, for speed). */
 	addConstraint(terms: Term[], sense: Sense, rhs: number, label = 'c') {
-		const merged = new Map<string, number>();
-		for (const [c, n] of terms) if (c) merged.set(n, (merged.get(n) ?? 0) + c);
-		const list = [...merged].filter(([, c]) => Math.abs(c) > 1e-12);
-		if (list.length === 0) return; // trivially satisfied or not; caller's responsibility
-		const name = `${label}${this.rowCount++}`;
-		this.rows.push(` ${name}: ${this.expr(list)} ${sense} ${fmt(rhs)}`);
+		const expr = this.expr(terms);
+		if (!expr) return; // trivially satisfied or not; caller's responsibility
+		this.rows.push(` ${label}${this.rowCount++}: ${expr} ${sense} ${fmt(rhs)}`);
 	}
 
-	private expr(list: Array<[string, number]>): string {
-		const parts: string[] = [];
-		list.forEach(([n, c], i) => {
-			const sign = c < 0 ? '-' : '+';
+	private expr(terms: Iterable<Term>): string {
+		let out = '';
+		let i = 0;
+		for (const [c, n] of terms) {
 			const abs = Math.abs(c);
-			const term = `${sign} ${abs === 1 ? '' : fmt(abs) + ' '}${n}`;
-			parts.push(i % 8 === 7 ? term + '\n  ' : term);
-		});
-		return parts.join(' ');
+			if (!(abs > 1e-12)) continue;
+			if (i) out += ' ';
+			out += `${c < 0 ? '-' : '+'} ${abs === 1 ? '' : fmt(abs) + ' '}${n}`;
+			if (i % 8 === 7) out += '\n  ';
+			i++;
+		}
+		return out;
 	}
 
 	toString(): string {
 		const out: string[] = [];
 		out.push(this.sense === 'max' ? 'Maximize' : 'Minimize');
-		const obj = [...this.objective].filter(([, c]) => Math.abs(c) > 1e-12);
+		const obj = this.expr([...this.objective].map(([n, c]): Term => [c, n]));
 		// HiGHS needs at least one term; a zero-coefficient term is fine.
 		const firstVar = this.vars.keys().next().value as string;
-		out.push(` obj: ${obj.length ? this.expr(obj) : `0 ${firstVar}`}`);
+		out.push(` obj: ${obj || `0 ${firstVar}`}`);
 		out.push('Subject To');
 		out.push(...this.rows);
 		out.push('Bounds');

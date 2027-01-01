@@ -32,7 +32,7 @@ import { LpBuilder, type Term } from './lp';
 import type { CritLevel, Prepared } from './prepare';
 import type { SolveQuery } from './query';
 import { CHARACTERISTICS, STAT_CAP, type Characteristic, type StatKey, type StatVec } from './stats';
-import { SLOT_CAPACITY, type SlotKind } from './types';
+import { SLOT_CAPACITY, type ItemVariant, type SlotKind } from './types';
 
 /** Where the % multipliers are linearized: a build's values. */
 export interface TaylorPoint {
@@ -119,6 +119,20 @@ export interface BuiltModel {
 	derivedVars: Array<{ name: string; from: Characteristic; div: number }>;
 }
 
+/** What a variant can take: each exo and trans rune of the model, a trans at all, and its room for overs. */
+interface Fits {
+	exo: boolean[];
+	trans: boolean[];
+	canTrans: boolean;
+	pct: number;
+	res: string;
+}
+/**
+ * The search builds hundreds of models from the same variants, and what each can take only depends
+ * on the query's runes and overs (`key`): it is worked out once.
+ */
+const fitsCache = new WeakMap<ItemVariant, { key: string; fits: Fits }>();
+
 const statVar = (k: StatKey) => `s_${k}`;
 
 /** Most items worn at once (every slot filled): a bound on how many trans runes a build has. */
@@ -142,6 +156,29 @@ export function resStats(prep: Prepared, query: SolveQuery): StatKey[] {
 
 export function modelStats(prep: Prepared): StatKey[] {
 	return [...prep.directions.keys()];
+}
+
+const setRanges = new WeakMap<object, Map<StatKey, [number, number]>>();
+/** The most and the least every set's bonuses can add to a stat, all sets together. */
+function setRange(sets: Prepared['sets'], k: StatKey): [number, number] {
+	let m = setRanges.get(sets);
+	if (!m) setRanges.set(sets, (m = new Map()));
+	let r = m.get(k);
+	if (!r) {
+		r = [0, 0];
+		for (const set of sets.values()) {
+			let shi = 0;
+			let slo = 0;
+			for (const bonus of set.bonuses) {
+				shi = Math.max(shi, bonus[k] ?? 0);
+				slo = Math.min(slo, bonus[k] ?? 0);
+			}
+			r[0] += shi;
+			r[1] += slo;
+		}
+		m.set(k, r);
+	}
+	return r;
 }
 
 /** Rough lower/upper bounds of each stat, for big-M constants. */
@@ -174,16 +211,9 @@ function statBounds(prep: Prepared, query: SolveQuery, stats: StatKey[]) {
 			hi += SLOT_CAPACITY[slot] * (b.hi[k] ?? 0);
 			lo += SLOT_CAPACITY[slot] * (b.lo[k] ?? 0);
 		}
-		for (const set of prep.sets.values()) {
-			let shi = 0;
-			let slo = 0;
-			for (const bonus of set.bonuses) {
-				shi = Math.max(shi, bonus[k] ?? 0);
-				slo = Math.min(slo, bonus[k] ?? 0);
-			}
-			hi += shi;
-			lo += slo;
-		}
+		const [shi, slo] = setRange(prep.sets, k);
+		hi += shi;
+		lo += slo;
 		for (const e of normalizeExos(query.exos)) {
 			if (e.stat !== k) continue;
 			if (e.value > 0) hi += e.value * e.count;
@@ -211,6 +241,26 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	const naked = nakedStats(query.character.level, query.character.scrolls);
 	const ch = query.character;
 
+	// --- what each candidate can take
+	const exoOffers = normalizeExos(query.exos).filter((e) => statSet.has(e.stat));
+	const runeKinds = transKinds(prep, query).filter((r) => statSet.has(r.stat));
+	const resKinds = resStats(prep, query).filter((k) => statSet.has(k));
+	const fitKey = JSON.stringify([exoOffers, runeKinds, resKinds, query.pctPerItem ?? 0, query.resPerItem ?? 0]);
+	const fits = prep.candidates.map(({ variant: v }): Fits => {
+		const known = fitsCache.get(v);
+		if (known?.key === fitKey) return known.fits;
+		const f: Fits = {
+			exo: exoOffers.map((e) => exoEligible(v, e)),
+			trans: runeKinds.map((r) => transEligible(v, r)),
+			canTrans: canTrans(v),
+			pct: pctRoom(v, query.pctPerItem ?? 0),
+			res: resKinds.length ? resClass(v, query.resPerItem ?? 0, resKinds) : ''
+		};
+		fitsCache.set(v, { key: fitKey, fits: f });
+		return f;
+	});
+	const xn = prep.candidates.map((_, i) => `x${i}`);
+
 	// --- item variables
 	const xVars: BuiltModel['xVars'] = [];
 	const byItem = new Map<number, number[]>();
@@ -233,7 +283,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	prep.candidates.forEach((c, i) => {
 		for (const [k, v] of Object.entries(c.variant.stats)) {
 			if (!v || !statSet.has(k as StatKey)) continue;
-			statTerms.get(k as StatKey)!.push([-v, `x${i}`]);
+			statTerms.get(k as StatKey)!.push([-v, xn[i]]);
 		}
 	});
 
@@ -242,14 +292,12 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	// by Hall's theorem a placement exists iff, for every subset J of kinds, the exos of J are
 	// at most the worn items eligible for some kind of J.
 	const exoVars: BuiltModel['exoVars'] = [];
-	normalizeExos(query.exos)
-		.filter((e) => statSet.has(e.stat))
-		.forEach((offer) => {
-			const name = `e${exoVars.length}`;
-			lp.addVar(name, 'integer', 0, offer.count);
-			statTerms.get(offer.stat)!.push([-offer.value, name]);
-			exoVars.push({ name, offer });
-		});
+	for (const offer of exoOffers) {
+		const name = `e${exoVars.length}`;
+		lp.addVar(name, 'integer', 0, offer.count);
+		statTerms.get(offer.stat)!.push([-offer.value, name]);
+		exoVars.push({ name, offer });
+	}
 	// --- % Dommages overs (see pctOver.ts), which take the place of the item's exo: po_r = how many
 	// go on items with r % of room, pu_s = what they add to stat s in all (sum of pu <= sum of r po_r).
 	// Any split of the total between stats can be laid out on the items.
@@ -260,10 +308,10 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	if (overs.length) {
 		const byRoom = new Map<number, Term[]>();
 		prep.candidates.forEach((c, i) => {
-			const room = pctRoom(c.variant, pctMax);
+			const room = fits[i].pct;
 			if (!room) return;
 			if (!byRoom.has(room)) byRoom.set(room, []);
-			byRoom.get(room)!.push([-1, `x${i}`]);
+			byRoom.get(room)!.push([-1, xn[i]]);
 		});
 		const budget: Term[] = [];
 		for (const [room, terms] of byRoom) {
@@ -287,16 +335,16 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	const resVars: BuiltModel['resVars'] = [];
 	const resStatVars: BuiltModel['resStatVars'] = [];
 	const resMax = query.resPerItem ?? 0;
-	const resOvers = resStats(prep, query).filter((k) => statSet.has(k));
+	const resOvers = resKinds;
 	if (resOvers.length) {
 		const byClass = new Map<string, Term[]>();
 		const all: Term[] = [];
 		prep.candidates.forEach((c, i) => {
-			if (!c.variant.trans && canPctOver(c.variant.item)) all.push([-1, `x${i}`]);
-			const cls = resClass(c.variant, resMax, resOvers);
+			if (!c.variant.trans && canPctOver(c.variant.item)) all.push([-1, xn[i]]);
+			const cls = fits[i].res;
 			if (!cls) return;
 			if (!byClass.has(cls)) byClass.set(cls, []);
-			byClass.get(cls)!.push([-1, `x${i}`]);
+			byClass.get(cls)!.push([-1, xn[i]]);
 		});
 		for (const [cls, terms] of byClass) {
 			const n = resVars.length;
@@ -336,8 +384,11 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const terms: Term[] = kinds.map((k) => [1, k.name] as Term);
 		if (mask & withOvers) terms.push(...pctVars.map((p) => [1, p.name] as Term));
 		prep.candidates.forEach((c, i) => {
-			const fits = kinds.some((k) => exoEligible(c.variant, k.offer)) || (mask & withOvers && pctRoom(c.variant, pctMax) > 0);
-			if (!c.variant.trans && fits) terms.push([-1, `x${i}`]);
+			if (c.variant.trans) return;
+			const f = fits[i];
+			let ok = !!(mask & withOvers) && f.pct > 0;
+			for (let j = 0; !ok && j < exoVars.length; j++) ok = !!(mask & (1 << j)) && f.exo[j];
+			if (ok) terms.push([-1, xn[i]]);
 		});
 		lp.addConstraint(terms, '<=', 0, 'exo');
 	}
@@ -349,17 +400,16 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	// Across stats (and with exos) only the total is bounded upfront; when a solution can't be
 	// placed, the search adds the violated subset as a cut (opts.hallCuts) and solves again.
 	const transVars: BuiltModel['transVars'] = [];
-	for (const rune of transKinds(prep, query)) {
-		if (!statSet.has(rune.stat)) continue;
+	for (const rune of runeKinds) {
 		const name = `t${transVars.length}`;
 		lp.addVar(name, 'integer', 0, MAX_WORN);
 		statTerms.get(rune.stat)!.push([-rune.value, name]);
 		transVars.push({ name, rune });
 	}
-	const eligibleTerms = (ok: (c: (typeof prep.candidates)[number]) => boolean): Term[] => {
+	const eligibleTerms = (ok: (c: (typeof prep.candidates)[number], i: number) => boolean): Term[] => {
 		const terms: Term[] = [];
 		prep.candidates.forEach((c, i) => {
-			if (ok(c)) terms.push([-1, `x${i}`]);
+			if (ok(c, i)) terms.push([-1, xn[i]]);
 		});
 		return terms;
 	};
@@ -367,20 +417,21 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const ranks = transVars.filter((t) => t.rune.stat === stat).sort((a, b) => a.rune.cap - b.rune.cap);
 		ranks.forEach((t, j) => {
 			const terms: Term[] = ranks.slice(0, j + 1).map((x) => [1, x.name] as Term);
-			terms.push(...eligibleTerms((c) => transEligible(c.variant, t.rune)));
+			terms.push(...eligibleTerms((_, i) => fits[i].trans[runeKinds.indexOf(t.rune)]));
 			lp.addConstraint(terms, '<=', 0, 'tr');
 		});
 	}
 	// elemental runes don't go on items with a Dracorune (often most of the build's items)
 	const elemental = transVars.filter((t) => DRACORUNE_STATS.has(t.rune.stat));
 	if (elemental.length > 1) {
+		const ei = elemental.map((t) => runeKinds.indexOf(t.rune));
 		const terms: Term[] = elemental.map((t) => [1, t.name] as Term);
-		terms.push(...eligibleTerms((c) => elemental.some((t) => transEligible(c.variant, t.rune))));
+		terms.push(...eligibleTerms((_, i) => ei.some((j) => fits[i].trans[j])));
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
 	if (transVars.length) {
 		const terms: Term[] = [...transVars, ...exoVars, ...pctVars, ...resVars].map((t) => [1, t.name] as Term);
-		terms.push(...eligibleTerms((c) => canTrans(c.variant)));
+		terms.push(...eligibleTerms((_, i) => fits[i].canTrans));
 		lp.addConstraint(terms, '<=', 0, 'tr');
 	}
 	const kindVars = new Map<string, { name: string; fits: (c: (typeof prep.candidates)[number]) => boolean }>();
@@ -433,16 +484,20 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	// --- sets
 	let yCount = 0;
 	const setVars: BuiltModel['setVars'] = [];
+	const setMembers = new Map<number, Map<number, number[]>>(); // set id -> item id -> candidate indices
+	prep.candidates.forEach((c, i) => {
+		const { setId, id } = c.variant.item;
+		if (setId === undefined) return;
+		let m = setMembers.get(setId);
+		if (!m) setMembers.set(setId, (m = new Map()));
+		const l = m.get(id);
+		if (l) l.push(i);
+		else m.set(id, [i]);
+	});
 	for (const [sid, set] of opts.noSets ? [] : prep.sets) {
 		if (opts.setIds && !opts.setIds.has(sid)) continue;
-		const members = new Map<number, number[]>(); // item id -> candidate indices
-		prep.candidates.forEach((c, i) => {
-			if (c.variant.item.setId !== sid) return;
-			const id = c.variant.item.id;
-			if (!members.has(id)) members.set(id, []);
-			members.get(id)!.push(i);
-		});
-		if (members.size < 2) continue;
+		const members = setMembers.get(sid);
+		if (!members || members.size < 2) continue;
 		// Most items of a set that can be worn together (slot capacities).
 		const perSlot = new Map<SlotKind, number>();
 		for (const idx of members.values()) {
@@ -485,7 +540,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 				if (d && statSet.has(key)) statTerms.get(key)!.push([-d, name]);
 			}
 		}
-		for (const idx of members.values()) for (const i of idx) count.push([-1, `x${i}`]);
+		for (const idx of members.values()) for (const i of idx) count.push([-1, xn[i]]);
 		lp.addConstraint(count, '=', 0, 'set');
 	}
 
@@ -533,9 +588,9 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 	prep.candidates.forEach((c, i) => {
 		const it = c.variant.item;
 		if (!slots.has(it.slot)) slots.set(it.slot, []);
-		slots.get(it.slot)!.push([1, `x${i}`]);
-		if (it.twoHanded || it.slot === 'shield') twoHandedOrShield.push([1, `x${i}`]);
-		if (it.prysmaradite) prysma.push([1, `x${i}`]);
+		slots.get(it.slot)!.push([1, xn[i]]);
+		if (it.twoHanded || it.slot === 'shield') twoHandedOrShield.push([1, xn[i]]);
+		if (it.prysmaradite) prysma.push([1, xn[i]]);
 	});
 	for (const [slot, terms] of slots) lp.addConstraint(terms, '<=', SLOT_CAPACITY[slot], 'slot');
 	if (twoHandedOrShield.some(([, n]) => prep.candidates[Number(n.slice(1))].variant.item.twoHanded))
@@ -545,14 +600,14 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		const copies = prep.candidates[idx[0]].copies;
 		if (idx.length > 1)
 			lp.addConstraint(
-				idx.map((i) => [1, `x${i}`] as Term),
+				idx.map((i) => [1, xn[i]] as Term),
 				'<=',
 				copies,
 				'copy'
 			);
 		if (query.lockedItems.includes(id))
 			lp.addConstraint(
-				idx.map((i) => [1, `x${i}`] as Term),
+				idx.map((i) => [1, xn[i]] as Term),
 				'>=',
 				1,
 				'lock'
@@ -606,7 +661,7 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 			}
 		}
 		// worn => one clause enforced
-		lp.addConstraint([...idx.map((i) => [1, `x${i}`] as Term), ...zs.map(([c, z]) => [-c, z] as Term)], '<=', 0, 'condg');
+		lp.addConstraint([...idx.map((i) => [1, xn[i]] as Term), ...zs.map(([c, z]) => [-c, z] as Term)], '<=', 0, 'condg');
 	}
 
 	// --- "Bonus de panoplies < N" (trophies): b_s >= (items of set s) - 1, and wearing such an
@@ -624,14 +679,14 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		for (const [sid, idx] of bySet) {
 			if (new Set(idx.map((i) => prep.candidates[i].variant.item.id)).size < 2) continue;
 			const b = lp.addVar(`pk${sid}`, 'continuous', 0, Infinity);
-			lp.addConstraint([[1, b], ...idx.map((i) => [-1, `x${i}`] as Term)], '>=', -1, 'pkset');
+			lp.addConstraint([[1, b], ...idx.map((i) => [-1, xn[i]] as Term)], '>=', -1, 'pkset');
 			bTerms.push([1, b]);
 		}
 		const M = 16; // at most 16 items worn
 		if (bTerms.length)
 			for (const [, idx] of limited) {
 				const limit = prep.candidates[idx[0]].maxSetBonus!;
-				lp.addConstraint([...bTerms, ...idx.map((i) => [M, `x${i}`] as Term)], '<=', limit + M, 'pk');
+				lp.addConstraint([...bTerms, ...idx.map((i) => [M, xn[i]] as Term)], '<=', limit + M, 'pk');
 			}
 	}
 
