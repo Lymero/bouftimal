@@ -41,6 +41,8 @@ item is done or a new one comes up.
 - The local search tries pairs of slot kinds, then triples. Keep the triples: the owner chose
   to keep them when the search was sped up. Quadruples were tried and found nothing more.
 - The final full-model pass was dropped on purpose: it never improved a build in the benchmarks.
+- Given enough time, the best build must be found (owner's words): the exact search (`exact.ts`) goes through every
+  build with the time left. Anything added to its rows must keep every build that beats the best one.
 - Every build shown is re-scored with the exact formula (`evaluate.ts`); the model's own
   objective is only an approximation (linearized multipliers, crit around the build).
 

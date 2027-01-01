@@ -115,6 +115,7 @@ const solveMsgs = {
 	optimize: 'Optimisation…',
 	optimizeCrit: (crit: number, i: number, n: number) => `Optimisation (Critique ≥ ${crit}, ${i}/${n})…`,
 	local: 'Amélioration locale…',
+	exact: 'Vérification qu’aucun stuff ne fait mieux…',
 	alternatives: (i: number, n: number) => `Recherche d’alternatives (${i}/${n})…`,
 	noSpell: 'Sort introuvable dans les données.',
 	noBuildTime: 'Aucun stuff trouvé dans le temps imparti : augmentez le temps max.',

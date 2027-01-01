@@ -4,12 +4,13 @@ import highsLoader from 'highs';
 import { runLp, type HighsInstance } from '#lib/core/highsRunner.ts';
 
 const highs = highsLoader() as unknown as Promise<HighsInstance>;
-parentPort!.on('message', async ({ id, lp, timeLimit, gap, start }) => {
+parentPort!.on('message', async ({ id, lp, timeLimit, gap, reducedCosts, start }) => {
 	const post = (m: unknown) => parentPort!.postMessage(m);
 	try {
 		const result = runLp(await highs, lp, {
 			timeLimit,
 			gap,
+			reducedCosts,
 			start,
 			onIncumbent: (values, objective) => post({ type: 'incumbent', id, values, objective })
 		});

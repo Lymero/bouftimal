@@ -5,7 +5,7 @@ import highsLoader from 'highs';
 import wasmUrl from 'highs/runtime?url';
 import { runLp, type HighsInstance, type LpRun } from '#lib/core/highsRunner.ts';
 
-export type LpRequest = { id: number; lp: string; timeLimit: number; gap?: number; start?: Map<string, number> };
+export type LpRequest = { id: number; lp: string; timeLimit: number; gap?: number; reducedCosts?: boolean; start?: Map<string, number> };
 export type LpResponse =
 	| { type: 'incumbent'; id: number; values: Map<string, number>; objective: number }
 	| { type: 'result'; id: number; result: LpRun }
@@ -15,11 +15,12 @@ const load = () => highsLoader({ locateFile: (f: string) => (f.endsWith('.wasm')
 let highs = load();
 
 self.onmessage = async (ev: MessageEvent<LpRequest>) => {
-	const { id, lp, timeLimit, gap, start } = ev.data;
+	const { id, lp, timeLimit, gap, reducedCosts, start } = ev.data;
 	const post = (m: LpResponse) => (self as unknown as Worker).postMessage(m);
 	const opts = {
 		timeLimit,
 		gap,
+		reducedCosts,
 		start,
 		onIncumbent: (values: Map<string, number>, objective: number) => post({ type: 'incumbent', id, values, objective })
 	};

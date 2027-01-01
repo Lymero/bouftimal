@@ -75,6 +75,8 @@ export interface ModelOptions {
 	/** Forbid Dracorune variants (smaller model, used to get a fast warm start). */
 	noRunes?: boolean;
 	penaltyCap?: number;
+	/** Rows that bring the model without whole numbers closer to the one with them: 1 item of a set, or also pairs. */
+	tightSets?: 1 | 2;
 	/**
 	 * Values Critique around a build instead of by levels (local search): the single level's
 	 * crit chances are taken at the build's Critique `c0`, and each critting spell adds
@@ -542,6 +544,25 @@ export function buildModel(prep: Prepared, query: SolveQuery, opts: ModelOptions
 		}
 		for (const idx of members.values()) for (const i of idx) count.push([-1, xn[i]]);
 		lp.addConstraint(count, '=', 0, 'set');
+		// Any items of the set (at most one per group) are no more than the first as many tiers: with whole
+		// numbers the rows above say it already, but without them one item of a set of three got a third
+		// of the whole set's bonus, and the model's bound was a third too high.
+		if (opts.tightSets) {
+			const groups: Term[][] = [];
+			const bySlot = new Map<SlotKind, Term[]>();
+			for (const idx of members.values()) {
+				const slot = prep.candidates[idx[0]].variant.item.slot;
+				const terms = idx.map((i) => [1, xn[i]] as Term);
+				if (SLOT_CAPACITY[slot] > 1) groups.push(terms);
+				else if (bySlot.has(slot)) bySlot.get(slot)!.push(...terms);
+				else bySlot.set(slot, terms);
+			}
+			groups.push(...bySlot.values());
+			const tiers = (n: number) => Array.from({ length: n }, (_, k) => [-1, `w${s}_${k + 1}`] as Term);
+			for (const g of groups) lp.addConstraint([...g, ...tiers(1)], '<=', 0, 'set');
+			if (opts.tightSets > 1 && K > 2)
+				groups.forEach((g, i) => groups.slice(0, i).forEach((h) => lp.addConstraint([...g, ...h, ...tiers(2)], '<=', 0, 'set')));
+		}
 	}
 
 	// --- what characteristics add (Tacle from Agilité, …). Floors are exact: q = floor(c / 10)

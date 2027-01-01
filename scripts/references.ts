@@ -29,9 +29,9 @@ const AP_MP = [
 const off = { allowDracorunes: false };
 
 export const REFERENCES: Record<string, Reference> = {
-	'hupper-draco': { about: 'Huppermage, 2 spells, Dracorunes', query: BENCHMARKS.hupper, score: 1481.66 },
-	hupper: { about: 'Huppermage, 2 spells', query: { ...BENCHMARKS.hupper, ...off }, score: 1395.64 },
-	'hupper-crit': { about: 'Huppermage, 6 spells, 4 exos, 3 Dofus imposed', query: BENCHMARKS.crit, score: 5629.5, proven: 0.005 },
+	'hupper-draco': { about: 'Huppermage, 2 spells, Dracorunes', query: BENCHMARKS.hupper, score: 1481.66, proven: 0.001 },
+	hupper: { about: 'Huppermage, 2 spells', query: { ...BENCHMARKS.hupper, ...off }, score: 1395.64, proven: 0.001 },
+	'hupper-crit': { about: 'Huppermage, 6 spells, 4 exos, 3 Dofus imposed', query: BENCHMARKS.crit, score: 5629.5, proven: 0.001 },
 	'hupper-res': {
 		about: 'Huppermage: mêlée, 30 % résistances, Dracorunes, trans, overs',
 		query: {
@@ -47,7 +47,8 @@ export const REFERENCES: Record<string, Reference> = {
 			maxPassives: true,
 			passivesOff: [6980, 31794]
 		},
-		score: 5447.4
+		score: 5454.025,
+		proven: 0.005
 	},
 	'hupper-crit-res': {
 		about: 'Huppermage: 90 % Critique, 30 % résistances, weapon hit, Dracorunes, trans, overs',
@@ -64,7 +65,8 @@ export const REFERENCES: Record<string, Reference> = {
 			maxPassives: true,
 			passivesOff: [6980, 31794]
 		},
-		score: 9167.5
+		score: 9167.5,
+		proven: 0.005
 	},
 	'eni-weapon': {
 		about: 'Eniripsa: weapon hit, some Dracorunes, overs',
@@ -80,15 +82,16 @@ export const REFERENCES: Record<string, Reference> = {
 			passivesOff: [6980, 20359, 31794],
 			runesOff: ['ocre', 'pourpre', 'emeraude']
 		},
-		score: 9940.825
+		score: 9940.825,
+		proven: 0.001
 	},
-	'eni-draco': { about: 'Eniripsa, 3 spells, PA and PM exos, Dracorunes', query: BENCHMARKS.eni, score: 3340.625 },
-	eni: { about: 'Eniripsa, 3 spells, PA and PM exos', query: { ...BENCHMARKS.eni, ...off }, score: 3205.18 },
+	'eni-draco': { about: 'Eniripsa, 3 spells, PA and PM exos, Dracorunes', query: BENCHMARKS.eni, score: 3340.625, proven: 0.001 },
+	eni: { about: 'Eniripsa, 3 spells, PA and PM exos', query: { ...BENCHMARKS.eni, ...off }, score: 3205.18, proven: 0.001 },
 	iop: {
 		about: 'Iop, mêlée, damage without crit',
 		query: { character: char(8), targets: min({ ap: 12, mp: 6 }), range: 'melee', critMode: 'normal', combo: once(13124, 13125), ...off },
 		score: 3332.5,
-		proven: 0.01
+		proven: 0.001
 	},
 	cra: {
 		about: 'Crâ, damage of crits only, trans runes, 8 PO',
@@ -101,7 +104,7 @@ export const REFERENCES: Record<string, Reference> = {
 			...off
 		},
 		score: 2597.5,
-		proven: 0.005
+		proven: 0.001
 	},
 	sacrieur: {
 		about: 'Sacrieur, mêlée, life and résistances asked for, exos and overs',
@@ -115,17 +118,20 @@ export const REFERENCES: Record<string, Reference> = {
 			combo: once(12751, 12746),
 			...off
 		},
-		score: 2578.165
+		score: 2578.165,
+		proven: 0.001
 	},
 	'sacrieur-best': {
 		about: 'Sacrieur, one “best element” spell',
 		query: { character: char(11), targets: min({ ap: 11, mp: 6 }), range: 'melee', combo: once(12741), ...off },
-		score: 1059
+		score: 1073.125,
+		proven: 0.001
 	},
 	sram: {
 		about: 'Sram, poisons, Dracorunes and trans runes',
 		query: { character: char(4), targets: min({ ap: 11, mp: 6 }), allowTrans: true, combo: once(12940, 12943) },
-		score: 2089.26
+		score: 2089.26,
+		proven: 0.001
 	},
 	feca: {
 		about: 'Féca against a resistant target, average rolls',
@@ -137,27 +143,33 @@ export const REFERENCES: Record<string, Reference> = {
 			combo: once(13008, 13017),
 			...off
 		},
-		score: 1765.425
+		score: 1765.425,
+		proven: 0.001
 	},
 	'panda-150': {
 		about: 'Pandawa level 150, Dracorunes',
 		query: { character: char(12, 150), targets: min({ ap: 11, mp: 5 }), combo: once(12807, 12784) },
 		score: 747.42,
-		proven: 0.01
+		proven: 0.001
 	},
 	'sadida-100': {
 		about: 'Sadida level 100',
 		query: { character: char(10, 100), targets: min({ ap: 9, mp: 5 }), combo: once(13527, 13524), ...off },
 		score: 427,
-		proven: 0.01
+		proven: 0.001
 	},
 	'iop-60': {
 		about: 'Iop level 60',
 		query: { character: char(8, 60), targets: min({ ap: 8, mp: 4 }), range: 'melee', combo: once(13125, 13111), ...off },
 		score: 332.92,
-		proven: 0.01
+		proven: 0.001
 	},
-	'tank-draco': { about: 'Stats only: Vitalité and Intelligence, 30 % résistances, Dracorunes', query: BENCHMARKS.tank, score: 8225 },
+	'tank-draco': {
+		about: 'Stats only: Vitalité and Intelligence, 30 % résistances, Dracorunes',
+		query: BENCHMARKS.tank,
+		score: 8225,
+		proven: 0
+	},
 	tank: {
 		about: 'Stats only: Vitalité, 20 % résistances',
 		query: { character: char(17), targets: min({ ap: 11, mp: 5, resPctAll: 20 }), weights: { vitality: 1 }, ...off },

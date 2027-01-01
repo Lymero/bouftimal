@@ -8,8 +8,10 @@
  *     in parallel. Exact single swaps then catch what the linearised objective missed, and a
  *     "kernel" model (all slots free, promising items only) finds multi-slot moves such as
  *     switching sets.
- *     The search ends once nothing improves. (A last pass of the full model, warm-started from
- *     the best build, was dropped: it never found a better build in the benchmarks.)
+ *     (A last pass of the full model, warm-started from the best build, was dropped: it never
+ *     found a better build in the benchmarks.) Then the exact search goes through every build
+ *     (exact.ts): the search ends once it has shown that none does better. If that takes too
+ *     long, restarts go first, and it goes on with the time left.
  *     With Dracorunes on, the same search then runs without them, so that no better build
  *     without Dracorunes is left out of the ranking.
  *  3. Every build is scored with the exact formula; the best wins. Alternatives are the best
@@ -33,6 +35,7 @@ import {
 } from './damage';
 import { evaluateBuild, type BuildEvaluation } from './evaluate';
 import { exactScore, slotSwaps, type SwapContext } from './swaps';
+import { exactSearch, type ExactSearch } from './exact';
 import type { LpRun, LpRunner } from './highsRunner';
 import { DRACORUNES } from './dracorune';
 import { assignExos } from './exo';
@@ -100,6 +103,7 @@ export interface SolveMsg {
 		| 'optimize'
 		| 'optimizeCrit'
 		| 'local'
+		| 'exact'
 		| 'alternatives'
 		| 'noSpell'
 		| 'noBuildTime'
@@ -118,6 +122,10 @@ export interface SolveOptions {
 	signal?: AbortSignal;
 	/** Restarts at most, with the time left once the search has settled (default MAX_RESTARTS). */
 	restarts?: number;
+	/** Goes through every build with the time left after that (default true, see exact.ts). */
+	exact?: boolean;
+	/** What the exact search does (scripts). */
+	log?: (...x: unknown[]) => void;
 }
 
 export type ProgressFn = (msg: SolveMsg) => void;
@@ -126,6 +134,11 @@ export type ProgressFn = (msg: SolveMsg) => void;
 const LOOKAHEAD = 5;
 /** Restarts tried at most once the search has settled (see restarts in solveQuery). */
 const MAX_RESTARTS = 6;
+/**
+ * The exact search first looks for builds better by more than 0.5 %, then by more than 0.1 % (the last bit would
+ * take it much longer). Without damage there is no margin.
+ */
+const EXACT_MARGINS = [0.005, 0.001];
 
 /** Receives the best result found so far, each time it improves. */
 export type SnapshotFn = (r: SolveResult) => void;
@@ -142,7 +155,7 @@ interface Picked {
 type Evaluated = Picked & { evaluation: BuildEvaluation; score: number };
 
 /** `overMax`: the totals per item of the query's overs (`pct`: % Dommages, `res`: % résistances). */
-function extract(r: LpRun, model: BuiltModel, prep: Prepared, overMax = { pct: 0, res: 0 }): Picked & { hall?: string[] } {
+export function extract(r: LpRun, model: BuiltModel, prep: Prepared, overMax = { pct: 0, res: 0 }): Picked & { hall?: string[] } {
 	const variants: ItemVariant[] = [];
 	const counts = new Map<number, number>();
 	for (const { name, cand } of model.xVars) {
@@ -1160,7 +1173,7 @@ async function search(
 			runner,
 			() => {},
 			() => {},
-			{ ...opts, restarts: 0 },
+			{ ...opts, restarts: 0, exact: false },
 			// a first build from another step of the search can have Dracorunes already
 			{ element, initial: seed?.variants.some((v) => v.rune) ? undefined : seed, onMet: offer }
 		);
@@ -1174,6 +1187,65 @@ async function search(
 			if (!better((best as Best).build, home.build)) best = home;
 		}
 		return r.info.timeLimited;
+	};
+
+	/**
+	 * The exact search: every build is gone through, not only those around the best one (see exact.ts). Goes
+	 * on for that many seconds at most, from where it was. Returns true once none does better (by more than the
+	 * last of EXACT_MARGINS with damage).
+	 */
+	const margins = combo && (query.damageWeight ?? 1) ? EXACT_MARGINS : [0];
+	/** How many of the margins are done. */
+	let checked = 0;
+	let exact: ExactSearch[] | undefined;
+	const checkAll = async (seconds: number) => {
+		if (!best || mode !== 'hard' || opts.exact === false || remaining() <= 2) return false;
+		if (bestSoFar && better(bestSoFar, (best as Best).build)) best = { build: bestSoFar, opts: fullOpts(bestSoFar) };
+		onProgress({ key: 'exact' });
+		const until = Date.now() + seconds * 1000;
+		/** A climb from a better build, next to the exact search: it gets further sooner. */
+		let climb: Promise<void> | undefined;
+		const start = (e: MainElement | undefined) =>
+			exactSearch(e === element ? prep : prepare(data, query, e), query, {
+				run: async (lp, o) => {
+					if (aborted()) return { status: 'none', objective: NaN, values: new Map(), timeLimited: true };
+					solves++;
+					return runner(lp, { ...o, timeLimit: Math.min(o.timeLimit, remaining()) });
+				},
+				parallel,
+				remaining,
+				goal: () => {
+					const { score } = (best as Best).build;
+					return score + Math.max(0.01, margins[checked] * Math.abs(score));
+				},
+				hallCuts,
+				onSolution: (r, m, sub) => {
+					const p = extract(r, m, sub, overMax);
+					const b = evaluate(p);
+					offer(b);
+					if (b.evaluation.targets.every((t) => t.met) && take(b, fullOpts(b))) {
+						polish();
+						climb ??= settle([2]).finally(() => (climb = undefined));
+					}
+					return addHall(p.hall);
+				},
+				log: opts.log
+			});
+		// "best element" spells: the builds of each element
+		const elements = bestElements(resolveCombo(data, query));
+		const kinds = elements.length > 1 ? [element, ...elements.filter((e) => e !== element)] : [element];
+		while (checked < margins.length) {
+			exact ??= kinds.map(start);
+			let done = true;
+			for (const e of exact) {
+				done = (await e.go((until - Date.now()) / 1000)) && done;
+				await climb;
+			}
+			if (!done) return false;
+			checked++;
+			exact = undefined;
+		}
+		return true;
 	};
 
 	if (seed) take(seed, fullOpts(seed));
@@ -1203,12 +1275,17 @@ async function search(
 	if ((Date.now() - t0) / 1000 > budget / 3) await kernelRounds([2]);
 	await settle();
 	await kernelRounds([2, 3]);
-	// It takes a bit over half the time the search with Dracorunes took to settle, and is worth little
-	// cut short: with less time left than that search took, the restarts go first.
-	const plainFirst = remaining() >= (Date.now() - t0) / 1000;
+	// The exact search ends soon on many queries (few items, or little to multiply), and the restarts are not
+	// needed then: it goes first, for as long as the search took so far.
+	const settled = (Date.now() - t0) / 1000;
+	let proven = await checkAll(Math.min(settled, remaining() / 3));
+	// The search without Dracorunes takes a bit over half the time the search with them took to settle, and is
+	// worth little cut short: with less time left than that search took, the restarts go first.
+	const plainFirst = remaining() >= settled;
 	let plainCut = plainFirst && (await plainSearch());
-	const restartsCut = await restarts();
+	const restartsCut = !proven && (await restarts());
 	if (!plainFirst) plainCut = await plainSearch();
+	if (!proven) proven = await checkAll(remaining());
 
 	// A build streamed by a solve that was not taken (a full model's or the first step's
 	// incumbent) can still be the best one met.
@@ -1217,7 +1294,8 @@ async function search(
 		polish();
 	}
 	// out of time also when restarts were left untried: more time could still find better
-	outOfTime = remaining() <= 1.5 || plainCut || restartsCut;
+	// (nothing more than 0.5 % better is good enough not to ask for more time)
+	outOfTime = !proven && !checked && (remaining() <= 1.5 || plainCut || restartsCut);
 	if (seed && (!best || better(seed, best.build))) {
 		// the set-less build is valid too (its set bonuses are counted by the exact evaluation)
 		best = { build: seed, opts: fullOpts(seed) };

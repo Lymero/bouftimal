@@ -64,8 +64,11 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - The local search keeps what each model gave and never solves the same one twice: restarts that came
   back to a build already checked did it all again. Same scores, a third less time when the search ends by
   itself (2 solves at once: Eniripsa 45 → 29 s, Huppermage 36 → 28 s). With a test.
+- Given enough time, the best build is found: an exact search goes through every build, and the search ends once
+  it has shown that none scores more than 0.1 % above the best one (0 % without spells). The stats-only search
+  "tank" ends on 8 225 (8 195 before, whatever the time), and a Sacrieur search gains 1.3 %. With tests.
 - 20 reference searches (11 classes, levels 60 to 200, varied settings) with their best score known, proven
-  within 1 % for some: `scripts/compare.ts` shows what a change costs or gains on them against `main`.
+  within 0.1 % for most: `scripts/compare.ts` shows what a change costs or gains on them against `main`.
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
 - Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by

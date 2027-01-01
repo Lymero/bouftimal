@@ -10,11 +10,15 @@ export interface LpRun {
 	objective: number;
 	values: Map<string, number>;
 	timeLimited: boolean;
+	/** What one more of each column would add to the objective (only with RunOptions.reducedCosts). */
+	reducedCosts?: Map<string, number>;
 }
 
 export interface RunOptions {
 	timeLimit: number; // seconds
 	gap?: number;
+	/** Also return the reduced costs (linear problems only). */
+	reducedCosts?: boolean;
 	/** Partial MIP start (integer columns by name); HiGHS completes and checks it. */
 	start?: Map<string, number>;
 	/** Called with every improving solution found during the solve. */
@@ -100,14 +104,17 @@ export function runLp(highs: HighsInstance, lp: string, opts: RunOptions): LpRun
 		if (st === ms.optimal) status = 'optimal';
 		else if (st === ms.infeasible) status = 'infeasible';
 		else status = hasPrimal ? 'feasible' : 'none';
+		let reducedCosts: LpRun['reducedCosts'];
 		if (status === 'optimal' || status === 'feasible') {
-			const col = model.getSolution().colValue;
-			for (let i = 0; i < n; i++) values.set(names[i], col[i]);
+			const { colValue, colDual } = model.getSolution();
+			for (let i = 0; i < n; i++) values.set(names[i], colValue[i]);
+			if (opts.reducedCosts) reducedCosts = new Map(names.map((x, i) => [x, colDual[i]]));
 		}
 		return {
 			status,
 			objective: status === 'optimal' || status === 'feasible' ? model.getObjectiveValue() : NaN,
 			values,
+			reducedCosts,
 			timeLimited: interrupted || st === ms.timeLimit || st === ms.interrupted
 		};
 	});

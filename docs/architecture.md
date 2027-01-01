@@ -115,6 +115,7 @@ and [search.md](search.md) (how the search spends its time).
 | `evaluate.ts` | Exact evaluation of a build (totals, sets, damage, conditions) |
 | `swaps.ts` | Exact single-item swaps (solver polish and the "À la place" list) |
 | `solve.ts` | Orchestration: first build, local and kernel search, alternatives |
+| `exact.ts` | Exact search: goes through every build, box by box, to find a better one or show there is none |
 | `test-fixtures.ts` | Hand-made items for unit tests |
 | `test-realdata.ts` | Benchmark queries and pinned results on the real data |
 

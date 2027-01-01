@@ -77,7 +77,7 @@ export function lpWorkerRunner(makeWorker: () => Worker, graceMs = 1000, poolSiz
 			const onError = () => settle(fromLast(), false);
 			w.addEventListener('message', onMessage);
 			w.addEventListener('error', onError);
-			const req: LpRequest = { id, lp, timeLimit: opts.timeLimit, gap: opts.gap, start: opts.start };
+			const req: LpRequest = { id, lp, timeLimit: opts.timeLimit, gap: opts.gap, reducedCosts: opts.reducedCosts, start: opts.start };
 			w.postMessage(req);
 		});
 	};

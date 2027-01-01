@@ -2,9 +2,9 @@
 
 ## Search
 
-- **Not always the proven optimum**: on large queries the result is the best found within the
-  time budget (see [search.md](search.md)). Small or tightly constrained queries are solved
-  exactly.
+- **Not always the proven optimum**: when the time runs out, the result is the best found until then, and the
+  page says so. A search that ends sooner went through every build (see [the exact search](search.md#5-exact-search)):
+  none scores more than 0.1 % above Stuff 1 (0 % without spells).
 - **Pruning before solving**: to keep the model small, variants that are worse on every stat that
   matters are removed first. Conditions of other items (`CA>300`, …) are not taken into account
   there, except PA/PM. So in rare cases a variant that would only have helped meet another item's

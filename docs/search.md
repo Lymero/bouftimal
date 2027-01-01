@@ -3,7 +3,7 @@
 **In short**
 
 - "Temps max" is the most the whole search may take (**60 s** by default).
-- It ends sooner once nothing improves any more.
+- It ends sooner once every build has been gone through: nothing scores more (0.1 % more at most, with spells).
 - The best build found so far is always kept, and shown if the budget runs out.
 - The same query gives the same build on any PC, as long as the search finishes within its time.
 
@@ -16,12 +16,13 @@ flowchart TD
     C["3. Exact single swaps<br/>(the 'À la place' list)"] -->|a swap helped| B
     C --> D["4. Kernel model<br/>every slot free, best items only"]
     D --> B2["Steps 2 and 3 again"]
-    B2 --> P["Same search without Dracorunes,<br/>then steps 2 and 3 from its best build"]
-    P --> E{"Time left?"}
-    E -->|yes, up to 6 times| F["5. Restart<br/>shake the best build, steps 2 and 3,<br/>keep the better build"]
-    F --> E
-    E -->|no| G["6. Stop<br/>(no final full-model pass)"]
-    G --> H["7. Alternatives<br/>other good builds met on the way"]
+    B2 --> X["5. Exact search<br/>every build, as long as steps 1 to 4 took"]
+    X --> P["Same search without Dracorunes,<br/>then steps 2 and 3 from its best build"]
+    P --> E{"Every build<br/>gone through?"}
+    E -->|no| F["6. Up to 6 restarts<br/>shake the best build, steps 2 and 3,<br/>keep the better build"]
+    F --> Y["Exact search again, from where it was,<br/>until it is done or the time is up"]
+    Y --> H
+    E -->|yes| H["7. Alternatives<br/>other good builds met on the way"]
 ```
 
 ### 0. "Best element" spells: which element?
@@ -82,6 +83,31 @@ flowchart TD
   Strigide + Cycloïde: 6 slots).
 - Then steps 2 and 3 run again.
 
+### 5. Exact search
+
+- The steps above only look around the builds they meet, so a better one can be far from all of them. The
+  exact search (`exact.ts`) goes through **every** build: it finds a better one, or shows that there is none.
+- It starts once the steps above have settled, for as long as they took (a third of the time left at most).
+  If it is not done by then, it goes on after the restarts, from where it was, until the time is up.
+- **How**: the damage is a sum of parts (ranged spells, weapon hits, poisons…), each a linear damage times its
+  % multipliers. Logarithms make sums of these products, and a logarithm lies under its tangents, so a few
+  linear rows per part let through every build that reaches a given score, and next to nothing else. Added to a
+  model with every item and every set, they make HiGHS look for a build that scores more than the best one.
+- Two things don't become linear that way: Critique, and how the score is shared between the parts when there are
+  several. The builds are cut into boxes along these (a range of Critique, a range for each share). A box where no
+  build scores more is closed. In the others the build found is scored exactly: it is a better one, or the box is
+  cut in two. 1 to 30 boxes are enough on most queries.
+- In each box, the items that can't be in a better build are taken out first (a linear problem without whole
+  numbers gives what each one costs). Rows such as "one item of a set gives no more than its first tier" keep that
+  problem close to the real one.
+- **What it shows**: first that no build scores 0.5 % more than the best one, then not even 0.1 % more. Without spells
+  the score is linear, and the best build is exactly the best.
+- A first version cut the builds along each % Dommages too: a query with spells and a weapon (6 such values) was
+  not done in 10 minutes, and takes 9 s now.
+- It holds for the items the search keeps (see the 50-level gap) and spells that hit at least as hard when they
+  crit. It is skipped when a target is missed.
+- "Best element" spells: the builds of each element are gone through.
+
 ### Without Dracorunes too
 
 - When Dracorunes are on, the same search then runs **without them** (steps 1 to 4, no restarts), and
@@ -95,7 +121,9 @@ flowchart TD
 - Huppermage, 8 spells, 90 % Critique (4 cores): Stuff 2 / 3 go from 8 451 / 8 371 to 8 473 / 8 429 at
   60 s, the best build without Dracorunes being worth 8 423. Stuff 1 is the same.
 
-### 5. Restarts (with the time left)
+### 6. Restarts (with the time left)
+
+- Only when the exact search was not done yet.
 
 - The best build is shaken: the items of three slot kinds are forced out, a bigger move than the
   local search makes.
@@ -106,11 +134,11 @@ flowchart TD
 - Tried and dropped: restarts from other good builds the search met. They mostly led back to the
   same build.
 
-### 6. Stop
+### Before the end
 
-- The search ends there.
-- Dropped on purpose: a last pass of the full model (every item, all set bonuses), warm-started
-  from the best build. It never found a better build in the benchmarks.
+- Dropped on purpose: a last pass of the full model (every item, all set bonuses, multipliers at the best
+  build's), warm-started from the best build. It never found a better build in the benchmarks; the exact
+  search is what goes further.
 - **Dofus Ocre first**: when the build gets PA from another Dofus or trophy (Remueur, Turbulent,
   Pryssion…) and Dofus Ocre would do as well, it takes its place. Only on a tie: same targets and
   conditions met, no lower score. An imposed trophy stays, and an excluded Ocre is never
@@ -132,7 +160,7 @@ flowchart TD
   worker** that is stopped when its time is up.
 - When the search runs out of time before it is done, the page says so and offers to search again
   with more time.
-- When it ends sooner, there is no such line: more time would not change the result.
+- When it ends sooner, there is no such line: every build was gone through.
 
 ## HiGHS settings
 
@@ -189,16 +217,14 @@ All of them take about 15 minutes; run nothing else meanwhile.
 The references are 20 searches with varied settings: 11 classes, levels 60 to 200, with and without
 Dracorunes, trans, exos and overs, crit modes, a resistant target, a weapon hit, poisons, a "best element"
 spell, and stats only. Each has its best score known. `proven` on a reference means that `scripts/prove.ts`
-showed that no build beats that score by more than the margin; the others are only the best found so far, and
-compare.ts says so when a run beats one.
+showed that no build beats that score by more than the margin (0.1 % for most, 0.5 % for the two biggest, 0 for
+stats only). compare.ts says so when a run beats one.
 
 ```bash
 npx tsx scripts/prove.ts <reference> [margin, default 0.005] [seconds, default 600]
 ```
 
-The proof cuts the builds into ranges of Critique and of the % Dommages. In each, a model with the top of
-the range scores every build at least as high as the exact formula does: if nothing in it beats the best
-score plus the margin, no build of the range does. It holds for the items the search keeps, and for
-spells that hit at least as hard when they crit.
+Runs the exact search alone, as above. With `START=0.97`, from 97 % of the best score known: it must then find the
+best build again by itself.
 
 [← Back to the README](../README.md)

@@ -7,6 +7,7 @@ const solveMsgs: Messages['solveMsgs'] = {
 	optimize: 'Otimizando…',
 	optimizeCrit: (crit, i, n) => `Otimizando (Crítico ≥ ${crit}, ${i}/${n})…`,
 	local: 'Melhoria local…',
+	exact: 'A verificar que nenhum equipamento faz melhor…',
 	alternatives: (i, n) => `Procurando alternativas (${i}/${n})…`,
 	noSpell: 'Feitiço não encontrado nos dados.',
 	noBuildTime: 'Nenhum equipamento encontrado no tempo limite: aumente o tempo máx.',
