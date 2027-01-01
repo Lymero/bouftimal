@@ -151,6 +151,10 @@
 	.chev {
 		flex: none;
 		color: var(--muted);
+		transition: transform 0.15s;
+	}
+	.trigger[aria-expanded='true'] .chev {
+		transform: rotate(180deg);
 	}
 	/* Same look as the quick-add chips next to it, dashed to read as "add". */
 	.add-btn {

@@ -18,7 +18,7 @@
 ## Items and forgemagie
 
 - **Rolls** are "perfect" (or average / minimum).
-- **Exos and overs**: the only ones used are the ones you list, and those of the % Dommages and % Résistances rows.
+- **Exos and overs**: the only ones used are the ones you list, and those of the Dommages (%) and Résistances (%) rows.
   None takes a line past the game's limit (a weight of 101), except in builds opened from an older link,
   which show as they were shared. A % Dommages over skips an item that has a % Dommages line at the limit (6 %)
   already, even when it could go to another of the four stats.

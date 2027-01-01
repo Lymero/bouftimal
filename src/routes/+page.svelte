@@ -26,7 +26,7 @@
 	import { maxLine, usualOver } from '#lib/core/weight.ts';
 	import { buildToText } from '#lib/exportText.ts';
 	import { canFm, spellAtLevel, spellsForBreed, weaponHitSpell, type SpellData } from '#lib/core/spells.ts';
-	import { canCrit, hasRes, type TargetRes } from '#lib/core/damage.ts';
+	import { canCrit, hasRes, type RangeKind, type TargetRes } from '#lib/core/damage.ts';
 	import {
 		CHARACTERISTICS,
 		ELEMENTS,
@@ -245,12 +245,11 @@
 		addCast(id);
 		return entryOf(id)!;
 	}
-	/** A spell cast at the other range than the default (the Distance / Mêlée switch). */
-	function toggleRange(id: number) {
+	/** A spell's or weapon hit's own range; kept only when it is not the default (the Distance / Mêlée switch). */
+	function setRange(id: number, range: RangeKind) {
 		const e = entryOf(id) ?? pickOnce(id);
-		const next = (e.range ?? query.range) === 'melee' ? 'ranged' : 'melee';
-		if (next === query.range) delete e.range;
-		else e.range = next;
+		if (range === query.range) delete e.range;
+		else e.range = range;
 	}
 	function setCasts(i: number, n: number) {
 		const list = query.combo ?? [];
@@ -651,7 +650,7 @@
 {/snippet}
 {#snippet chev()}
 	<svg class="chev" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-		<path d="M4 2.5 7.5 6 4 9.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+		<path d="M2.5 4 6 7.5 9.5 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
 	</svg>
 {/snippet}
 <!-- One line of a list opened by a switch: picture, name, what it does, and its tick. -->
@@ -671,6 +670,16 @@
 		{text}
 		<span class="arrow" class:open>{@render chev()}</span>
 	</button>
+{/snippet}
+<!-- Distance / Mêlée: the default of the spells, and a weapon hit's own. -->
+{#snippet rangeSwitch(name: string, value: RangeKind, set: (v: RangeKind) => void)}
+	<div class="seg mini" role="radiogroup" aria-label={t.range}>
+		{#each [{ v: 'ranged', label: t.ranged }, { v: 'melee', label: t.melee }] as const as o (o.v)}
+			<label class:on={value === o.v}>
+				<input type="radio" {name} value={o.v} checked={value === o.v} onchange={() => set(o.v)} />{o.label}
+			</label>
+		{/each}
+	</div>
 {/snippet}
 {#snippet title(label: string)}
 	<legend>
@@ -998,32 +1007,39 @@
 											: t.overHelp}
 							>
 								<StatPicker options={exoChoices(row)} bind:value={() => stat as string, (v) => changeExo(row, v)} label={t.colStat} />
-								<label class="pre-input">
-									<span aria-hidden="true">+</span>
+								<!-- what can't be changed is plain text, not a field -->
+								{#if fixed}
+									<span class="fixed-val"><span class="sign">+</span>{row.value}</span>
+								{:else}
+									<label class="pre-input">
+										<span aria-hidden="true">+</span>
+										<input
+											type="number"
+											min="1"
+											max={row.max}
+											value={row.value}
+											oninput={(e) => typeExo(row, e.currentTarget)}
+											onchange={(e) => (e.currentTarget.value = String(row.value))}
+											aria-label="{t.exoValue}{t.sep}{exoLabel(stat)}"
+											title={t.exoValueHelp(row.max)}
+										/>
+									</label>
+								{/if}
+								{#if !ex || single}
+									<span class="fixed-val">{countText(row.count) || t.exoAll}</span>
+								{:else}
 									<input
 										type="number"
 										min="1"
-										max={row.max}
-										disabled={fixed}
-										value={row.value}
-										oninput={(e) => typeExo(row, e.currentTarget)}
-										onchange={(e) => (e.currentTarget.value = String(row.value))}
-										aria-label="{t.exoValue}{t.sep}{exoLabel(stat)}"
-										title={fixed ? undefined : t.exoValueHelp(row.max)}
+										class="num small-num"
+										value={countText(row.count)}
+										placeholder={t.exoAll}
+										oninput={(e) => typeCount(ex, e.currentTarget.value)}
+										onchange={(e) => (e.currentTarget.value = countText(row.count))}
+										aria-label="{t.exoCount}{t.sep}{exoLabel(stat)}"
+										title={t.exoCountHelp}
 									/>
-								</label>
-								<input
-									type="number"
-									min="1"
-									class="num small-num"
-									disabled={!ex || single}
-									value={countText(row.count)}
-									placeholder={t.exoAll}
-									oninput={(e) => ex && typeCount(ex, e.currentTarget.value)}
-									onchange={(e) => (e.currentTarget.value = countText(row.count))}
-									aria-label="{t.exoCount}{t.sep}{exoLabel(stat)}"
-									title={t.exoCountHelp}
-								/>
+								{/if}
 								<button type="button" class="icon" aria-label="{t.remove}{t.sep}{exoLabel(stat)}" onclick={() => removeExo(row)}>
 									×
 								</button>
@@ -1100,24 +1116,13 @@
 									<span>{g.apCost} {statLabels.ap}</span>
 									<span>{canCrit(g) ? t.critPct(g.critChance) : t.noCrit}</span>
 								</div>{/if}
-							<div class="wr-actions">
-								<div class="stepper" role="group" aria-label="{t.casts}{t.sep}{t.weaponHit}">
-									<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(w.id)}>−</button>
-									<span aria-live="polite">{n}</span>
-									<button type="button" aria-label={t.more} onclick={() => addCast(w.id)}>+</button>
-								</div>
-								<button
-									type="button"
-									class="range-chip"
-									class:melee={r === 'melee'}
-									title={t.spellRangeHelp}
-									aria-label="{t.range}{t.sep}{r === 'melee' ? t.melee : t.ranged}"
-									onclick={() => toggleRange(w.id)}
-								>
-									<!-- both words in one cell: the chip keeps the wider one's width, so nothing moves -->
-									<span class:off={r === 'melee'}>{t.rangedShort}</span>
-									<span class:off={r !== 'melee'}>{t.meleeShort}</span>
-								</button>
+							<div class="stepper" role="group" aria-label="{t.casts}{t.sep}{t.weaponHit}">
+								<button type="button" aria-label={t.less} disabled={n === 0} onclick={() => removeCast(w.id)}>−</button>
+								<span aria-live="polite">{n}</span>
+								<button type="button" aria-label={t.more} onclick={() => addCast(w.id)}>+</button>
+							</div>
+							<div class="wr-settings">
+								{@render rangeSwitch(`range${w.id}`, r, (v) => setRange(w.id, v))}
 								{#if fmable(w)}
 									<Select
 										look="chip"
@@ -1239,14 +1244,7 @@
 						{#if hasCombo}
 							<div class="opt">
 								<span>{t.range}</span>
-								<div class="seg mini" role="radiogroup" aria-label={t.range}>
-									<label class:on={query.range === 'ranged'}>
-										<input type="radio" name="range" value="ranged" bind:group={query.range} />{t.ranged}
-									</label>
-									<label class:on={query.range === 'melee'}>
-										<input type="radio" name="range" value="melee" bind:group={query.range} />{t.melee}
-									</label>
-								</div>
+								{@render rangeSwitch('range', query.range, (v) => (query.range = v))}
 							</div>
 							<div class="opt">
 								<span>{t.critMode}</span>
@@ -2095,21 +2093,6 @@
 		font-weight: 800;
 		line-height: 18px;
 	}
-	.range-chip {
-		flex: none;
-		min-width: 46px;
-		padding: 2px 7px;
-		border: 1px solid var(--border);
-		border-radius: 7px;
-		background: transparent;
-		color: var(--muted);
-		font-size: 0.72rem;
-		font-weight: 600;
-	}
-	.range-chip.melee {
-		color: var(--text);
-		border-color: var(--muted);
-	}
 	.stepper {
 		flex: none;
 		display: inline-flex;
@@ -2210,7 +2193,7 @@
 	.weapon-row {
 		display: grid;
 		grid-template-columns: auto minmax(0, 1fr) auto;
-		grid-template-areas: 'img name actions' 'img info info';
+		grid-template-areas: 'img name casts' 'img info info' 'set set set';
 		align-items: center;
 		gap: 2px 8px;
 		margin: 4px 0 10px;
@@ -2258,31 +2241,21 @@
 	.wr-lines > span {
 		color: var(--text);
 	}
-	.wr-actions {
-		grid-area: actions;
+	.weapon-row .stepper {
+		grid-area: casts;
+		height: 28px;
+	}
+	.weapon-row .stepper button {
+		align-self: stretch;
+	}
+	/* range and forgemagie, on a line of their own: the switch needs the room */
+	.wr-settings {
+		grid-area: set;
 		display: flex;
 		align-items: center;
-		gap: 5px;
-	}
-	.wr-actions .range-chip {
-		display: inline-grid;
-		align-items: center;
-		justify-items: center;
-		min-width: 0;
-		height: 28px;
-		padding: 0 8px;
-	}
-	.wr-actions .range-chip > span {
-		grid-area: 1 / 1;
-	}
-	.wr-actions .range-chip > .off {
-		visibility: hidden;
-	}
-	.wr-actions .stepper {
-		height: 28px;
-	}
-	.wr-actions .stepper button {
-		align-self: stretch;
+		justify-content: space-between;
+		gap: 6px;
+		margin-top: 4px;
 	}
 	.stepper button:disabled {
 		opacity: 0.35;
@@ -2394,12 +2367,21 @@
 	/* Exo and over rows: the same as the constraints, with the value and the number of items. */
 	.target[data-row='exos'] > input.small-num,
 	.target[data-row='exos'] > .pre-input,
+	.fixed-val,
 	.head-exo {
 		flex: none;
 		width: 64px;
 	}
-	.target[data-row='exos'] input:disabled {
-		opacity: 0.55;
+	/* A value of the row that can't be changed, lined up with the digits of the fields above and below. */
+	.fixed-val {
+		padding-left: 11px;
+		font-size: 0.92rem;
+		color: var(--muted);
+	}
+	.fixed-val .sign {
+		display: inline-block;
+		width: 12px;
+		font-size: 0.8rem;
 	}
 	/* Number field with a sign before it ("+3"). */
 	.pre-input {
@@ -2548,6 +2530,11 @@
 		font-size: 0.9rem;
 		color: var(--text);
 	}
+	/* The focus ring of a row that opens stays inside the list, with round corners. */
+	.opts > .opt-adv > summary.opt:focus-visible {
+		outline-offset: -2px;
+		border-radius: 9px;
+	}
 	label.opt,
 	summary.opt {
 		cursor: pointer;
@@ -2563,7 +2550,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: 6px;
-		padding: 4px 12px 12px;
+		padding: 8px 12px 12px;
 	}
 	/* A second line under an option's name (which items it is about). */
 	.opt-sub {
@@ -2590,10 +2577,11 @@
 	}
 	.list-toggle .arrow {
 		display: inline-flex;
-		transform: rotate(90deg);
+		transition: transform 0.15s;
 	}
+	/* Every arrow of the form points down when closed and up when open. */
 	.list-toggle .arrow.open {
-		transform: rotate(-90deg);
+		transform: rotate(180deg);
 	}
 	/* The list a switch opens (items of "Effets d'objets au max", Dracorunes), each line with its tick. */
 	.ticks {
@@ -2677,7 +2665,7 @@
 		transition: transform 0.15s;
 	}
 	.opt-adv[open] .chev {
-		transform: rotate(90deg);
+		transform: rotate(180deg);
 	}
 	.opt-adv[open] summary {
 		color: var(--text);
@@ -2747,12 +2735,27 @@
 	}
 
 	@media (max-width: 1150px) {
+		/* the card takes the whole width: the weapon's settings fit beside its name */
+		.weapon-row {
+			grid-template-columns: auto minmax(0, 1fr) auto auto;
+			grid-template-areas: 'img name casts set' 'img info info info';
+		}
+		.wr-settings {
+			margin-top: 0;
+		}
 		.grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 			grid-template-areas: 'perso cons' 'obj obj' 'items exos';
 		}
 	}
 	@media (max-width: 700px) {
+		.weapon-row {
+			grid-template-columns: auto minmax(0, 1fr) auto;
+			grid-template-areas: 'img name casts' 'img info info' 'set set set';
+		}
+		.wr-settings {
+			margin-top: 4px;
+		}
 		header {
 			padding: 12px 12px 8px;
 			flex-wrap: nowrap;

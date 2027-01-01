@@ -88,6 +88,10 @@
 	.chev {
 		flex: none;
 		color: var(--muted);
+		transition: transform 0.15s;
+	}
+	.trigger[aria-expanded='true'] .chev {
+		transform: rotate(180deg);
 	}
 	img {
 		flex: none;

@@ -30,8 +30,9 @@ test("an imposed weapon's hit has one row above the spells, with its settings", 
 	await expect(row.locator('.stepper span')).toHaveText('1');
 	await row.getByRole('button', { name: 'Plus' }).click();
 	await expect(row.locator('.stepper span')).toHaveText('2');
-	await row.locator('.range-chip').click();
-	// the chip holds both words (so its width never changes): its name says which one is on
-	await expect(row.locator('.range-chip')).toHaveAccessibleName(/Mêlée$/);
+	// its own range, apart from the one of the spells
+	await row.getByText('Mêlée', { exact: true }).click();
+	await expect(row.getByRole('radio', { name: 'Mêlée' })).toBeChecked();
+	await expect(page.locator('.opts').getByRole('radio', { name: 'Distance' })).toBeChecked();
 	await expect(page.locator('.spell-grid')).not.toContainText('Masse');
 });

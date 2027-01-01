@@ -11,8 +11,8 @@
   each spell then crits with **min(100 %, its base crit + N)**.
 - Each spell is cast at **range or in melee**: it takes the % Dommages distance or mêlée, and the
   target's % Résistance of that range. The model linearizes the multipliers per range.
-  - The Distance / Mêlée switch sets the default.
-  - A weapon hit's chip, or a spell's setting kept in a link, overrides it.
+  - The Distance / Mêlée switch ("Type de dégâts") sets the default.
+  - A weapon hit's own switch, or a spell's setting kept in a link, overrides it.
 
 **The spell grid**
 

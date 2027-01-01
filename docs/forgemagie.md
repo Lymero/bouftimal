@@ -79,7 +79,7 @@ A new over starts with a usual value (`usualOver` in `weight.ts`: a weight of 30
 
 ## % Dommages exos and overs
 
-The "% Dommages" row (same list, +1 % by default) lets the solver add % Dommages
+The "Dommages (%)" row (same list, +1 % by default) lets the solver add % Dommages
 to any item without listing them. On an item without that line it is an exo, else an over: the build says
 which (`addedLines` in `weight.ts`); below, "over" stands for both. The player picks the most it may add to an item (1 to 3 %);
 the solver shares it between sorts and distance, mêlée or armes, e.g. +2 % sorts and +1 % distance.
@@ -108,7 +108,7 @@ At 45 s on one solve at a time, with a total of 3 %: Huppermage 1 442 → 1 885,
 
 ## % Résistances exos and overs
 
-The "% Résistances" row (same list, +3 % by default) does the same for % Rés. Neutre, Terre,
+The "Résistances (%)" row (same list, +3 % by default) does the same for % Rés. Neutre, Terre,
 Feu, Eau and Air: up to 5 % per item, shared between the elements as the constraints or weights need.
 
 - It takes the place of the item's exo, over or trans, a % Dommages over included, on the same items.
