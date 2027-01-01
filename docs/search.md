@@ -58,6 +58,9 @@ flowchart TD
 - **Deterministic**: the moves are still taken one after the other, each from the build the ones
   before it left. The moves solved ahead from a build that has since changed are all solved again at
   once, in parallel. So the cores only change the speed.
+- **No model twice**: what each model solved to the end gave is kept. The checks after a climb, and the
+  restarts that come back to a build already checked, ask for the same ones again (45 % of the solving
+  time on an Eniripsa query with 900 candidates).
 - **Missed targets**: when the best build still misses a target, this first reduces the
   shortfall, then maximizes under it.
 - **"Expected" crit mode**: Critique is valued point by point around the best build (its damage

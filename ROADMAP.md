@@ -61,6 +61,9 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
   faster. Huppermage with 90 % Critique, 30 % résistances and Dracorunes (3 cores): 9 055 in 20 s
   instead of 162 s, and 9 168 in 39 s. Same scores on the four benchmarks; Huppermage ends in 36 s
   instead of 55 s. HiGHS' other settings (heuristics, cuts, gap) were tried: 17 % at best, not taken.
+- The local search keeps what each model gave and never solves the same one twice: restarts that came
+  back to a build already checked did it all again. Same scores, a third less time when the search ends by
+  itself (2 solves at once: Eniripsa 45 → 29 s, Huppermage 36 → 28 s). With a test.
 - Dofus Ocre is preferred to the other Dofus and trophies that give PA, when nothing asked for gets
   worse (a tie-break on the builds shown: the search and its scores don't change).
 - Spell damage checked against DofusDB, 13 spells corrected: critical rolls of spells cast by

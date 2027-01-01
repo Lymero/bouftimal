@@ -751,6 +751,12 @@ async function search(
 	 * the build's items (with all their variants).
 	 */
 	let shortlist: { of: Evaluated; pick: ReadonlySet<number> } | undefined;
+	/**
+	 * What came out of each of these models solved to the end (undefined: nothing fits). The checks
+	 * after a climb, and the restarts that come back to a build already checked, ask for the same
+	 * ones again: nearly half of the solving time on a small query.
+	 */
+	const solved = new Map<string, { build: Evaluated; opts: ModelOptions } | undefined>();
 	const solveAround = async (
 		cur: Evaluated,
 		free: ReadonlySet<SlotKind>,
@@ -760,6 +766,17 @@ async function search(
 		banned?: ReadonlySet<number>,
 		short = false
 	): Promise<{ build: Evaluated; opts: ModelOptions } | undefined> => {
+		const key = JSON.stringify([
+			cur.variants.map((v) => v.key).sort(),
+			CHARACTERISTICS.map((c) => cur.allocation[c] ?? 0),
+			[...free].sort(),
+			[...(banned ?? [])].sort((a, b) => a - b),
+			lnsMode,
+			penaltyCap,
+			tangentCrit,
+			short
+		]);
+		if (solved.has(key)) return solved.get(key);
 		const tangent = tangentCrit ? critTangentOf(cur) : undefined;
 		const level: CritLevel = tangent ? { critMin: 0, assumed: tangent.c0 } : levelOf(cur);
 		if (short && shortlist?.of !== cur) shortlist = { of: cur, pick: shortlistOf(cur).pick };
@@ -776,9 +793,17 @@ async function search(
 		for (let attempt = 0; ; attempt++) {
 			const m = build(sub, query, o);
 			const r = await run(m, banned ? undefined : startFor(cur, m, sub), cap);
-			if (!ok(r)) return undefined;
+			if (!ok(r)) {
+				if (r.status === 'infeasible') solved.set(key, undefined);
+				return undefined;
+			}
 			const p = extract(r, m, sub, overMax);
-			if (attempt >= MAX_HALL_RETRIES || !addHall(p.hall) || remaining() < 1) return { build: evaluate(p), opts: o };
+			const settled = attempt >= MAX_HALL_RETRIES || !addHall(p.hall);
+			if (!settled && remaining() >= 1) continue;
+			const found = { build: evaluate(p), opts: o };
+			// one cut short by the time could still find better: not kept
+			if (settled && r.status === 'optimal') solved.set(key, found);
+			return found;
 		}
 	};
 

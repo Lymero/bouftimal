@@ -102,3 +102,17 @@ describe('Dracoruned builds and builds without Dracorunes', () => {
 		for (const b of runes.builds) expect(b.score).toBeGreaterThanOrEqual(plain.builds[0].score);
 	}, 120_000);
 });
+
+describe('solves already done', () => {
+	it('are not done again by the checks after a climb or the restarts', async () => {
+		const times = new Map<string, number>();
+		const counting: typeof runner = (lp, opts) => {
+			times.set(lp, (times.get(lp) ?? 0) + 1);
+			return runner(lp, opts);
+		};
+		await solveQuery(pool, benchmarkQuery('crit', { timeLimit: 600 }), counting, undefined, undefined, { restarts: 6 });
+		// (a few stay: on so small a pool, the short list of items is often the whole one)
+		const all = [...times.values()].reduce((a, b) => a + b, 0);
+		expect(all / times.size).toBeLessThan(1.5);
+	}, 120_000);
+});
