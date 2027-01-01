@@ -122,7 +122,7 @@ export interface SolveOptions {
 export type ProgressFn = (msg: SolveMsg) => void;
 
 /** Local-search jobs started ahead, per parallel solve (the runner queues those past `parallel`). */
-const LOOKAHEAD = 3;
+const LOOKAHEAD = 5;
 /** Restarts tried at most once the search has settled (see restarts in solveQuery). */
 const MAX_RESTARTS = 6;
 
@@ -783,7 +783,7 @@ async function search(
 	 *
 	 * The jobs are taken one after the other, each from the build left by the ones before it.
 	 * Up to `parallel` of them are solved at once, ahead of time, from the current build; when a
-	 * job improves the build, the ones already started from the old build are solved again. So
+	 * job improves the build, the ones already started from the old build start again at once. So
 	 * the cores only make the search faster: the result is the one a single core would find, as
 	 * long as no solve hits its cap and the search does not run out of time.
 	 */
@@ -821,10 +821,13 @@ async function search(
 			const started = new Map<number, Job>();
 			let active = 0;
 			const queue: Array<() => void> = [];
-			const start = (j: number) => {
+			/** Jobs replaced by a new start, maybe still being solved. */
+			const replaced: Job[] = [];
+			/** `first`: ahead of the jobs already queued. */
+			const start = (j: number, first = false) => {
 				const job = { cancelled: false } as Job;
 				job.result = (async () => {
-					while (active >= parallel) await new Promise<void>((r) => queue.push(r));
+					while (active >= parallel) await new Promise<void>((r) => (first ? queue.unshift(r) : queue.push(r)));
 					active++;
 					try {
 						if (job.cancelled) return undefined;
@@ -843,7 +846,7 @@ async function search(
 				const r = await job.result;
 				if (job.from !== current()) {
 					// solved from a build an earlier job has since improved: again, from the new one
-					start(k);
+					start(k, true);
 					continue;
 				}
 				started.delete(k++);
@@ -851,11 +854,19 @@ async function search(
 				if (r && take(r.build, r.opts)) {
 					since = 0;
 					improvedAny = true;
+					// Those solved (or being solved) from the old build: again now, all at once. Left until
+					// their turn comes, they would be solved one by one while the other workers wait.
+					const stale = [...started].filter(([, o]) => o.from && o.from !== current()).sort(([x], [y]) => y - x);
+					for (const [j, old] of stale) {
+						old.cancelled = true;
+						replaced.push(old);
+						start(j, true);
+					}
 				} else since++;
 			}
 			// jobs started ahead and not needed: those still queued are dropped, the others end
 			for (const job of started.values()) job.cancelled = true;
-			await Promise.all([...started.values()].map((j) => j.result));
+			await Promise.all([...started.values(), ...replaced].map((j) => j.result));
 			if (remaining() <= 1) break;
 		}
 		return improvedAny;
