@@ -10,6 +10,8 @@ list of 14 Dec 2026. Keep this file current when an item is done or a new one co
 - 1 · Phone: the help tooltips no longer widen the page (no more sideways scroll).
 - 2 · Closest match: builds are ordered by missed targets, then shortfall, then score.
 - 3 · Data load error: a message for visitors; the developer hint goes to the console.
+- Stat weights (Jan 2027): the field reads "1 pt = N dmg" (it was "N pts = 1 dmg", so 200 meant almost
+  nothing), and numbers below 1 can be typed: the "0" of "0.5" was erased. Links keep their weights.
 - 4 · `npm run check` runs `svelte-kit sync` first, so it works on a fresh clone.
 
 ### Solver

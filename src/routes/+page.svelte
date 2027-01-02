@@ -281,8 +281,11 @@
 			});
 	});
 
-	/** Points of a stat worth 1 damage, from its weight (shown rounded). */
-	const perDamage = (w: number | undefined) => (w ? Math.round((1 / Number(w)) * 100) / 100 : (undefined as unknown as number));
+	/**
+	 * A weight as its field shows it: rounded, as links made when the field was "N pts = 1 dmg" hold weights
+	 * like 1/3. An empty or 0 field is left alone, or the "0" of "0.5" would go as it is typed.
+	 */
+	const shownWeight = (w: number) => Number(Number(w ?? 0).toFixed(4)) || w;
 	function syncWeights() {
 		const w: Partial<Record<StatKey, number>> = {};
 		for (const r of weightRows) if (r.value) w[r.stat] = (w[r.stat] ?? 0) + Number(r.value);
@@ -1346,21 +1349,16 @@
 												bind:value={() => w.stat, (v) => (w.stat = v as StatKey)}
 												label={t.colStat}
 											/>
-											<!-- the unit sits inside the field: what one point is worth -->
-											<label class="unit-input">
-												{#if hasCombo}
-													<!-- typed as "N points for 1 damage", stored as the weight 1 / N -->
-													<input
-														type="number"
-														step="1"
-														min="0"
-														bind:value={() => perDamage(w.value), (v) => (w.value = v ? 1 / Number(v) : EMPTY)}
-														aria-label={t.weight}
-														placeholder="—"
-													/>
-												{:else}
-													<input type="number" step="0.1" bind:value={w.value} aria-label={t.weight} placeholder="0" />
-												{/if}
+											<!-- the unit sits inside the field: what one point is worth ("1 pt = N dmg") -->
+											<label class="unit-input" class:per-point={hasCombo}>
+												{#if hasCombo}<span class="pre" aria-hidden="true">{t.weightPoint}</span>{/if}
+												<input
+													type="number"
+													step="any"
+													bind:value={() => shownWeight(w.value), (v) => (w.value = v)}
+													aria-label={t.weight}
+													placeholder="0"
+												/>
 												<span aria-hidden="true">{hasCombo ? t.weightUnit : t.weightUnitPts}</span>
 											</label>
 											<button
@@ -2424,8 +2422,11 @@
 	}
 	.unit-input input {
 		width: 100%;
-		padding-right: 84px;
+		padding-right: 44px;
 		box-sizing: border-box;
+	}
+	.unit-input.per-point input {
+		padding-left: 54px;
 	}
 	.unit-input span {
 		position: absolute;
@@ -2435,6 +2436,10 @@
 		font-size: 0.75rem;
 		color: var(--muted);
 		pointer-events: none;
+	}
+	.unit-input .pre {
+		right: auto;
+		left: 10px;
 	}
 	/* Target resistances: a 5-element grid, % and fixed rows */
 	.tres-sum {
